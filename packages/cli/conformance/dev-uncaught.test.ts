@@ -31,12 +31,17 @@ const answer = (title) => Promise.resolve(ok({ title }));
 const app = contract("app", {
   "app.home": { path: "/" },
   "app.late": { path: "/late" },
+  "app.float": { path: "/float" },
   "app.save": { path: "/save" },
 });
 
 const late = loader(app, "app.late", { output: Data }, () => {
   ${TIMER}(() => { throw new Error(${JSON.stringify(THROWN)}); }, 30);
   return answer("late");
+});
+const float = loader(app, "app.float", { output: Data }, () => {
+  new Promise((_, reject) => ${TIMER}(() => reject(new Error(${JSON.stringify(THROWN)})), 30));
+  return answer("float");
 });
 const quiet = loader(app, "app.home", { output: Data }, () => answer("quiet"));
 const save = action(app, "app.save", { input: Save }, (input) => {
@@ -46,6 +51,7 @@ const save = action(app, "app.save", { input: Save }, (input) => {
 export const routes = manifest(app, {
   "app.home": { component: Home, loader: quiet },
   "app.late": { component: Home, loader: late },
+  "app.float": { component: Home, loader: float },
   "app.save": { component: Home, POST: save },
 });
 `;
@@ -191,6 +197,23 @@ describe("k.deploy Process: keel dev writes one E1577 holding the thrown text, s
       const lines = dev.e1577();
       expect(lines).toHaveLength(1);
       expect(lines[0]).toContain("uncaught exception in work of route app.late");
+      expect(lines[0]).toContain(THROWN);
+    },
+    SLOW,
+  );
+
+  test(
+    "`/float` answers 200 and leaves a promise that rejects 30 ms later unawaited: one E1577 record holding the thrown text, and a later GET answers 200",
+    async () => {
+      const dev = await startDev();
+      expect(await served(dev), dev.text()).toBe(true);
+      expect(await statusOf(dev.port, "/float")).toBe(200);
+      expect(await dev.until(() => dev.e1577().length > 0)).toBe(true);
+      expect(await statusOf(dev.port, "/")).toBe(200);
+      expect(await statusOf(dev.port, "/float")).toBe(200);
+      expect(dev.child.exitCode).toBeNull();
+      const lines = dev.e1577();
+      expect(lines[0]).toContain("uncaught rejection in work of route app.float");
       expect(lines[0]).toContain(THROWN);
     },
     SLOW,

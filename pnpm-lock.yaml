@@ -1464,9 +1464,15 @@ importers:
 
   packages/reactive:
     devDependencies:
+      '@keel/ctx':
+        specifier: workspace:*
+        version: link:../ctx
       '@keel/tooling':
         specifier: workspace:*
         version: link:../../tooling
+      '@types/node':
+        specifier: ^22
+        version: 22.20.5
 
   packages/router:
     dependencies:

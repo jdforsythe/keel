@@ -35,6 +35,8 @@
     "prepack": "node ../../tooling/docs-pack.mjs"
   },
   "devDependencies": {
-    "@keel/tooling": "workspace:*"
+    "@keel/ctx": "workspace:*",
+    "@keel/tooling": "workspace:*",
+    "@types/node": "^22"
   }
 }

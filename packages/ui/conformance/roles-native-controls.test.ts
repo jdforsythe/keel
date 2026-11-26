@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 // Spec: k.roles, clause "`slider` renders `<input type=\"range\" min max value aria-label>` with no `role` attribute; `valueText` writes `aria-valuetext`; `fire(id, { type: 'input', value: '4' })` calls `onInput(4)`."
 // Spec: k.roles, clause "Two `radio` parts with one `name` in a `radiogroup`: `fire(id, { type: 'change' })` on the second calls its `onChange` once; neither has a `role` attribute."
+// k.roles, Native controls "`slider` takes `onInput`, a `Handler<[number]>`; `radio` takes `onChange`, a `Handler`, called when it becomes checked (k.errors)."
 // k.roles, Native controls "A `div` with role `slider` or `radio` is not offered: it would rebuild a native control."
 // k.roles, Attributes "Each optional prop writes one attribute (ARIA names unless marked HTML); a prop left undefined writes none."
 // k.roles, Attributes "An ARIA boolean writes `"true"` or `"false"`; an HTML boolean is present or absent."
 // Seed: 1337. The `fire` halves run under the harness in packages/testing/conformance/roles-harness.test.ts; here the DOM `input` and `change` events stand in.
+import type { Handler } from "@keel/runtime-dom";
 import { Part } from "@keel/ui/aria";
 import fc from "fast-check";
 import { afterEach, describe, expect, expectTypeOf, test } from "vitest";
@@ -122,7 +124,7 @@ describe("k.roles: native controls", () => {
     off();
   });
 
-  test("types: no `div` with role `slider` or `radio` is offered; `slider` takes `onInput(number)`, `radio` takes `onChange()`", () => {
+  test("types: no `div` with role `slider` or `radio` is offered; `slider` takes `onInput`, a `Handler<[number]>`; `radio` takes `onChange`, a `Handler`", () => {
     expectTypeOf<{ id: string; role: "slider"; label: string; min: 0; max: 1; value: 0 }>().toMatchTypeOf<PartProps>();
     expectTypeOf<{ id: string; role: "slider"; min: 0; max: 1; value: 0 }>().not.toMatchTypeOf<PartProps>();
     expectTypeOf<{
@@ -133,10 +135,8 @@ describe("k.roles: native controls", () => {
       checked: boolean;
     }>().toMatchTypeOf<PartProps>();
     expectTypeOf<{ id: string; role: "radio"; label: string; name: string }>().not.toMatchTypeOf<PartProps>();
-    expectTypeOf<Extract<PartProps, { role: "slider" }>["onInput"]>().toEqualTypeOf<
-      ((value: number) => void) | undefined
-    >();
-    expectTypeOf<Extract<PartProps, { role: "radio" }>["onChange"]>().toEqualTypeOf<(() => void) | undefined>();
+    expectTypeOf<Extract<PartProps, { role: "slider" }>["onInput"]>().toEqualTypeOf<Handler<[number]> | undefined>();
+    expectTypeOf<Extract<PartProps, { role: "radio" }>["onChange"]>().toEqualTypeOf<Handler | undefined>();
     expectTypeOf<Extract<PartProps, { role: "slider" | "radio" }>>().not.toHaveProperty("tag");
     expect(true).toBe(true);
   });
