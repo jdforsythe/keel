@@ -2,7 +2,6 @@ import type { Ctx } from "@keel/ctx";
 import { computed, owner, task } from "@keel/reactive";
 import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
-import { attempt } from "@keel/schema";
 import { instance } from "@keel/std-statecharts";
 import { tx } from "@keel/store";
 import { Box } from "@keel/ui";
@@ -69,18 +68,16 @@ export function Toaster(
     };
     const start = () => {
       timer?.abort();
-      const duration = props.duration;
-      if (tone !== "status" || duration === undefined) return;
+      if (tone !== "status" || props.duration === undefined) return;
       const run = new AbortController();
       timer = run;
-      // The toast's scope owns the expiry: leaving it aborts the wait, and a rejected dismissal reaches its Boundary.
-      here?.run(() =>
-        task(ctx, async (signal) => {
-          signal.addEventListener("abort", () => run.abort());
-          if (!(await attempt(() => ctx.clock.after(Math.max(LEAST, duration), run.signal))).ok) return;
+      ctx.clock.after(Math.max(LEAST, props.duration), run.signal).then(
+        () => {
           void tx(c.events.expire, {});
-          await after();
-        }),
+          // The toast's scope owns the dismissal the expiry calls: a rejection reaches its Boundary.
+          if (!told && c.store.get("state") === "gone") here?.run(() => task(ctx, async () => after()));
+        },
+        () => undefined,
       );
     };
     start();
