@@ -5,6 +5,7 @@
 // RFC 0219: E1730 carries one (k.guards Test files); its exact result is asserted in testing-E1730-identity-mount.test.ts.
 // RFC 0231: E1016 carries one (k.boundary Ambient types; its fix deletes the reference line); E1015 carries none.
 // RFC 0225: E1013 carries one (k.bundle Aliases); its exact diff is asserted in bundle-E1013-aliased-import.test.ts.
+// RFC 0245: E1456 carries one (k.errors Floating promises; its fix puts `await` in an `async` body); E1453 carries none.
 // RFC 0204: E1165 carries one (its fix removes the `deps` entry).
 // Invariant (not a sentence of k.module now): no fix edits a file under `node_modules/`.
 import { execFileSync } from "node:child_process";
@@ -274,6 +275,7 @@ const FIXED: FixedCase[] = [
   },
   { name: "E1107", code: "E1107", ...fixtureOf("E1107") },
   { name: "E1406", code: "E1406", ...fixtureOf("E1406") },
+  { name: "E1456 (`await` inserted in an async body)", code: "E1456", ...fixtureOf("E1456") },
   {
     name: "E1759",
     code: "E1759",
@@ -339,6 +341,7 @@ const FIX = [
   "E1405",
   "E1451",
   "E1452",
+  "E1456",
   "E1601",
   "E1652",
   "E1653",

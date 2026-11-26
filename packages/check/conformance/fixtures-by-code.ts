@@ -664,6 +664,10 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
+  E1456: {
+    bad: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  save()\n}\n")],
+    clean: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  await save()\n}\n")],
+  },
   E1454: {
     bad: [
       f("src/a.schema.ts", `${SCHEMA}export const a = s.error('orders.locked', s.object({}))\n`),
