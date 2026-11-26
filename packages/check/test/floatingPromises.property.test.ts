@@ -101,6 +101,12 @@ describe("E1456 over generated statement forms", () => {
     // An async generator returns an iterator, not a promise: given anywhere, it is no E1456.
     const generator = `${HEAD}declare const each: (f: () => void) => void\nexport function k() {\n  each(async function* () {})\n}\n`;
     expect(e1456(generator)).toEqual([]);
+    // A listener: an overload whose parameter is a union of a function and a one-method object drops the promise,
+    // whatever overload is picked; a parameter returning `any` with no such overload does not.
+    const listener = `${HEAD}type L = ((e: Event) => void) | { handleEvent(e: Event): void }\ndeclare const on: { (t: "click", f: (e: MouseEvent) => any): void; (t: string, f: L): void }\nexport function k() {\n  on("click", async () => {})\n}\n`;
+    expect(e1456(listener)).toHaveLength(1);
+    const anyOnly = `${HEAD}declare const on: (t: string, f: (e: Event) => any) => void\nexport function k() {\n  on("click", async () => {})\n}\n`;
+    expect(e1456(anyOnly)).toEqual([]);
     // A microtask's callback drops what it returns: an async one is the same floating promise.
     expect(e1456(`${HEAD}export function k() {\n  queueMicrotask(async () => {})\n}\n`)).toHaveLength(1);
     fc.assert(

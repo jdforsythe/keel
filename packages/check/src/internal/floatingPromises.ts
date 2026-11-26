@@ -178,6 +178,42 @@ function dropsType(met: ts.Type, checker: ts.TypeChecker, owned: (fileName: stri
   });
 }
 
+/**
+ * A listener type: a union of function types and an object type whose one member is a method (DOM's
+ * `EventListenerOrEventListenerObject`, `{ handleEvent(e): void }`), each callable member returning `void` or `any`.
+ * Such a parameter calls the listener as an event fires and drops what it returns.
+ */
+function isListenerType(t: ts.Type, checker: ts.TypeChecker): boolean {
+  const target = checker.getNonNullableType(t);
+  if (!target.isUnion()) return false;
+  const callable = target.types.filter((m) => m.getCallSignatures().length > 0);
+  const objects = target.types.filter((m) => m.getCallSignatures().length === 0);
+  const methodObject = objects.some((o) => {
+    const props = checker.getPropertiesOfType(o);
+    return props.length === 1 && props.every((p) => checker.getTypeOfSymbol(p).getCallSignatures().length > 0);
+  });
+  const quiet = (r: ts.Type): boolean => (r.flags & (ts.TypeFlags.Void | ts.TypeFlags.Any)) !== 0;
+  return (
+    methodObject &&
+    callable.length > 0 &&
+    callable.every((m) => m.getCallSignatures().every((s) => quiet(checker.getReturnTypeOfSignature(s))))
+  );
+}
+
+/**
+ * Whether some overload of `call`'s callee declares a listener type (`isListenerType`) at argument `index`: then the
+ * call registers a listener whatever overload the checker picked (`addEventListener('click', f)` resolves to one whose
+ * listener returns `any`, which alone does not count as dropping).
+ */
+function listenerAt(call: ts.CallExpression | ts.NewExpression, index: number, checker: ts.TypeChecker): boolean {
+  const callee = checker.getTypeAtLocation(call.expression);
+  const sigs = ts.isNewExpression(call) ? callee.getConstructSignatures() : callee.getCallSignatures();
+  return sigs.some((s) => {
+    const p = s.getParameters()[index];
+    return p !== undefined && isListenerType(checker.getTypeOfSymbolAtLocation(p, call), checker);
+  });
+}
+
 /** A function-valued expression worth asking the checker about: a function literal, a name or a property read. */
 function callbackShaped(e: ts.Expression): boolean {
   return ts.isArrowFunction(e) || ts.isFunctionExpression(e) || ts.isIdentifier(e) || ts.isPropertyAccessExpression(e);
@@ -233,11 +269,17 @@ export function floatingPromises(
   owned: (fileName: string) => boolean = () => false,
 ): Floating[] {
   const out: Floating[] = [];
-  const judgeCallback = (e: ts.Expression | undefined): void => {
+  const judgeCallback = (
+    e: ts.Expression | undefined,
+    call?: ts.CallExpression | ts.NewExpression,
+    index = -1,
+  ): void => {
     if (e === undefined || !callbackShaped(e)) return;
     const met = checker.getContextualType(e);
-    if (met !== undefined && returnsPromise(e, checker) && dropsType(met, checker, owned))
-      out.push({ at: e.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
+    if (!returnsPromise(e, checker)) return;
+    const dropped =
+      (met !== undefined && dropsType(met, checker, owned)) || (call !== undefined && listenerAt(call, index, checker));
+    if (dropped) out.push({ at: e.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
   };
   const judgeMethod = (m: ts.MethodDeclaration): void => {
     if (!ts.isObjectLiteralExpression(m.parent) || !returnsPromise(m, checker)) return;
@@ -278,7 +320,7 @@ export function floatingPromises(
     } else if (ts.isAwaitExpression(n)) {
       judgeAwaited(n.expression);
     } else if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
-      for (const a of n.arguments ?? []) judgeCallback(a);
+      (n.arguments ?? []).forEach((a, i) => judgeCallback(a, n, i));
     } else if (ts.isJsxAttribute(n)) {
       const init = n.initializer;
       if (init !== undefined && ts.isJsxExpression(init)) judgeCallback(init.expression);
