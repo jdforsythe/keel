@@ -99,13 +99,13 @@ function keepsPromise(t: ts.Type, checker: ts.TypeChecker): boolean {
   return isThenable(t, checker);
 }
 
-/** Whether a function-typed expression returns a promise. */
+/** Whether a function-typed expression returns a promise (an `async` function; an `async function*` returns none). */
 function returnsPromise(e: ts.Expression, checker: ts.TypeChecker): boolean {
   if (
     (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) &&
     e.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
   )
-    return true;
+    return !ts.isFunctionExpression(e) || e.asteriskToken === undefined;
   const sigs = checker.getTypeAtLocation(e).getCallSignatures();
   return sigs.length > 0 && sigs.every((s) => isThenable(checker.getReturnTypeOfSignature(s), checker));
 }

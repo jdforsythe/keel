@@ -95,6 +95,9 @@ describe("E1456 over generated statement forms", () => {
       { type: "PromiseLike<void> | undefined", drops: false },
     );
     const given = fc.constantFrom("async () => {}", "save", "() => save()", "async function () {}");
+    // An async generator returns an iterator, not a promise: given anywhere, it is no E1456.
+    const generator = `${HEAD}declare const each: (f: () => void) => void\nexport function k() {\n  each(async function* () {})\n}\n`;
+    expect(e1456(generator)).toEqual([]);
     fc.assert(
       fc.property(ret, given, fc.boolean(), (r, fn, optional) => {
         const param = optional ? `f?: () => ${r.type}` : `f: () => ${r.type}`;
