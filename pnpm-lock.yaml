@@ -1463,10 +1463,11 @@ importers:
         version: link:../../tooling
 
   packages/reactive:
-    devDependencies:
+    dependencies:
       '@keel/ctx':
         specifier: workspace:*
         version: link:../ctx
+    devDependencies:
       '@keel/tooling':
         specifier: workspace:*
         version: link:../../tooling

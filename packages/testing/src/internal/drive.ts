@@ -73,7 +73,16 @@ export function drive(
   const watch = (c: Ctx): void => {
     if (record) observe(c, (e) => note({ kind: "event", at: c.clock.now(), event: traceEvent(e, resourceId) }));
   };
-  driven.set(ctx.clock, { enter: tracker.enter, waited: tracker.waited, replica: watch });
+  /** Tasks' work in flight (k.reactive Tasks): named `task` when the budget runs out; the clock still moves for it. */
+  const tasks = new Set<Promise<unknown>>();
+  const heard = (work: Promise<unknown>): void => {
+    tasks.add(work);
+    const gone = (): void => {
+      tasks.delete(work);
+    };
+    work.then(gone, gone);
+  };
+  driven.set(ctx.clock, { enter: tracker.enter, waited: tracker.waited, replica: watch, task: heard });
   watch(ctx);
   /** The earlier of the clock's next deadline and the next offline window edge after the clock, or null. */
   const next = (): number | null => {
@@ -93,7 +102,11 @@ export function drive(
       await drained();
       if (over) return;
       if (performance.now() >= deadline) {
-        const labels = [...tracker.pending().map((piece) => piece.label), ...busyCalls().map(() => "a harness call")];
+        const labels = [
+          ...tracker.pending().map((piece) => piece.label),
+          ...[...tasks].map(() => "task"),
+          ...busyCalls().map(() => "a harness call"),
+        ];
         const list = labels.length === 0 ? "none" : labels.join(", ");
         const why = after ? `work outlived the scenario: ${list}` : `the budget ran out with work in flight: ${list}`;
         reject(fail("E1728", why, { labels, budget: true }));

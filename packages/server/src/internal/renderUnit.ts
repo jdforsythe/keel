@@ -1,4 +1,5 @@
 import type { Ctx } from "@keel/ctx";
+import { serverRender } from "@keel/reactive/internal";
 import { mount } from "@keel/runtime-dom";
 import { made, serverMode } from "@keel/runtime-dom/internal";
 import { attempted } from "./attempted.ts";
@@ -12,7 +13,7 @@ import { rawThrown } from "./rawThrown.ts";
  * creates stay live for `#k-state`, and everything is disposed with the request. Units never nest (the caller
  * renders child levels first). A throw from the component or a binding is rethrown as `keel.unexpected`, the
  * component's own thrown value kept by it in `rawThrown`. The
- * runtime renders in its server mode, writing the regions `resume` claims (k.resume Regions), and checks that each
+ * runtime renders in its server mode (a task made there does not run), writing the regions `resume` claims (k.resume Regions), and checks that each
  * element its ops place was made after the op started: `seen.eager` is set when one was not (E1257, k.claim Server);
  * `seen.nothing` is set when a text binding rendered nothing (E1406, k.place).
  */
@@ -25,6 +26,7 @@ export function renderUnit(
   const out: { value: unknown; error: { e: unknown } | null } = { value: undefined, error: null };
   const raw: { thrown: unknown; held: boolean } = { thrown: undefined, held: false };
   serverMode.on = true;
+  serverRender.on = true;
   serverMode.nothing = false;
   made.on = true;
   made.from = made.seq;
@@ -55,6 +57,7 @@ export function renderUnit(
     );
   } finally {
     serverMode.on = false;
+    serverRender.on = false;
     made.on = false;
     if (made.eager) seen.eager = true;
     if (serverMode.nothing) seen.nothing = true;

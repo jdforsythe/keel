@@ -34,8 +34,10 @@
     "mutate": "node ../../tooling/mutate.mjs",
     "prepack": "node ../../tooling/docs-pack.mjs"
   },
+  "dependencies": {
+    "@keel/ctx": "workspace:*"
+  },
   "devDependencies": {
-    "@keel/ctx": "workspace:*",
     "@keel/tooling": "workspace:*",
     "@types/node": "^22"
   }
