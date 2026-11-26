@@ -33,7 +33,8 @@ const toCtx = (ctx: Ctx, reason: unknown): void =>
  */
 export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>): void {
   if (serverRender.on) return;
-  if (serverProcess.on || serverProcess.here()) throw fail("E1209", "task on a server: await the work, enqueue a job or use a runner");
+  if (serverProcess.on || serverProcess.here())
+    throw fail("E1209", "task on a server: await the work, enqueue a job or use a runner");
   const home = scopeNode();
   if (home === null) throw fail("E1203", "task() outside any scope; call it in a component or scope(fn)");
   if (home.gone) return;
@@ -48,12 +49,13 @@ export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>):
     done();
     if (ac.signal.aborted && error === ac.signal.reason) return;
     const to = home.gone ? undefined : handlerFrom(home);
-    if (to === undefined) return toCtx(ctx, error);
-    try {
-      to(error);
-    } catch (again) {
-      toCtx(ctx, again);
-    }
+    if (to === undefined) toCtx(ctx, error);
+    else
+      try {
+        to(error);
+      } catch (again) {
+        toCtx(ctx, again);
+      }
   };
   queueMicrotask(() => {
     if (home.gone || ac.signal.aborted) return;
