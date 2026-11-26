@@ -4,7 +4,8 @@ import { stdRoutes } from "../std/stdRoutes.ts";
 import type { Topology } from "../types/Topology.ts";
 
 /** Specifiers the dev module imports; the app resolves them (the compiler itself never imports them). */
-const [RELOAD, DOM, UNCAUGHT, SERVER, CTX, CTX_NODE, ROUTER, ROUTER_INTERNAL] = [
+const [MARK, RELOAD, DOM, UNCAUGHT, SERVER, CTX, CTX_NODE, ROUTER, ROUTER_INTERNAL] = [
+  "@keel/server/internal/serverMark",
   "@keel/compiler/inspect/inspectorsReload",
   "@keel/server/internal/dom",
   "@keel/server/internal/onUncaught",
@@ -35,6 +36,9 @@ export function devEntryCode(root: string, topology: Topology): string {
   const node = names.filter((n) => topology[n]?.adapter === "node");
   const served = names.filter((n) => topology[n]?.adapter === "node" || topology[n]?.adapter === "static");
   const lines = [
+    // The process is a server before any app module evaluates: every app module is a dynamic import below this call.
+    `import { markServer } from ${MARK};`,
+    "markServer();",
     `import { installServerDom } from ${DOM};`,
     `import { inspectorsReload } from ${RELOAD};`,
     "installServerDom();",

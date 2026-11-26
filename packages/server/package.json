@@ -27,6 +27,10 @@
     "./csp": {
       "types": "./src/csp/index.ts",
       "default": "./src/csp/index.ts"
+    },
+    "./internal/serverMark": {
+      "types": "./src/internal/serverMark.ts",
+      "default": "./src/internal/serverMark.ts"
     }
   },
   "publishConfig": {
@@ -54,6 +58,10 @@
       "./csp": {
         "types": "./dist/src/csp/index.d.ts",
         "default": "./dist/src/csp/index.js"
+      },
+      "./internal/serverMark": {
+        "types": "./dist/src/internal/serverMark.d.ts",
+        "default": "./dist/src/internal/serverMark.js"
       }
     }
   },

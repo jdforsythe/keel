@@ -27,6 +27,7 @@ import { referenceDirectives } from "./referenceDirectives.ts";
 import { resultDiscards } from "./resultDiscards.ts";
 import { tasksOnServer } from "./tasksOnServer.ts";
 import { textNodes } from "./textNodes.ts";
+import { topologyFor } from "./topologyFor.ts";
 import { tsCode } from "./tsCode.ts";
 import { tsCompilerOptions } from "./tsCompilerOptions.ts";
 import { typeCache } from "./typeCache.ts";
@@ -360,19 +361,29 @@ function pass(
     judged.set(sf.fileName, sf);
     paths.set(sf.fileName, file.path);
   }
-  for (const [fileName, offsets] of tasksOnServer(judged, paths, checker)) {
+  // A `node` or `static` deployable's `routes.ts` is a server entry too: what it reaches, the server evaluates.
+  const routesEntry = (p: string): boolean => {
+    const m = /^(.*?)modules\/([^/]+)\/routes\.tsx?$/.exec(p);
+    if (m === null) return false;
+    const read = topologyFor(p, [...code, ...decls]);
+    const id = m[2] ?? "";
+    return Object.values(read?.topology ?? {}).some((d) => d.modules.includes(id) && d.adapter !== "client");
+  };
+  for (const [fileName, offsets] of tasksOnServer(judged, paths, checker, routesEntry)) {
     const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
     if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;
     const original = views.get(`${base}/${file.path}`)?.original ?? ((p: number) => p);
-    for (const at of offsets) {
-      const pos = original(at);
+    for (const site of offsets) {
+      const pos = original(site.at);
       if (pos < 0) continue;
       out.push({
         kind: "diag",
         code: "E1209",
         path: file.path,
         ...lineCol(file.source, pos),
-        message: "task on a server: await the work, enqueue a job or use a runner",
+        message: site.shared
+          ? "task at a module's top level in a file a server also evaluates: start it in the component or handler whose scope owns it"
+          : "task on a server: await the work, enqueue a job or use a runner",
         see: "k.reactive",
       });
     }

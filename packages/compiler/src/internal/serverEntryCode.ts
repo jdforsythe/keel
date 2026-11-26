@@ -5,13 +5,15 @@ import type { Origins } from "../types/Origins.ts";
 
 /** Specifiers the generated entry imports; the app resolves them (the compiler itself never imports them). */
 const DOM = JSON.stringify("@keel/server/internal/dom");
+const MARK = JSON.stringify("@keel/server/internal/serverMark");
 const START = JSON.stringify("@keel/server/internal/start");
 const PRERENDER = JSON.stringify("@keel/server/internal/prerender");
 const ROUTER = JSON.stringify("@keel/router");
 
 /**
  * The generated production entry of `node` deployable `name` (k.deploy Build), a virtual module never written as a
- * source file: it installs the server DOM (`@keel/server/internal/dom`, before any component module builds its templates), then
+ * source file: for a `node` deployable it first marks the process a server (`@keel/server/internal/serverMark`, k.reactive Tasks),
+ * then installs the server DOM (`@keel/server/internal/dom`, before any component module builds its templates), then
  * imports `topology.ts`, each of `modules`' bindings (an app module's `routes.ts` under `root`, a stdlib module's
  * package `./routes` export: `stdRoutes`), unioned by `routeTable` (`@keel/router`) in `modules` order, `runners.server.ts` and the project's `identity.server.ts` (k.user) that
  * exist, and calls `start`
@@ -38,6 +40,8 @@ export function serverEntryCode(
   const abs = (rel: string): string => JSON.stringify(path.join(root, rel).split(path.sep).join("/"));
   const has = (rel: string): boolean => fs.existsSync(path.join(root, rel));
   const lines = [
+    // The process is a server before any app module evaluates: every app module is a dynamic import below this call.
+    ...(built ? [] : [`import { markServer } from ${MARK};`, "markServer();"]),
     `import { installServerDom } from ${DOM};`,
     "installServerDom();",
     // The app folder (k.data Files): this file's own, where the build copied the served modules' `migrations/`.
