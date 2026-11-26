@@ -281,7 +281,7 @@ test("an error or end is lost once to each listening follow, the connection ends
 });
 
 test("a follow waiting for the connection gets no event, and fails once the connection closes or does not open", async () => {
-  let open: () => void = () => undefined;
+  let open: (() => void) | undefined;
   fakes.state.connect = () =>
     new Promise<void>((resolve) => {
       open = resolve;
@@ -291,7 +291,9 @@ test("a follow waiting for the connection gets no event, and fails once the conn
   const p = changes.follow("A", waiting.on);
   notify("keel_changes", "A");
   fakes.state.clients[0]?.emit("error", new Error("gone"));
-  open();
+  // The connection opens once the URL's last listening connection has ended (none here): a microtask later.
+  for (let i = 0; i < 10 && open === undefined; i++) await Promise.resolve();
+  open?.();
   await expect(p).rejects.toThrow(new Error("std.postgres: the listening connection closed"));
   expect(waiting.events).toEqual([]);
   fakes.state.connect = () => Promise.reject(Object.assign(new Error("refused"), { code: "ECONNREFUSED" }));

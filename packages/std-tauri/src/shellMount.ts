@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { mountRequests } from "@keel/router/internal";
+import { mountRequests, reportRejection } from "@keel/router/internal";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -37,11 +37,11 @@ export function shellMount(
     )
     .then((at) => {
       let repeat = at?.join("\n");
-      void launch(at);
+      reportRejection(ctx, launch(at));
       return onOpenUrl((urls) => {
         const again = urls.join("\n") === repeat;
         repeat = undefined;
-        if (!again) for (const url of urls) void link(url);
+        if (!again) for (const url of urls) reportRejection(ctx, link(url));
       });
     })
     .catch(() => undefined);

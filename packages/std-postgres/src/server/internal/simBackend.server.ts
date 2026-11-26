@@ -1,4 +1,3 @@
-import { attempt } from "@keel/schema";
 import type { Backend } from "./Backend.ts";
 import type { Engine } from "./Engine.ts";
 import type { Held } from "./Held.ts";
@@ -61,8 +60,9 @@ export function simBackend(
         return engine;
       })();
       made = making;
-      void attempt(() => making).then((r) => {
-        if (!r.ok && made === making) made = undefined;
+      // A failed setup is not kept: the caller gets the rejection, this branch only forgets it.
+      making.then(undefined, () => {
+        if (made === making) made = undefined;
       });
       return making;
     },

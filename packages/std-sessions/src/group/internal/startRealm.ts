@@ -89,7 +89,14 @@ export function startRealm(
     const headers = new Headers();
     for (const [k, v] of r.value.headers) if (k !== undefined && v !== undefined) headers.append(k, v);
     const body = field(m, "body");
-    void serve(rid, { url, method, headers, body: body instanceof Uint8Array ? new Uint8Array(body) : null });
+    // The worker's request owns a failure `serve` did not answer itself: it ends with the error.
+    serve(rid, { url, method, headers, body: body instanceof Uint8Array ? new Uint8Array(body) : null }).then(
+      undefined,
+      (error: unknown) => {
+        bodies.delete(rid);
+        worker.postMessage({ t: "end", rid, error: error instanceof Error ? error.message : String(error) });
+      },
+    );
   };
 
   const onInvoke = (m: unknown): void => {

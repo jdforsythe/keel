@@ -1,4 +1,3 @@
-import { attempt } from "@keel/schema";
 import type { Engine } from "./Engine.ts";
 import { pgliteEngine } from "./pgliteEngine.server.ts";
 import { pgliteModules } from "./pgliteModules.server.ts";
@@ -15,8 +14,9 @@ export function simEngine(): Promise<Engine> {
       pgliteEngine(await PGlite.create(await pgliteModules())),
     );
     const made = shared;
-    void attempt(() => made).then((r) => {
-      if (!r.ok) shared = undefined;
+    // A failed start is not kept: the caller gets the rejection, this branch only forgets it.
+    made.then(undefined, () => {
+      if (shared === made) shared = undefined;
     });
   }
   return shared;

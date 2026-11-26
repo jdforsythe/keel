@@ -1,5 +1,4 @@
 import { createRequire } from "node:module";
-import { attempt } from "@keel/schema";
 import type { PgliteModules } from "./PgliteModules.ts";
 import { compiledPglite } from "./compiledPglite.server.ts";
 import { installedPglite } from "./installedPglite.server.ts";
@@ -20,8 +19,9 @@ export function pgliteModules(): Promise<Partial<PgliteModules>> {
   if (kept instanceof Promise) return kept;
   const made = compiledPglite(installedPglite(createRequire(import.meta.url).resolve));
   Reflect.set(globalThis, KEY, made);
-  void attempt(() => made).then((r) => {
-    if (!r.ok && Reflect.get(globalThis, KEY) === made) Reflect.deleteProperty(globalThis, KEY);
+  // A failed compile leaves the slot: the caller gets the rejection, this branch only forgets it.
+  made.then(undefined, () => {
+    if (Reflect.get(globalThis, KEY) === made) Reflect.deleteProperty(globalThis, KEY);
   });
   return made;
 }

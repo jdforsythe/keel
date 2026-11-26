@@ -254,30 +254,33 @@ export function userRealm(port: MessagePort, load: (url: string) => Promise<unkn
     },
   };
 
-  const call = async (m: unknown): Promise<void> => {
+  const answer = async (id: number, op: string, arg: unknown): Promise<void> => {
+    const run = Object.hasOwn(ops, op) ? ops[op] : undefined;
+    if (run === undefined) throw new TypeError(`group: unknown call ${op}`);
+    port.postMessage({ t: "ret", id, ok: true, value: await run(arg) });
+  };
+  // The caller across the port owns a call's failure: it gets a `ret` with the error.
+  const failed = (id: number, error: unknown): void => {
+    const code = field(error, "code");
+    port.postMessage({
+      t: "ret",
+      id,
+      ok: false,
+      value: null,
+      message: error instanceof Error ? error.message : String(error),
+      ...(typeof code === "string" ? { code } : {}),
+    });
+  };
+  const call = (m: unknown): void => {
     const r = wire.call.parse(m);
     if (!r.ok) return;
     const { id, op, arg } = r.value;
-    try {
-      const run = Object.hasOwn(ops, op) ? ops[op] : undefined;
-      if (run === undefined) throw new TypeError(`group: unknown call ${op}`);
-      port.postMessage({ t: "ret", id, ok: true, value: await run(arg) });
-    } catch (error) {
-      const code = field(error, "code");
-      port.postMessage({
-        t: "ret",
-        id,
-        ok: false,
-        value: null,
-        message: error instanceof Error ? error.message : String(error),
-        ...(typeof code === "string" ? { code } : {}),
-      });
-    }
+    answer(id, op, arg).then(undefined, (error: unknown) => failed(id, error));
   };
 
   port.on("message", (m: unknown) => {
     const t = field(m, "t");
-    if (t === "call") void call(m);
+    if (t === "call") call(m);
     else if (t === "head") onHead(m);
     else if (t === "chunk") onChunk(m);
     else if (t === "end") onEnd(m);

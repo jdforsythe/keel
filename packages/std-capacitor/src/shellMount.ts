@@ -1,7 +1,7 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import type { Ctx } from "@keel/ctx";
-import { mountRequests } from "@keel/router/internal";
+import { mountRequests, reportRejection } from "@keel/router/internal";
 
 /**
  * Lets a Capacitor shell's pages reach the identity mount (k.return), which a shell build's generated entry calls
@@ -39,11 +39,11 @@ export function shellMount(
     )
     .then((at) => {
       let repeat = at ?? undefined;
-      void launch(at === null ? null : at === undefined ? [] : [at]);
+      reportRejection(ctx, launch(at === null ? null : at === undefined ? [] : [at]));
       return App.addListener("appUrlOpen", (e) => {
         const again = e.url === repeat;
         repeat = undefined;
-        if (!again) void link(e.url);
+        if (!again) reportRejection(ctx, link(e.url));
       });
     })
     .catch(() => undefined);

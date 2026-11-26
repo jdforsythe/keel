@@ -22,17 +22,27 @@ function foreignKeys(payload: string, own: string): readonly string[] | undefine
  * The listening side of the Postgres driver (std.db): one `pg` client outside the pool, `application_name`
  * `keel-storage-<pid>`, `LISTEN keel_storage`, opened at the first `watch` and ended when the last stops. A notification
  * with `token` is this driver's own commit and is not reported. A lost connection reports `lost` once to each watch, which
- * then reports nothing more; the next `watch` listens again.
+ * then reports nothing more; the next `watch` listens again. `close` resolves once every connection end and stop in
+ * flight has settled.
  */
 export function storageListener(url: URL, token: string): StorageListening {
   const watchers = new Set<(report: StorageReport) => void>();
   let opening: Promise<pg.Client> | undefined;
   let live: pg.Client | undefined;
+  // Connection ends and idle stops in flight (`attempt`: none rejects); `close` resolves once they have settled.
+  const inFlight = new Set<Promise<unknown>>();
+  const hold = (work: Promise<unknown>): void => {
+    inFlight.add(work);
+    const forget = (): void => {
+      inFlight.delete(work);
+    };
+    work.then(forget, forget);
+  };
   const drop = (client: pg.Client, lost: boolean): void => {
     client.removeAllListeners();
     client.on("error", () => undefined);
     if (live !== client) {
-      void attempt(() => client.end());
+      hold(attempt(() => client.end()));
       return;
     }
     live = undefined;
@@ -40,7 +50,7 @@ export function storageListener(url: URL, token: string): StorageListening {
     const gone = [...watchers];
     watchers.clear();
     if (lost) for (const on of gone) on({ kind: "lost" });
-    void attempt(() => client.end());
+    hold(attempt(() => client.end()));
   };
   const open = async (): Promise<pg.Client> => {
     const client = new pg.Client({
@@ -95,12 +105,13 @@ export function storageListener(url: URL, token: string): StorageListening {
         return raise(opened.error);
       }
       return () => {
-        if (watchers.delete(mine)) void stopIfIdle();
+        if (watchers.delete(mine)) hold(stopIfIdle());
       };
     },
     close: async () => {
       watchers.clear();
       await stopIfIdle();
+      await Promise.all(inFlight);
     },
   };
 }

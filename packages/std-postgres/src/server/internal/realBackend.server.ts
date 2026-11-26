@@ -1,4 +1,3 @@
-import { attempt } from "@keel/schema";
 import type { Backend } from "./Backend.ts";
 import type { Changes } from "./Changes.ts";
 import type { Engine } from "./Engine.ts";
@@ -48,9 +47,8 @@ export function realBackend(name: string, files: () => readonly Migration[]): Ba
         });
         done = running;
         migrated.set(key, running);
-        void attempt(() => running).then((r) => {
-          if (!r.ok) migrated.delete(key);
-        });
+        // A failed migration is not kept: this `ensure` gets the rejection below, this branch only forgets it.
+        running.then(undefined, () => migrated.delete(key));
       }
       await done;
       return engine;

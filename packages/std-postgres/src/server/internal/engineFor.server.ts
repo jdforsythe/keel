@@ -43,16 +43,21 @@ const tracked = (open: Open, engine: Engine): Engine => {
   };
 };
 
-/** Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. */
-function evict(): void {
+/**
+ * Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. The
+ * folder that needed the room opens once they have closed, and fails if a close fails.
+ */
+function evict(): Promise<unknown> {
   const folders = [...engines.entries()].filter(([u]) => u.startsWith("pglite:"));
-  if (folders.length < OPEN_FOLDERS) return;
+  if (folders.length < OPEN_FOLDERS) return Promise.resolve();
   folders.sort((a, b) => a[1].used - b[1].used);
+  const closing: Promise<void>[] = [];
   for (const [u, o] of folders.slice(0, folders.length - OPEN_FOLDERS + 1)) {
     if (o.busy > 0) continue;
     engines.delete(u);
-    void o.close();
+    closing.push(o.close());
   }
+  return Promise.all(closing);
 }
 
 /**
@@ -67,11 +72,10 @@ export function engineFor(value: string | undefined): Promise<Engine> {
     found.used = ++clock;
     return found.engine;
   }
-  if (scheme === "pglite") evict();
   let closer: (() => Promise<void>) | undefined;
   const made: Promise<Engine> =
     scheme === "pglite"
-      ? import("@electric-sql/pglite").then(async ({ PGlite }) => {
+      ? Promise.all([evict(), import("@electric-sql/pglite")]).then(async ([, { PGlite }]) => {
           const db = await PGlite.create({ dataDir: url.slice("pglite:".length), ...(await pgliteModules()) });
           closer = () => db.close();
           return pgliteEngine(db);
@@ -84,8 +88,9 @@ export function engineFor(value: string | undefined): Promise<Engine> {
   };
   const open: Open = { engine: made, busy: 0, used: ++clock, close };
   open.engine = made.then((e) => tracked(open, e));
-  void attempt(() => open.engine).then((r) => {
-    if (!r.ok) engines.delete(url);
+  // A failed open is not kept: the caller gets the rejection, this branch only forgets it.
+  open.engine.then(undefined, () => {
+    if (engines.get(url) === open) engines.delete(url);
   });
   engines.set(url, open);
   return open.engine;

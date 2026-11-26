@@ -37,6 +37,8 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     made.ready = started.then(
       (stop) => {
         made.stop = stop;
+        // Every holder released it while it was starting: it stops as it starts listening.
+        if (holders.size === 0) stop();
         return true;
       },
       () => false,
@@ -50,9 +52,8 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.holders.delete(lost);
     if (mine.holders.size > 0) return;
     if (hub.watch === mine) hub.watch = undefined;
-    void mine.ready.then((ok) => {
-      if (ok && mine.holders.size === 0) mine.stop?.();
-    });
+    // Listening: it stops now; still starting, `ready` stops it once it listens.
+    mine.stop?.();
   };
   const timer = new AbortController();
   const late = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => "late" as const);

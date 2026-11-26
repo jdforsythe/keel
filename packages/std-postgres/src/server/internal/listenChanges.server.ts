@@ -31,13 +31,18 @@ function sharedListeners(): Map<string, Listener> {
 }
 
 const listeners = sharedListeners();
+/**
+ * The end of each URL's last listening connection (`attempt`: it never rejects). The next connection of that URL opens
+ * once it has ended, so a URL has one listening connection at a time.
+ */
+const ending = new Map<string, Promise<unknown>>();
 
 const count = (l: Listener): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
 
 /**
  * The listening connection of `url`, opened outside the pool: `LISTEN keel_changes`, each notification handed to the
  * follows of its payload. Its error or end, unless the last follow stopped it, is `lost` once to every follow that was
- * listening, and the next `follow` opens a new one. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
+ * listening, and the next `follow` opens a new one once that one has ended. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
  * tells this process's listener from another's in `pg_stat_activity`.
  */
 function open(url: string): Listener {
@@ -54,7 +59,10 @@ function open(url: string): Listener {
     const all = [...follows.values()].flatMap((set) => [...set]);
     follows.clear();
     for (const f of all) if (f.listening) f.on({ kind: "lost" });
-    void attempt(() => client.end());
+    ending.set(
+      url,
+      attempt(() => client.end()),
+    );
   };
   client.on("error", lost);
   client.on("end", lost);
@@ -63,7 +71,8 @@ function open(url: string): Listener {
     for (const f of [...(follows.get(m.payload) ?? [])]) if (f.listening) f.on({ kind: "changed" });
   });
   const l: Listener = {
-    ready: client.connect().then(async () => {
+    ready: (ending.get(url) ?? Promise.resolve()).then(async () => {
+      await client.connect();
       await client.query(`listen ${CHANNEL}`);
     }),
     follows,
@@ -71,12 +80,15 @@ function open(url: string): Listener {
     end: () => {
       l.done = true;
       if (listeners.get(url) === l) listeners.delete(url);
-      void attempt(() => client.end());
+      ending.set(
+        url,
+        attempt(() => client.end()),
+      );
     },
   };
-  void attempt(() => l.ready).then((r) => {
-    if (!r.ok) lost();
-  });
+  // A connection that does not open is lost: its follows hear so and the next `follow` opens another; a `follow`
+  // awaiting `ready` gets the rejection.
+  l.ready.then(undefined, lost);
   return l;
 }
 

@@ -20,8 +20,12 @@ export const monitor: { run(ctx: Ctx, signal: AbortSignal): Promise<void> } = {
   async run(ctx, signal) {
     let counts = new Map<string, number>();
     let queue: Promise<void> = Promise.resolve();
-    const then = (step: () => Promise<void>): Promise<void> => {
+    // One step at a time; each `merge` awaits the queue, so it owns every step queued before it.
+    const enqueue = (step: () => Promise<void>): void => {
       queue = queue.then(step).catch(() => undefined);
+    };
+    const then = (step: () => Promise<void>): Promise<void> => {
+      enqueue(step);
       return queue;
     };
     const merge = (): Promise<void> =>
@@ -38,7 +42,7 @@ export const monitor: { run(ctx: Ctx, signal: AbortSignal): Promise<void> } = {
       });
     const stop = observe(ctx, (e) => {
       if (e.kind !== "save") return;
-      void then(() => countStore(ctx, e, counts));
+      enqueue(() => countStore(ctx, e, counts));
     });
     try {
       while (!signal.aborted) {
