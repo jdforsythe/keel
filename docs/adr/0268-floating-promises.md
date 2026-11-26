@@ -1,0 +1,29 @@
+# ADR-0268: a floating promise is refused at check; an unawaited rejection no longer stops the server (RFC 0245)
+
+**Status:** accepted (orchestrator, 2026-11-26). Amends ADR-0160 C5.
+
+**Context.** In the A2 review, a library's server-render code left a rejected promise nobody awaited. Under ADR-0160 C5 the production entry wrote E1577, drained and exited 1, so any visitor could restart the server with one GET. A failure the server awaits already fails only its request. `keel check` had no floating-promise rule. The generated deploy files had no restart policy and no health probe. A component's render throw logged no `diag`.
+
+**Decision.**
+- E1456, in the check's type pass, over app code, `unsafe/` lifted ranges and installed Keel libraries. It reports a promise that is an expression statement's value (`void` included, wherever E1453 does not report) and an async function given where the type it meets drops its promise. Fix: `await` in an `async` body. Kernel callback types the kernel awaits return `void | Promise<void>`.
+- Keel has no fire-and-forget. Work that outlives its caller is a job, a runner, a `resource`, or a handler's returned promise.
+- C5 is amended. In production an `unhandledRejection` writes E1577 and the process keeps serving. An `uncaughtException` keeps the 10,000 ms drain and exit 1.
+- The 100th rejection since start writes E1594 and marks the instance unhealthy until it exits. No rejection exits the process, and nothing is configurable.
+- `server.mjs` answers `GET`/`HEAD /__keel/health`: 200 `{"status":"ok"}`, or 503 `{"status":"unhealthy"}` once marked. It writes no `req` record. The generated Dockerfile probes it, and compose services restart with `unless-stopped`.
+- A component's server-render throw logs one `keel.unexpected` `diag` `render <id> threw: <text>`, scrubbed and cut as a loader's.
+- Process and Health live in k.deploy; k.leave keeps what a request leaves.
+
+**Alternatives.**
+- Exit on every rejection: one request restarts the server.
+- Exit past a cap in a window: the same switch at N requests.
+- Serve on after an exception: Node's own state can be mid-update.
+- `void` as a discard: the rejection still reaches the process.
+- A `detach` API: a second way, with no owner for the rejection.
+- Unhealthy on the first rejection: an orchestrator restarts the instance per request.
+- Health only in std-health: an app that does not list it has no probe.
+
+**Consequences.**
+- The A2 library fails the app's `keel check`. What check cannot see (a plain npm package's own code, a promise typed `any`, one stored and never read) costs a log line and counts toward the mark, not the service.
+- An instance can serve on with a library's stranded state until 100 rejections.
+- k.deploy is near its section limit.
+- ADR-0160's supervisor consequence holds for exceptions, and the generated compose file now provides that supervisor.

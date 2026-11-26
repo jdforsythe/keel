@@ -11,7 +11,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | E120x | k.reactive | E125x | k.runtime, k.resume, k.claim |
 | E130x | k.store | E135x | k.scaffold, k.scaffold-shell, k.scaffold-service |
 | E140x | k.component, k.place | E145x | k.errors |
-| E150x | k.router, k.contract, k.guards, k.prefix, k.api | E155x | k.server, k.topology, k.deploy, k.shell, k.compat, k.hosting, k.security, k.origins, k.leave, k.user, k.mount |
+| E150x | k.router, k.contract, k.guards, k.prefix, k.api | E155x | k.server, k.topology, k.deploy, k.shell, k.compat, k.hosting, k.security, k.origins, k.user, k.mount |
 | E160x | k.ctx, k.sim, k.persist, k.data | E165x | k.services |
 | E170x | k.testing, k.model, k.prove, k.ledger, k.ledger-items | E175x | k.check, k.host, k.unsafe |
 | E18xx | k.ui, k.a11y, k.aria | E19xx | k.forms |
@@ -49,7 +49,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.ui | Tokens, styling | conformance-covered | CSS |
 | k.ctx | Capabilities | conformance-covered | clock |
 | k.owner | Ctx owner | conformance-covered | dispose |
-| k.errors | Results, boundaries | conformance-covered | Result |
+| k.errors | Results, boundaries | implemented | Result |
 | k.check | Checker, diagnostics | conformance-covered | codes |
 | k.check-cache | Type cache | conformance-covered | reuse |
 | k.explain | Explanations | conformance-covered | text |
@@ -69,7 +69,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.drive-law | Replays agree | conformance-covered | replays |
 | k.ledger | Ledger, evidence | implemented | rungs |
 | k.ledger-items | Ledger items, runs | implemented | keys |
-| k.server | Thin server | conformance-covered | loads |
+| k.server | Thin server | implemented | loads |
 | k.leave | What a request leaves | implemented | state |
 | k.user | User, caller | conformance-covered | user |
 | k.mount | Mount pages | conformance-covered | submit |
@@ -82,7 +82,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.persist | Storage, durable state | conformance-covered | drivers |
 | k.data | App data | conformance-covered | seam |
 | k.topology | Deployables | conformance-covered | peers |
-| k.deploy | Entry, deploy files | conformance-covered | entry |
+| k.deploy | Entry, deploy files | implemented | entry |
 | k.shell | Native shells | conformance-covered | target |
 | k.compat | Surface compatibility | conformance-covered | accepts |
 | k.api | API routes | conformance-covered | JSON |

@@ -1,5 +1,5 @@
 # k.server: Thin server
-status: conformance-covered
+status: implemented
 
 **API.** App code imports only `topology` and `commitStores` (k.persist) from `@keel/server` (a test also imports `createApp`); `loader`/`action` (`@keel/router`) run over HTTP.
 - `loader(contract, id, { output?, stores? }, fn)`: `fn` gets `{ params, search, url, caller, user, bearer, stores }` and `ctx`; returns `Promise<Result<T, KeelError>>` encoded with `output` (the entry's on an API entry, k.contract).
@@ -20,7 +20,7 @@ Status: `keel.notFound` 404 · `keel.denied` 403 · `keel.fields` 422 · `keel.p
 
 **Build.** k.deploy, k.topology.
 
-**Log.** Stdout log (OUTPUT.md), a record per event: `req`, `diag` per diagnostic or uncaught throw (personal data dropped, k.privacy; a throw's `frames`: k.deploy), `csp` (k.security), `reload`; `createApp({ log: { format: 'compact' | 'json', write } })` gets each line. A throw past the handler's guards (a throwing `log.write`) is a bare 500 and one fixed `keel.unexpected` `diag` naming the matched route id, if any; if that write throws, one fixed stderr line, once per process. Neither holds a thrown or request value.
+**Log.** Stdout log (OUTPUT.md), a record per event: `req`, `diag` per diagnostic or uncaught throw (personal data dropped, k.privacy; a throw's `frames`: k.deploy), `csp` (k.security), `reload`; `createApp({ log: { format: 'compact' | 'json', write } })` gets each line. A component's throw while the server renders a route level (its component, its `errorElement`, the root default alert) is one `diag` `keel.unexpected` `render <id> threw: <text>`, `<id>` that level's route id, the text scrubbed and cut as a loader's (k.privacy Server log, k.serverlog), with its `frames`; a thrown kernel code keeps its own record. A throw past the handler's guards (a throwing `log.write`) is a bare 500 and one fixed `keel.unexpected` `diag` naming the matched route id, if any; if that write throws, one fixed stderr line, once per process. Neither holds a thrown or request value.
 
 **Rules.** E1550 two `stores` factories the loaders of one route chain (its layouts' and its page's) name create one store id: `keel check` at the deeper loader's `stores` value, naming both factories, the id and the other route id, reading a factory as E1558 reads a loader `fn` (a top-level function or `const`, or an import of one; its ids the literal `id` of each `store` call in its body and in each factory it calls); one it cannot read is not judged there; `keel build` and `createApp` run each factory once on a sim ctx (k.compat Surface) and refuse it (`createApp` throws) · E1551 `loader`/`action` outside `*.server.ts` · E1554 loader or action data fails its output schema (dev diag; production 500) · E1558 (k.topology).
 
@@ -31,6 +31,7 @@ Status: `keel.notFound` 404 · `keel.denied` 403 · `keel.fields` 422 · `keel.p
 - A POST with invalid FormData or JSON (empty JSON too) returns 422, does not call the action, and lists the field errors.
 - For a document request, `ok(href)` yields 303 with `Location: href`; `ok(null)` yields 303 to the request URL.
 - An uncaught throw in production mode yields 500 whose body contains neither the thrown message nor a stack frame.
+- In production, a page component of route `app.c` that throws `Error('bad ' + v)` while rendering, `v` a `.pii()` field of its loader's output, answers 500 and logs one `req` record with status 500 and one `diag` `keel.unexpected` whose message is `render app.c threw: Error: bad [pii]`; with `v` a field that is not `.pii()`, the message is `render app.c threw: Error: bad ` followed by `v`'s value.
 - The dev log stream emits exactly one `req` record per request; in json mode every line parses.
 - A JSON or FormData action body over `maxBodyBytes` yields 413 `keel.payloadTooLarge` and does not call the action.
 - A loader's `url` is the absolute URL of the request it serves.

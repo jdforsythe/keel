@@ -1,7 +1,7 @@
 # k.leave: What a request leaves
 status: implemented
 
-What a request `createApp` serves (k.server) leaves in its document, in process-wide state and in the process after its response.
+What a request `createApp` serves (k.server) leaves in its document, in process-wide state and in the process after its response; a failure of work no request awaits: k.deploy Process.
 
 **Snapshots.** `#k-state` `stores` holds a request store's snapshot only when an island needs it to resume: the store was created, looked up through `stores()` or read (`get`, `select`, `snapshot`, `log`, `head`) while an island root level's component rendered on the server (k.runtime). A store only a guard, loader, action or static level touched is not in it; nor is a factory store. A document with no island has `stores` `{}`. `#k-state` is not a k.privacy sink: a snapshot holds the store's state and log as they are, `.pii()` values included; E1107 checks them. No `s.secret` value reaches a snapshot: a state schema holding one throws E1303, and a snapshot folds every log entry up to the last secret payload (k.store).
 
@@ -13,9 +13,7 @@ What a request `createApp` serves (k.server) leaves in its document, in process-
 
 **Module stores.** During a request every state-changing operation on a module store throws E1256 and changes nothing: `tx`, `restore` (but a store's own from a waiting `#k-state` snapshot as it is created), `undo` and `undoWhere`. The request's mark follows async context, not data, through every `await`, timer and promise the request schedules, after its response too: a guarded operation there throws E1256. A callback registered outside a request is not checked, even when a request resolves its promise or fills the queue it drains.
 
-**Process.** The production entry (`server.mjs`) and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, `<id>` the route of the request in whose async context the work failed, else `-`, with the error's `frames` and no thrown text. In production the first stops the server listening, lets requests in flight finish within 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1; a later one in that drain only writes its record. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving.
-
-**Rules.** E1107 a `.pii()` class reaching `#k-state` that `clientPii` does not list (fix adds it) · E1577 an uncaught exception or unhandled rejection in a served process.
+**Rules.** E1107 a `.pii()` class reaching `#k-state` that `clientPii` does not list (fix adds it).
 
 **Conformance.** `R(c)` and `U(p)` are E1107's `store state reaching …` for class `c` and `… not readable at …` for part `p`.
 - A route whose loader creates stores `a` (a `.pii('contact')` field) and `p`, and whose island page's component reads `p` and creates `b`, serves `#k-state` `stores` with `b` and `p` only; with a static page instead, the document has no module script and `stores` is `{}`.
@@ -24,9 +22,6 @@ What a request `createApp` serves (k.server) leaves in its document, in process-
 - In a loader, `restore`, `undo` and `undoWhere` on a module store each throw E1256 and leave its state and head as they were; a store an island creates from a waiting snapshot while resuming restores with no E1256.
 - An action that schedules `setTimeout(() => tx(t, p), 30)` and returns `ok(null)` answers before the write; the write throws E1256 and the module store is unchanged.
 - A promise made at module load whose `.then` writes a module store, resolved by a loader, commits the write with no E1256.
-- `server.mjs` of a fixture whose loader `/late` schedules a throw 30 ms after its 200: one E1577 json `diag` naming route `late` and not the thrown text; a new connection is then refused, a request in flight completes, and the process exits 1 within 11 s. A rejection at module scope names route `-`.
-- Under `keel dev` the same throw writes one E1577 holding the thrown text, and a later GET answers 200.
-- `createApp` leaves `process.listenerCount('uncaughtException')` and `('unhandledRejection')` as they were.
 - A store in `stores`, and one an island creates, each given a `#k-state` snapshot its schema refuses: `resume` warns E1253 for each and each keeps its initial state.
 - In a `node` module with no `clientPii`, `store(Contact, …)` (`email: s.string().pii('contact')`) in `modules/a/contacts.ts`, a file only `modules/a/load.server.ts` imports, is one E1107 whose fix adds `'contact'`; so is `k.store(Contact, …)` (`import * as k from '@keel/store'`), `mk(Contact, …)` (`const mk = store`), and `store(Contact, …)` with `store` from `lib/st.ts` holding `export { store } from '@keel/store'`; it is none in `modules/a/contacts.server.ts` and in a module only a `client` deployable lists.
 - In that module, in `modules/a/Page.tsx`: `store(S, …)` (`const S = make()`) and `store(s.object({ e: s.string().pii(c) }), …)` (`c` a parameter) are one E1107 each, messages `U(make())` and `U(s.string().pii())`; `stores()` from `@keel/store` is one E1107, its message above, also when `clientPii` lists every class; `register(store)` is one E1107 at `store`, message `<name> of @keel/store …` naming `store`; none has a fix.
