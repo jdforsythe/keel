@@ -1,6 +1,8 @@
 // k.errors, Rules "E1456 a floating promise (fix: `await`)."
 // Spec: k.errors, clause "`const h: Handler = () => seen.push(1)` and `const a: Handler<[number]> = async (n) => { await use(n) }` compile; a library prop `onSelect: (key: string) => void` given `async (k) => { await use(k) }` in `modules/m/Page.tsx` is one E1456 at `async` there, and given the same argument as a `Handler<[string]>` prop, none; in that library, `onClick: () => { props.onSelect(k) }` with `onSelect` a `Handler<[string]>` is one E1456 at `props`, and `onClick: () => props.onSelect(k)` none."
-// Seed 1337 (the property below). The type pass is on. `Handler` is imported by the fixtures from `@keel/runtime-dom`, as the clause's `Handler` is.
+// Spec: k.errors, clause "In `modules/m/Page.tsx`, `run({ async done() {} })` with `run` typed `(o: { done: () => void }) => void`, and `el.addEventListener('click', async () => {})` in a library's `src/a.ts`, are one E1456 each; `drop(async () => {})` with `function drop(f: () => unknown) { f() }` in `modules/m/drop.ts` is one E1456, and `attempt(async () => {})` none."
+// ASSUMPTION (spec silent on where): each E1456 is asserted at the line of `async` in the file that holds the argument; `attempt(async () => {})` is stored in an exported const so the statement itself is not what is judged.
+// Seed 1337 (the properties below). The type pass is on. `Handler` is imported by the fixtures from `@keel/runtime-dom`, as the clause's `Handler` is.
 // The library is an installed one (k.library) at `node_modules/@acme/menu`, whose `Menu` takes the prop the clause names, so the app's argument meets a library's declared type; its files are read as app code (k.errors).
 // "compile" is asserted as no E1751 (a TypeScript error) and no E1456 for the file holding both declarations.
 // ASSUMPTION: "at `props`" and "at `async`" are line and column of those tokens; the library's `onClick` lives in `src/Item.ts` of the library, the path asserted.
@@ -15,7 +17,7 @@ const ROOT = "node_modules/@acme/menu";
 const LEDGER = `${JSON.stringify({ version: 1, unsafe: 0, hostElements: 0, rungs: {}, mutation: {}, exports: [], clauses: [], a11y: [] })}\n`;
 const DROPPED = "async function given where its promise is dropped";
 const file = (path: string, source: string): Files[number] => ({ path, source });
-const of = (ds: readonly { code: string }[], code: string) => ds.filter((d) => d.code === code);
+const of = <T extends { code: string }>(ds: readonly T[], code: string): T[] => ds.filter((d) => d.code === code);
 const at = (source: string, needle: string): { line: number; col: number } => {
   const lines = source.split("\n");
   const line = lines.findIndex((l) => l.includes(needle));
@@ -127,6 +129,124 @@ describe("k.errors Floating promises: Handler and a library's callbacks", () => 
       const d = check(project("HANDLER", PAGE(ASYNC_ARG), item), {}).diagnostics;
       expect(of(d, "E1456")).toEqual([]);
       expect(of(d, "E1751")).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+});
+
+describe("k.errors Floating promises: a method in shorthand, a listener union and `unknown` where a promise is dropped", () => {
+  const M = (path: string, source: string): Files => [manifestFile({ id: "m" }), file(path, source)];
+  const e1456 = (files: Files) => of(check(files, {}).diagnostics, "E1456");
+
+  test(
+    "in `modules/m/Page.tsx`, `run({ async done() {} })` with `run` typed `(o: { done: () => void }) => void` is one E1456 at `async`",
+    () => {
+      const src =
+        "declare const run: (o: { done: () => void }) => void\nexport function f() {\n  run({ async done() {} })\n}\n";
+      const d = e1456(M("modules/m/Page.tsx", src));
+      expect(d).toHaveLength(1);
+      expect(d[0]?.path).toBe("modules/m/Page.tsx");
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated member name, an `async` method in shorthand and an `async` arrow property given where `() => void` is expected are one E1456 each, and a `() => void | Promise<void>` member is none",
+    () => {
+      fc.assert(
+        fc.property(
+          fc
+            .stringMatching(/^[a-z]{3,8}$/)
+            .filter((n) => !["async", "function", "const", "export", "declare"].includes(n)),
+          (n) => {
+            const head = (t: string): string =>
+              `declare const run: (o: { ${n}: ${t} }) => void\nexport function f() {\n`;
+            const method = `${head("() => void")}  run({ async ${n}() {} })\n}\n`;
+            const arrow = `${head("() => void")}  run({ ${n}: async () => {} })\n}\n`;
+            const kept = `${head("() => void | Promise<void>")}  run({ async ${n}() {} })\n}\n`;
+            expect(e1456(M("modules/m/Page.tsx", method)), "method").toHaveLength(1);
+            expect(e1456(M("modules/m/Page.tsx", arrow)), "arrow").toHaveLength(1);
+            expect(e1456(M("modules/m/Page.tsx", kept)), "kept").toEqual([]);
+          },
+        ),
+        { seed: SEED, numRuns: 10 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`el.addEventListener('click', async () => {})` in an installed library's `src/a.ts` is one E1456, a listener union (`EventListenerOrEventListenerObject`) read by its function members",
+    () => {
+      const a =
+        "declare const el: HTMLElement\nexport function bind() {\n  el.addEventListener('click', async () => {})\n}\n";
+      const files = [...project("HANDLER", PAGE(ASYNC_ARG)), file(`${ROOT}/src/a.ts`, a)];
+      const d = e1456(files).filter((x) => x.path === `${ROOT}/src/a.ts`);
+      expect(d).toHaveLength(1);
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(a, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "the same `addEventListener` call in app code is one E1456",
+    () => {
+      const call =
+        "declare const el: HTMLElement\nexport function bind() {\n  el.addEventListener('click', async () => {})\n}\n";
+      expect(e1456(M("modules/m/a.ts", call))).toHaveLength(1);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`drop(async () => {})` with `function drop(f: () => unknown) { f() }` in `modules/m/drop.ts` is one E1456 at `async`",
+    () => {
+      const use = "import { drop } from './drop.ts'\nexport function f() {\n  drop(async () => {})\n}\n";
+      const files: Files = [
+        manifestFile({ id: "m" }),
+        file("modules/m/drop.ts", "export function drop(f: () => unknown) { f() }\n"),
+        file("modules/m/use.ts", use),
+      ];
+      const d = e1456(files);
+      expect(d).toHaveLength(1);
+      expect(d[0]?.path).toBe("modules/m/use.ts");
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(use, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated helper name, an `async` function given to a project helper typed `(f: () => unknown) => void` is one E1456",
+    () => {
+      fc.assert(
+        fc.property(
+          fc
+            .stringMatching(/^[a-z]{3,8}$/)
+            .filter((n) => !["async", "function", "const", "export", "import"].includes(n)),
+          (n) => {
+            const files: Files = [
+              manifestFile({ id: "m" }),
+              file("modules/m/h.ts", `export function ${n}(f: () => unknown) { f() }\n`),
+              file(
+                "modules/m/use.ts",
+                `import { ${n} } from './h.ts'\nexport function f() {\n  ${n}(async () => {})\n}\n`,
+              ),
+            ];
+            expect(e1456(files), n).toHaveLength(1);
+          },
+        ),
+        { seed: SEED, numRuns: 10 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`attempt(async () => {})` is no E1456: `unknown` in a kernel package's type does not count",
+    () => {
+      const src = "import { attempt } from '@keel/schema'\nexport const r = attempt(async () => {})\n";
+      expect(e1456(M("modules/m/a.ts", src))).toEqual([]);
     },
     CHECK_CASE_BOUND,
   );

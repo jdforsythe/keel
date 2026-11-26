@@ -7,6 +7,7 @@
 // Reading: the fixture's `web` client deployable is named `web`, so "writes nothing for it" is read as no `dist/web` after the build. The E1011 line is read from the text `keel build` prints (lines holding `E1011`).
 // Reading: `app` lists `notes` in `deps` when its page imports it by a relative specifier and `notes` is public in `lib` and `T`, so the module rules (E1151, E1152) have nothing to say of the relative imports.
 // Reading: k.check allows one export per file (E1752), so the page's `load` is a `const` in the body of its default export (`export const load` would be a second export); the computed `import()` is the same.
+// The page hands the service call's promise to `Reflect.set` (a component cannot await it): a promise stored in a binding nothing reads is E1456 (k.errors Floating promises).
 import { testTime } from "@keel/tooling/test-time";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -33,7 +34,7 @@ const PAGES = {
     `${UIIMPORT}export default function Page() {\n${LOAD(mod)}  return <Box as="main"><Text>web</Text></Box>;\n}\n`,
   none: (): string => `${UIIMPORT}${BODY}`,
   called: (mod: string): string =>
-    `import type { Ctx } from "@keel/ctx";\nimport { service } from "@keel/services";\n${UIIMPORT}import { ${mod} as c } from "../${mod}/${mod}.contract.ts";\nconst svc = service({ contract: c });\nexport default function Page(_props: unknown, ctx: Ctx) {\n  const pending = svc.ping({}, ctx);\n  return <Box as="main"><Text>web</Text></Box>;\n}\n`,
+    `import type { Ctx } from "@keel/ctx";\nimport { service } from "@keel/services";\n${UIIMPORT}import { ${mod} as c } from "../${mod}/${mod}.contract.ts";\nconst svc = service({ contract: c });\nexport default function Page(_props: unknown, ctx: Ctx) {\n  Reflect.set(globalThis, "pending", svc.ping({}, ctx));\n  return <Box as="main"><Text>web</Text></Box>;\n}\n`,
   beside: (mod: string): string =>
     `${UIIMPORT}import { client } from "./client.ts";\nexport default function Page() {\n${LOAD(mod)}  return <Box as="main"><Text>{client}</Text></Box>;\n}\n`,
   ping: (mod: string): string =>

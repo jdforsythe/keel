@@ -4,11 +4,16 @@
 // Spec: k.errors, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
 // Spec: k.errors, clause "A function returning a `PromiseLike<void>` or an object with a callable `then`, used as a statement, is one E1456; a value typed `any`, and every promise with `check(files, { types: false })`, is none."
 // Spec: k.errors, clause "`save()` as a statement in `node_modules/@acme/charts/src/chart.ts` of an installed library (k.library) is one E1456 there, with no fix; inside the function given to `unsafe('r', () => { save() })` in `modules/m/unsafe/a.ts`, one E1456, and `save().catch(h)` there none."
+// Spec: k.errors, clause "In that `async function f()`: `[1].map(async () => {})` and `Array.from({ length: 3 }, async () => {})` as statements are one E1456 each, fixed to `await Promise.all(…)` around them; `save().then(() => {}, undefined)` and `save().then(null, null)` are one E1456 each at `save`; `await (save(), 1)` is one E1456 at `save`, and `void (save(), 1)` one with no fix; `save().catch(() => {})` is one E1452 and no E1456."
 // Seed 1337 (the properties below). The type pass is on unless a test says `types: false`. Fixtures are source text over
 // in-memory file maps; `save` and `load` are `declare`d with the types the clauses give. The `unsafe` call is built from a
 // constant so this file's own source holds no literal call, only fixture text does.
 // Untestable here, one line each: the paragraph's "E1456 reads ... a library's files among it" beyond the case the clauses name.
 // ASSUMPTION (spec silent): where a clause says E1456 "at its first character" of a parenthesised or `void` statement, only the line is asserted; the column is asserted for `save()`, `save().then(g)` (at `save`) and `async` (callbacks).
+// ASSUMPTION (spec silent on position): "at `save`" is the line and column of the `save` token inside the statement; "one with no fix" is `fix` undefined.
+// ASSUMPTION (spec paragraph, not a clause sentence): a statement that is an array of promises (`[save(), save()]`) is one E1456 at its first character, fixed to `await Promise.all(…)`; a comma operand statement `(save(), 1)` is one E1456 at `save` with no fix; `await (1, save())` is none (the last operand is awaited).
+// The spec's `Array.from({ length: 3 }, async () => {})` and `[1].map(async () => {})` are asserted verbatim and, as a property, over generated lengths and elements.
+// Untestable here, one line: "in kernel code they are neither" (RFC 0245) concerns kernel packages, which a check over fixture text does not model.
 import { check } from "@keel/check";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
@@ -338,6 +343,164 @@ describe("k.errors Floating promises: an installed library's files and an `unsaf
     "`save().catch(h)` inside the function given to `unsafe('r', ...)` in `modules/m/unsafe/a.ts` is no E1456",
     () => {
       expect(of(diags(unsafeFile("save().catch(h)"), UNSAFE_PATH), "E1456")).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+});
+
+describe("k.errors Floating promises: the review's forms in `async function f()`", () => {
+  const colOf = (src: string, needle: string): { line: number; col: number } => {
+    const lines = src.split("\n");
+    const i = lines.findIndex((l, n) => n >= HEAD.split("\n").length - 1 && l.includes(needle));
+    return { line: i + 1, col: (lines[i] ?? "").indexOf(needle) + 1 };
+  };
+
+  for (const stmt of ["[1].map(async () => {})", "Array.from({ length: 3 }, async () => {})"]) {
+    test(
+      `\`${stmt}\` as a statement is one E1456 whose fix wraps it in \`await Promise.all(…)\`, and the patched file has no E1456`,
+      () => {
+        const src = inAsync(stmt);
+        const d = of(diags(src), "E1456");
+        expect(d).toHaveLength(1);
+        expect(d[0]?.line).toBe(STMT_LINE);
+        const fix = d[0]?.fix;
+        expect(typeof fix).toBe("string");
+        if (fix === undefined) return;
+        const out = applyFix([file(PATH, src)], fix)[0]?.source ?? "";
+        expect(out).toContain(`await Promise.all(${stmt})`);
+        expect(of(check([file(PATH, out)], {}).diagnostics, "E1456")).toEqual([]);
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
+
+  test(
+    "for any generated length and mapped callback, a statement array of promises is one E1456 fixed to `await Promise.all(…)` around it",
+    () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 9 }),
+          fc.constantFrom("async () => {}", "async (_, i) => { use(i) }", "() => save()"),
+          fc.constantFrom("Array.from({ length: N }, FN)", "Array.from({ length: N }).map(FN)", "[1, 2, 3].map(FN)"),
+          (n, fn, shape) => {
+            const stmt = shape.replace("N", String(n)).replace("FN", fn);
+            const src = inAsync(stmt);
+            const d = of(diags(src), "E1456");
+            expect(d, stmt).toHaveLength(1);
+            const fix = d[0]?.fix;
+            expect(typeof fix, stmt).toBe("string");
+            if (fix === undefined) return;
+            const out = applyFix([file(PATH, src)], fix)[0]?.source ?? "";
+            expect(out, stmt).toContain(`await Promise.all(${stmt})`);
+          },
+        ),
+        { seed: SEED, numRuns: 12 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`[save(), save()]` as a statement, an array of promises, is one E1456 fixed to `await Promise.all(…)` around it",
+    () => {
+      const src = inAsync("[save(), save()]");
+      const d = of(diags(src), "E1456");
+      expect(d).toHaveLength(1);
+      expect(d[0]?.line).toBe(STMT_LINE);
+      const fix = d[0]?.fix;
+      expect(typeof fix).toBe("string");
+      if (fix === undefined) return;
+      expect(applyFix([file(PATH, src)], fix)[0]?.source ?? "").toContain("await Promise.all([save(), save()])");
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  for (const stmt of ["save().then(() => {}, undefined)", "save().then(null, null)"]) {
+    test(
+      `\`${stmt}\` is one E1456 at \`save\``,
+      () => {
+        const src = inAsync(stmt);
+        const d = of(diags(src), "E1456");
+        expect(d).toHaveLength(1);
+        expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(colOf(src, "save"));
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
+
+  test(
+    "`.then(f, g)` with `g` a function type is a catch, and `.then(f, undefined)`, `.then(f, null)` and `.then(f)` pass the rejection on: for any generated first argument the first is no E1456 and the others are each one at `save`",
+    () => {
+      fc.assert(
+        fc.property(fc.constantFrom("g", "() => {}", "(v: unknown) => use(v)", "undefined", "null"), (first) => {
+          const call = (second: string): string => `save().then(${first}, ${second})`;
+          expect(of(diags(inAsync(call("h"))), "E1456"), call("h")).toEqual([]);
+          for (const pass of ["undefined", "null"]) {
+            expect(of(diags(inAsync(call(pass))), "E1456"), call(pass)).toHaveLength(1);
+          }
+        }),
+        { seed: SEED, numRuns: 10 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`await (save(), 1)` is one E1456 at `save`, with no fix (an `await` there would reach `1`)",
+    () => {
+      const src = inAsync("await (save(), 1)");
+      const d = of(diags(src), "E1456");
+      expect(d).toHaveLength(1);
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(colOf(src, "save"));
+      expect(d[0]?.fix).toBeUndefined();
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`void (save(), 1)` is one E1456 with no fix",
+    () => {
+      const d = of(diags(inAsync("void (save(), 1)")), "E1456");
+      expect(d).toHaveLength(1);
+      expect(d[0]?.fix).toBeUndefined();
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "inside an `await` operand each comma operand but the last and each `void` operand is judged, and the last operand is awaited: one E1456 at the judged `save`, none for `await (1, save())`",
+    () => {
+      for (const [stmt, judged] of [
+        ["await (save(), 1)", 1],
+        ["await (void save(), 1)", 1],
+        ["await (save(), save(), 1)", 2],
+        ["await (1, save())", 0],
+        ["await (1, void save(), 2)", 1],
+      ] as const) {
+        expect(of(diags(inAsync(stmt)), "E1456"), stmt).toHaveLength(judged);
+      }
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "a comma operand statement `(save(), 1)` is one E1456 at `save` with no fix: a fix is offered only where `await` reaches the promise itself",
+    () => {
+      const d = of(diags(inAsync("(save(), 1)")), "E1456");
+      expect(d).toHaveLength(1);
+      expect(d[0]?.fix).toBeUndefined();
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`save().catch(() => {})` is one E1452 and no E1456, and so is `save().then(g, () => {})`",
+    () => {
+      for (const stmt of ["save().catch(() => {})", "save().then(g, () => {})"]) {
+        const ds = diags(inAsync(stmt));
+        expect(of(ds, "E1452"), stmt).toHaveLength(1);
+        expect(of(ds, "E1456"), stmt).toEqual([]);
+      }
     },
     CHECK_CASE_BOUND,
   );
