@@ -16,14 +16,14 @@ const failed = (): TypeError => new TypeError("network request failed");
  *   the 21st rejects with a `TypeError`. A 303 unless the method is `HEAD`, and a 301 or 302 after a `POST`, continue
  *   as a `GET` with no body and no header describing one; any other hop repeats method and body. A hop to another
  *   origin drops `authorization`. Without a `location` the response resolves as it came.
- * `drop` releases a response that is not returned.
+ * `drop` releases a response that is not returned; the next hop waits for it.
  */
 export async function followRedirects<R extends { readonly status: number; readonly headers: Headers }>(
   first: Hop,
   mode: RequestRedirect,
   allowed: (url: string) => boolean,
   send: (hop: Hop) => Promise<R>,
-  drop: (res: R) => void,
+  drop: (res: R) => void | Promise<void>,
 ): Promise<R> {
   let hop = first;
   for (let followed = 0; ; followed++) {
@@ -32,7 +32,7 @@ export async function followRedirects<R extends { readonly status: number; reado
     if (mode === "manual" || !REDIRECT.includes(res.status)) return res;
     const to = res.headers.get("location");
     if (mode !== "error" && to === null) return res;
-    drop(res);
+    await drop(res);
     if (mode === "error" || to === null || followed === MAX || !URL.canParse(to, hop.url)) throw failed();
     const url = new URL(to, hop.url);
     url.hash = "";

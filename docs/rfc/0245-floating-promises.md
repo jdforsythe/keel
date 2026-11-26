@@ -221,6 +221,7 @@ Applied in this commit.
 - k.roles (to `implemented`): a slider's `onInput` is a `Handler<[number]>`, a radio's `onChange` a `Handler`.
 - std.headless and std.tables (to `implemented`): callbacks are `Handler`s whose result goes back to the click or key; one Conformance clause each.
 - k.deploy: the fixtures' routes are `app.late` and `app.float`, as a real app's route ids are.
+- std.shells: aborting a `net.fetch` request, before its headers or at any point of its body, read or not, cancels the native request once while it is in flight, and the driver removes each listener it added once.
 - Glossary: floating promise, task, unhealthy.
 
 ## Conformance diff

@@ -39,7 +39,7 @@ type Got = {
   readonly status: number;
   readonly headers: Headers;
   readonly body: ReadableStream<Uint8Array>;
-  readonly stop: () => void;
+  readonly stop: () => Promise<void>;
 };
 
 /**
@@ -49,8 +49,9 @@ type Got = {
  * and the `connect` origins and follows redirects
  * itself, one unfollowed native request per hop, each held to that list (`followRedirects`). The response
  * resolves on its headers and its body yields each chunk as it arrives; an abort or a reader's cancel cancels the native
- * request. The body's listeners are added before the request is sent and removed when the body ends, fails or is
- * cancelled, or its response is a redirect the driver follows. The global `fetch` stays unpatched. A failure, a refused
+ * request once, whether the body was never read, is mid-read or already ended or failed. The body's listeners are
+ * added before the request is sent and removed exactly once: when the body ends, fails, is cancelled or aborted, or
+ * its response is a redirect the driver follows; the body settles after that removal. The global `fetch` stays unpatched. A failure, a refused
  * URL included, rejects with a `TypeError` that names no URL; an aborted request with the signal's reason.
  */
 export function capacitorNet(origin: URL | undefined, connect: readonly string[] = []): Net {
@@ -59,43 +60,50 @@ export function capacitorNet(origin: URL | undefined, connect: readonly string[]
     const id = `${++seq}`;
     let subs: Promise<PluginListenerHandle>[] = [];
     let open = true;
-    const stop = (): void => {
+    let finished: Promise<void> | undefined;
+    // Ends the request once, whatever ends it first (the end, a failure, an abort, a reader's cancel, a dropped
+    // redirect): no event reaches the body after it, every listener is removed and, unless the native side ended the
+    // request itself, the native request is cancelled. Each later call gets the same settlement.
+    const finish = (cancel: boolean): Promise<void> => {
+      if (finished !== undefined) return finished;
       open = false;
-      for (const s of subs) void s.then((h) => h.remove());
+      const removed = Promise.all(
+        subs.map(async (s) => {
+          await (await s).remove();
+        }),
+      );
+      finished = Promise.all([removed, cancel ? http.cancel({ id }) : undefined]).then(() => undefined);
+      return finished;
     };
-    const quit = (): void => {
-      if (open) {
-        stop();
-        void http.cancel({ id });
-      }
-    };
+    const stop = (): Promise<void> => finish(false);
+    const quit = (): Promise<void> => finish(true);
     const body = new ReadableStream<Uint8Array>({
       start(c) {
         const on = (name: BodyName, f: (e: BodyEvent) => void) =>
           http.addListener(name, (e) => {
             if (open && e.id === id) f(e);
           });
+        // The body settles once its request is let go of, so a reader also sees a failure to let go.
+        const settle = (end: Promise<void>, then: () => void): void => {
+          end.then(then, (e: unknown) => c.error(e));
+        };
         subs = [
           on("chunk", (e) => c.enqueue(Uint8Array.from(atob(e.data ?? ""), (ch) => ch.charCodeAt(0)))),
-          on("end", () => {
-            stop();
-            c.close();
-          }),
-          on("fail", () => {
-            stop();
-            c.error(new TypeError("network request failed"));
-          }),
+          on("end", () => settle(stop(), () => c.close())),
+          on("fail", () => settle(stop(), () => c.error(new TypeError("network request failed")))),
         ];
-        signal.addEventListener("abort", () => {
-          if (open) c.error(signal.reason);
-          quit();
-        });
+        // An abort at any point, before the answer or at any point of the body, cancels the native request once.
+        const aborted = (): void => settle(quit(), () => c.error(signal.reason));
+        if (signal.aborted) aborted();
+        else signal.addEventListener("abort", aborted, { once: true });
       },
       cancel: quit,
     });
     try {
       await Promise.all(subs);
-      const res = await http.request({
+      // Aborted before it was sent: nothing goes out.
+      if (!open) throw signal.reason;
+      const sent = http.request({
         id,
         url: hop.url,
         method: hop.method,
@@ -103,11 +111,27 @@ export function capacitorNet(origin: URL | undefined, connect: readonly string[]
         data: hop.body && data !== "" ? data : undefined,
         redirect: "manual",
       });
+      // The answer races the signal: an abort before the headers settles `send` whether or not the native side answers.
+      const res = await new Promise<Awaited<typeof sent>>((ok, no) => {
+        const onAbort = (): void => no(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+        const off = (): void => signal.removeEventListener("abort", onAbort);
+        sent.then(
+          (h) => {
+            off();
+            ok(h);
+          },
+          (e: unknown) => {
+            off();
+            no(e);
+          },
+        );
+      });
       const headers = new Headers();
       for (const [k, v] of Object.entries(res.headers)) if (k.toLowerCase() !== "set-cookie") headers.append(k, v);
       return { status: res.status, headers, body, stop };
     } catch {
-      quit();
+      await quit();
       throw signal.aborted ? signal.reason : new TypeError("network request failed");
     }
   };
