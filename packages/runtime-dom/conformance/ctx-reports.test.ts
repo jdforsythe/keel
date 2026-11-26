@@ -1,0 +1,320 @@
+import { setImmediate } from "node:timers";
+// @vitest-environment happy-dom
+// k.ctx, Reports "No error the kernel takes in a browser ends with neither an observer nor the platform's report. A `keel.unexpected` `error` event on a client ctx (one `mount`, `resume` or a native shell's entry builds) that no observer receives as it is reported also goes, at once, to `globalThis.reportError` with an `Error` whose message is the event's `message`, or to `console.error` as one line `keel.unexpected <message>` where `reportError` is not a function, so the console and the page's monitoring see it; an observer added later still receives it (Observers). The router's unawaited work, a handler's rejection after its Boundary is gone (k.errors) and a task's error (k.reactive Tasks) are such events. A test asserts the invariant by observing the ctx and replacing `globalThis.reportError`: each error reaches exactly one of them."
+// Spec: k.ctx, clause "On a client ctx with no observer, a task's rejection with `Error('x')` in a scope with no `onError` calls `globalThis.reportError` once with an `Error` whose message is `Error: x`; with an observer, the observer gets the `error` event and `reportError` is not called; where `globalThis.reportError` is not a function, `console.error` gets one line `keel.unexpected Error: x`."
+// k.errors, Boundaries "A handler's promise that rejects after its Boundary is disposed is reported to the ctx as the root Boundary reports (k.ctx Reports), with no fallback."
+// Seed: 1337 (fc.assert below). This file is in runtime-dom because the client ctx is one `mount` builds from the ctx it is given and the invariant ranges over a handler's rejection too; @keel/ctx's own folder cannot import `mount`.
+// ASSUMPTION (spec silent on how a test gets a client ctx): the ctx given to `mount(C, el, { ctx })` is the client ctx the sentence names.
+// ASSUMPTION (spec silent): `console.error` is replaced by a recorder, and "one line" is one call whose only argument is the line.
+// Time: no timers; a macrotask turn is `setImmediate` of node:timers and rejections are settled by hand.
+import { createCtx, observe } from "@keel/ctx";
+import type { CtxEvent } from "@keel/ctx";
+import { scope, task } from "@keel/reactive";
+import { mount } from "@keel/runtime-dom";
+import { boundary, clone, on, template } from "@keel/runtime-dom/ops";
+import fc from "fast-check";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { SEED, click, flush } from "./fixtures.ts";
+
+const turn = (): Promise<void> => new Promise<void>((r) => setImmediate(r));
+const node = (html: string): Element => clone(template(html));
+
+const realReport = Reflect.get(globalThis, "reportError");
+const realConsoleError = console.error;
+const reports: unknown[] = [];
+const lines: unknown[][] = [];
+beforeEach(() => {
+  reports.length = 0;
+  lines.length = 0;
+  Reflect.set(globalThis, "reportError", (e: unknown): void => {
+    reports.push(e);
+  });
+  console.error = (...args: unknown[]): void => {
+    lines.push(args);
+  };
+});
+afterEach(() => {
+  Reflect.set(globalThis, "reportError", realReport);
+  console.error = realConsoleError;
+});
+const withoutReportError = (): void => {
+  Reflect.set(globalThis, "reportError", undefined);
+};
+
+const messageOf = (e: unknown): unknown =>
+  typeof e === "object" && e !== null ? Reflect.get(e, "message") : undefined;
+const errorEvents = (events: readonly CtxEvent[]): CtxEvent[] => events.filter((e) => e.kind === "error");
+
+/** Mounts a root whose component runs `body` inside its scope; returns what a test needs to settle it. */
+function mounted(ctx: ReturnType<typeof createCtx>, body: () => void) {
+  const host = document.createElement("div");
+  const off = mount(
+    () => {
+      body();
+      return node('<div id="root"></div>');
+    },
+    host,
+    { ctx },
+  );
+  return { host, off };
+}
+
+describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", () => {
+  const rejectX = (ctx: ReturnType<typeof createCtx>) => () => {
+    scope(() => {
+      task(ctx, async () => {
+        throw new Error("x");
+      });
+    });
+  };
+
+  test("with no observer calls `globalThis.reportError` once with an `Error` whose message is `Error: x`", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    mounted(ctx, rejectX(ctx));
+    for (let i = 0; i < 8; i++) await flush();
+    await turn();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toBeInstanceOf(Error);
+    expect(messageOf(reports[0])).toBe("Error: x");
+    expect(lines).toEqual([]);
+  });
+
+  test("with an observer, the observer gets the `error` event and `reportError` is not called", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    const events: CtxEvent[] = [];
+    observe(ctx, (e) => events.push(e));
+    mounted(ctx, rejectX(ctx));
+    for (let i = 0; i < 8; i++) await flush();
+    await turn();
+    const errors = errorEvents(events);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ error: { code: "keel.unexpected", message: "Error: x" } });
+    expect(reports).toEqual([]);
+    expect(lines).toEqual([]);
+  });
+
+  test("where `globalThis.reportError` is not a function, `console.error` gets one line `keel.unexpected Error: x`", async () => {
+    withoutReportError();
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    mounted(ctx, rejectX(ctx));
+    for (let i = 0; i < 8; i++) await flush();
+    await turn();
+    expect(lines).toEqual([["keel.unexpected Error: x"]]);
+    expect(reports).toEqual([]);
+  });
+
+  test("an observer added later still receives the event that went to `reportError`", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    mounted(ctx, rejectX(ctx));
+    for (let i = 0; i < 8; i++) await flush();
+    await turn();
+    expect(reports).toHaveLength(1);
+    const events: CtxEvent[] = [];
+    observe(ctx, (e) => events.push(e));
+    const errors = errorEvents(events);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ error: { message: "Error: x" } });
+  });
+});
+
+type Origin =
+  | "task-no-onError"
+  | "task-after-dispose"
+  | "onError-throws"
+  | "handler-after-boundary-gone"
+  | "task-in-boundary-gone";
+const ORIGINS: readonly Origin[] = [
+  "task-no-onError",
+  "task-after-dispose",
+  "onError-throws",
+  "handler-after-boundary-gone",
+  "task-in-boundary-gone",
+];
+
+/** Makes one error arise at `origin` on `ctx` and settles everything; the error's text is `Error: <msg>` or `Error: again`. */
+async function arise(origin: Origin, ctx: ReturnType<typeof createCtx>, msg: string): Promise<void> {
+  let reject: (e: unknown) => void = () => {};
+  const pending = (): Promise<void> =>
+    new Promise<void>((_, r) => {
+      reject = r;
+    });
+  if (origin === "task-no-onError") {
+    mounted(ctx, () => {
+      task(ctx, async () => {
+        throw new Error(msg);
+      });
+    });
+  } else if (origin === "task-after-dispose") {
+    const m = mounted(ctx, () => {
+      task(ctx, pending);
+    });
+    await flush();
+    m.off();
+    reject(new Error(msg));
+  } else if (origin === "onError-throws") {
+    mounted(ctx, () => {
+      scope(
+        () => {
+          task(ctx, async () => {
+            throw new Error(msg);
+          });
+        },
+        {
+          onError: () => {
+            throw new Error(msg);
+          },
+        },
+      );
+    });
+  } else if (origin === "handler-after-boundary-gone") {
+    const host = document.createElement("div");
+    const off = mount(
+      () => {
+        const root = node('<div id="root"><i id="mid"></i></div>');
+        const mid = root.querySelector("#mid");
+        if (mid === null) throw new Error("fixture: no #mid");
+        boundary(
+          mid,
+          () => {
+            const r = node('<div><button id="bad" data-k="bad">x</button></div>');
+            on("bad", "click", pending);
+            return r;
+          },
+          () => node("<p>fell</p>"),
+        );
+        return root;
+      },
+      host,
+      { ctx },
+    );
+    const b = host.querySelector("#bad");
+    if (b === null) throw new Error("fixture: no #bad");
+    click(b);
+    await flush();
+    off();
+    reject(new Error(msg));
+  } else {
+    const host = document.createElement("div");
+    const off = mount(
+      () => {
+        const root = node('<div id="root"><i id="mid"></i></div>');
+        const mid = root.querySelector("#mid");
+        if (mid === null) throw new Error("fixture: no #mid");
+        boundary(
+          mid,
+          () => {
+            task(ctx, pending);
+            return node("<p>body</p>");
+          },
+          () => node("<p>fell</p>"),
+        );
+        return root;
+      },
+      host,
+      { ctx },
+    );
+    await flush();
+    off();
+    reject(new Error(msg));
+  }
+  for (let i = 0; i < 12; i++) await flush();
+  await turn();
+}
+
+describe("k.ctx Reports: each error reaches exactly one of an observer or `reportError`", () => {
+  test("for an error arising at any generated origin, with or without an observer, the observer or `reportError` gets it, never both and never neither", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...ORIGINS),
+        fc.boolean(),
+        fc.stringMatching(/^[a-z]{1,8}$/),
+        async (origin, observed, msg) => {
+          reports.length = 0;
+          const ctx = createCtx({ mode: "sim", seed: SEED });
+          const events: CtxEvent[] = [];
+          if (observed) observe(ctx, (e) => events.push(e));
+          await arise(origin, ctx, msg);
+          const seen = errorEvents(events).length;
+          expect(seen + reports.length, origin).toBe(1);
+          expect(seen, origin).toBe(observed ? 1 : 0);
+          expect(reports.length, origin).toBe(observed ? 0 : 1);
+          if (!observed) expect(messageOf(reports[0])).toBe(`Error: ${msg}`);
+        },
+      ),
+      { seed: SEED, numRuns: 40 },
+    );
+  });
+
+  test("with `reportError` missing, each error reaches exactly one of the observer or one `console.error` line `keel.unexpected <message>`", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...ORIGINS),
+        fc.boolean(),
+        fc.stringMatching(/^[a-z]{1,8}$/),
+        async (origin, observed, msg) => {
+          lines.length = 0;
+          withoutReportError();
+          const ctx = createCtx({ mode: "sim", seed: SEED });
+          const events: CtxEvent[] = [];
+          if (observed) observe(ctx, (e) => events.push(e));
+          await arise(origin, ctx, msg);
+          const seen = errorEvents(events).length;
+          expect(seen + lines.length, origin).toBe(1);
+          if (!observed) expect(lines[0]).toEqual([`keel.unexpected Error: ${msg}`]);
+        },
+      ),
+      { seed: SEED, numRuns: 40 },
+    );
+  });
+
+  test("a handler's promise that rejects after its Boundary is disposed is reported to the ctx with no fallback", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    const events: CtxEvent[] = [];
+    observe(ctx, (e) => events.push(e));
+    let reject: (e: unknown) => void = () => {};
+    const fell: unknown[] = [];
+    const host = document.createElement("div");
+    const off = mount(
+      () => {
+        const root = node('<div id="root"><i id="mid"></i></div>');
+        const mid = root.querySelector("#mid");
+        if (mid === null) throw new Error("fixture: no #mid");
+        boundary(
+          mid,
+          () => {
+            const r = node('<div><button id="bad" data-k="bad">x</button></div>');
+            on(
+              "bad",
+              "click",
+              () =>
+                new Promise<void>((_, rej) => {
+                  reject = rej;
+                }),
+            );
+            return r;
+          },
+          (e) => {
+            fell.push(e);
+            return node('<p id="fell">fell</p>');
+          },
+        );
+        return root;
+      },
+      host,
+      { ctx },
+    );
+    const b = host.querySelector("#bad");
+    if (b === null) throw new Error("fixture: no #bad");
+    click(b);
+    await flush();
+    off();
+    reject(new Error("gone"));
+    for (let i = 0; i < 12; i++) await flush();
+    expect(fell).toEqual([]);
+    expect(host.querySelector("#fell")).toBeNull();
+    const errors = errorEvents(events);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ error: { code: "keel.unexpected", message: "Error: gone" } });
+    expect(reports).toEqual([]);
+  });
+});
