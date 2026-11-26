@@ -6,7 +6,7 @@
 // RFC 0231: E1016 carries one (k.boundary Ambient types; its fix deletes the reference line); E1015 carries none.
 // RFC 0225: E1013 carries one (k.bundle Aliases); its exact diff is asserted in bundle-E1013-aliased-import.test.ts.
 // RFC 0245: E1209 carries none (a `task` on a server has three remedies, which is the author's choice).
-// RFC 0245: E1456 carries one (k.errors Floating promises; its fix puts `await` in an `async` body); E1453 carries none.
+// RFC 0245: E1456 carries one (k.failures Floating promises; its fix puts `await` in an `async` body); E1453 and E1210 carry none.
 // RFC 0204: E1165 carries one (its fix removes the `deps` entry).
 // Invariant (not a sentence of k.module now): no fix edits a file under `node_modules/`.
 import { execFileSync } from "node:child_process";
@@ -362,7 +362,8 @@ const FIX = [
   "E1515",
 ];
 const NO_FIX = [
-  "E1209", // k.reactive Tasks: the remedy (await the work, enqueue a job, use a runner) is a design choice
+  "E1209", // k.task Where it runs: the remedy (await the work, enqueue a job, use a runner) is a design choice
+  "E1210", // k.task Stopping: which awaited call receives `signal` is the author's choice
   "E1000", // a syntax error has no unique repair
   "E1001", // the key field is a choice of the author
   "E1002", // the safe replacement depends on intent (text vs. markup)

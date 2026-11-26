@@ -1,6 +1,4 @@
-// k.reactive, Rules "`task` in server code is E1209 (Tasks)"
-// Spec: k.reactive, clause "`task(ctx, work)` in `modules/m/load.server.ts`, in `node_modules/@acme/charts/src/a.server.ts` of an installed library, through `const t = task`, and in `modules/m/util.ts` imported only by `modules/m/load.server.ts` is one E1209 each at the call; in `modules/m/Page.tsx` it is none."
-// k.reactive, Tasks "`keel check` reports E1209 at a `task` call (by symbol, through aliases and re-exports) in a server-only file (k.boundary), a library's among them, or in a file only server-only files import."
+// Spec: k.task, clause "`task(ctx, work)` in `modules/m/load.server.ts`, in `node_modules/@acme/charts/src/a.server.ts` of an installed library, through `const t = task`, and in `modules/m/util.ts` imported only by `modules/m/load.server.ts` is one E1209 each at the call; in `modules/m/Page.tsx` it is none."
 // Seed 1337 (the alias-chain property). The type pass is on: "by symbol" needs it.
 // ASSUMPTION (spec silent on the files): `const t = task` is asserted in `modules/m/alias.server.ts`; "at the call" is the line and column of the callee name; a file a client file also imports is not "only server-only files import" and is none.
 // ASSUMPTION (spec silent): a re-export `export { task as spawn } from '@keel/reactive'` is found by symbol at each call of `spawn` in a server-only file, and the re-export itself is no E1209.

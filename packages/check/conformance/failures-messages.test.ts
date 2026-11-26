@@ -1,0 +1,53 @@
+// Spec: k.failures, clause "The messages of E1452 and E1453 are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`."
+// Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.ts`.
+// Contradiction reported: k.failures's `Results given to callbacks` clause names E1453's message for a `Result` returned where it is dropped as `Result returned where it is dropped`, and this clause gives E1453 one message; this file asserts the message for each form E1453 reports as a discard (a statement and an unread binding) and leaves the returned form to failures-E1453-result-dropped.test.ts.
+import fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { CHECK_CASE_BOUND } from "./check-time.ts";
+import { SEED, diagsOf, file, inAsync, manifest, of } from "./failures-support.ts";
+
+const E1452 = "catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok";
+const E1453 = "Result discarded: narrow on r.ok and handle r.error";
+const run = (source: string) => diagsOf([manifest(), file("modules/m/a.ts", source)]);
+
+describe("k.failures Scope: the messages of E1452 and E1453", () => {
+  test(
+    "the messages of E1452 and E1453 are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`",
+    () => {
+      const e1452 = of(run(inAsync("try { await save() } catch (e) { use(e) }")), "E1452");
+      expect(e1452).toHaveLength(1);
+      expect(e1452[0]?.message).toBe(E1452);
+      const e1453 = of(run(inAsync("await load()")), "E1453");
+      expect(e1453).toHaveLength(1);
+      expect(e1453[0]?.message).toBe(E1453);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated form of a catch, E1452's message is the one the clause gives, and for any generated form of a discarded `Result`, E1453's",
+    () => {
+      fc.assert(
+        fc.property(
+          fc.constantFrom(
+            "try { await save() } catch (e) { use(e) }",
+            "try { await save() } catch { }",
+            "save().catch((e) => use(e))",
+            "try { await save() } catch (e) { report(e) } finally { use(1) }",
+          ),
+          fc.constantFrom("await load()", "const r = await load()", "load()"),
+          (caught, dropped) => {
+            const a = of(run(inAsync(caught)), "E1452");
+            expect(a.length, caught).toBeGreaterThanOrEqual(1);
+            for (const d of a) expect(d.message, caught).toBe(E1452);
+            const b = of(run(inAsync(dropped)), "E1453");
+            expect(b.length, dropped).toBeGreaterThanOrEqual(1);
+            for (const d of b) expect(d.message, dropped).toBe(E1453);
+          },
+        ),
+        { seed: SEED, numRuns: 16 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+});

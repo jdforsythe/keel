@@ -1,0 +1,109 @@
+// Spec: k.failures, clause "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`; `el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456; `run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456, and with `run` from a plain npm package's `.d.ts`, none."
+// Seed 1337 (the property below). The type pass is on. Fixtures are source text; `run` and the npm package's types are declared as the clause gives them.
+// ASSUMPTION (spec silent on the position): each E1456 is at the line and column of `async`.
+import { check } from "@keel/check";
+import fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { CHECK_CASE_BOUND } from "./check-time.ts";
+import { DROPPED, type Files, SEED, at, file, manifest, of } from "./failures-support.ts";
+
+const e1456 = (files: Files) => of(check(files, {}).diagnostics, "E1456");
+const one = (path: string, source: string): Files => [manifest(), file(path, source)];
+
+describe("k.failures Floating promises, rule 3: a function returning a promise where the type it meets drops it", () => {
+  test(
+    "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`, message `async function given where its promise is dropped`",
+    () => {
+      const src = "export const fs: Array<() => void> = [async () => {}]\n";
+      const d = e1456(one("modules/m/a.ts", src));
+      expect(d).toHaveLength(1);
+      expect(d[0]?.message).toBe(DROPPED);
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456 at `async`",
+    () => {
+      const src = "declare const el: HTMLElement\nexport function f() {\n  el.onclick = async () => {}\n}\n";
+      const d = e1456(one("modules/m/a.ts", src));
+      expect(d).toHaveLength(1);
+      expect(d[0]?.message).toBe(DROPPED);
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated `on…` property of an `HTMLElement`, assigning an `async` function is one E1456",
+    () => {
+      fc.assert(
+        fc.property(fc.constantFrom("onclick", "onchange", "oninput", "onkeydown", "onfocus", "onsubmit"), (prop) => {
+          const src = `declare const el: HTMLElement\nexport function f() {\n  el.${prop} = async () => {}\n}\n`;
+          expect(e1456(one("modules/m/a.ts", src)), prop).toHaveLength(1);
+        }),
+        { seed: SEED, numRuns: 6 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456 at `async`",
+    () => {
+      const use = "import { run } from './run.ts'\nexport function f() {\n  run(async () => {})\n}\n";
+      const files: Files = [
+        manifest(),
+        file("modules/m/run.ts", "export function run<T>(f: () => T): void { f() }\n"),
+        file("modules/m/use.ts", use),
+      ];
+      const d = e1456(files);
+      expect(d).toHaveLength(1);
+      expect(d[0]?.path).toBe("modules/m/use.ts");
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(use, "async"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`run(async () => {})` with `run` from a plain npm package's `.d.ts` is none",
+    () => {
+      const files: Files = [
+        manifest(),
+        file(
+          "node_modules/plainrun/package.json",
+          '{"name":"plainrun","version":"1.0.0","types":"index.d.ts","exports":{".":{"types":"./index.d.ts"}}}\n',
+        ),
+        file("node_modules/plainrun/index.d.ts", "export declare function run<T>(f: () => T): void\n"),
+        file("modules/m/use.ts", "import { run } from 'plainrun'\nexport function f() {\n  run(async () => {})\n}\n"),
+      ];
+      expect(e1456(files)).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated project helper name, a type-parameter return is one E1456 for an `async` argument and an npm package's declaration of it is none",
+    () => {
+      fc.assert(
+        fc.property(
+          fc
+            .stringMatching(/^[a-z]{3,8}$/)
+            .filter((n) => !["async", "const", "export", "import", "function", "from"].includes(n)),
+          (n) => {
+            const use = `import { ${n} } from './h.ts'\nexport function f() {\n  ${n}(async () => {})\n}\n`;
+            const project: Files = [
+              manifest(),
+              file("modules/m/h.ts", `export function ${n}<T>(f: () => T): void { f() }\n`),
+              file("modules/m/use.ts", use),
+            ];
+            expect(e1456(project), n).toHaveLength(1);
+          },
+        ),
+        { seed: SEED, numRuns: 8 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+});

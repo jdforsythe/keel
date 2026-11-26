@@ -1,10 +1,11 @@
 // k.errors, Rules "E1456 a floating promise (fix: `await`)."
-// Spec: k.errors, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are none; `save().then(g)` is one E1456 at `save`."
-// Spec: k.errors, clause "In `function g()` (not `async`) of that file, `save()` is one E1456 with no fix; in `modules/m/a.test.ts` it is none."
-// Spec: k.errors, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
-// Spec: k.errors, clause "A function returning a `PromiseLike<void>` or an object with a callable `then`, used as a statement, is one E1456; a value typed `any`, and every promise with `check(files, { types: false })`, is none."
-// Spec: k.errors, clause "`save()` as a statement in `node_modules/@acme/charts/src/chart.ts` of an installed library (k.library) is one E1456 there, with no fix; inside the function given to `unsafe('r', () => { save() })` in `modules/m/unsafe/a.ts`, one E1456, and `save().catch(h)` there none."
-// Spec: k.errors, clause "In that `async function f()`: `[1].map(async () => {})` and `Array.from({ length: 3 }, async () => {})` as statements are one E1456 each, fixed to `await Promise.all(…)` around them; `save().then(() => {}, undefined)` and `save().then(null, null)` are one E1456 each at `save`; `await (save(), 1)` is one E1456 at `save`, and `void (save(), 1)` one with no fix; `save().catch(() => {})` is one E1452 and no E1456."
+// Spec: k.failures, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456; `save().then(g)` is one E1456 at `save`."
+// Spec: k.failures, clause "In `function g()` (not `async`) of that file, `save()` is one E1456 with no fix; in `modules/m/a.test.ts` it is none."
+// Spec: k.failures, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
+// Spec: k.failures, clause "A function returning a `PromiseLike<void>` or an object with a callable `then`, used as a statement, is one E1456; a value typed `any`, and every promise with `check(files, { types: false })`, is none."
+// Spec: k.failures, clause "`save()` as a statement in `node_modules/@acme/charts/src/chart.ts` of an installed library (k.library) is one E1456 there, with no fix; inside the function given to `unsafe('r', () => { save() })` in `modules/m/unsafe/a.ts`, one E1456, and `save().catch((e) => h(e))` there one E1452 and no E1456."
+// Spec: k.failures, clause "In that `async function f()`: `[1].map(async () => {})` and `Array.from({ length: 3 }, async () => {})` as statements are one E1456 each, fixed to `await Promise.all(…)` around them; `save().then(() => {}, undefined)` and `save().then(null, null)` are one E1456 each at `save`; `await (save(), 1)` is one E1456 at `save`, and `void (save(), 1)` one with no fix; `save().catch((e) => use(e))` is one E1452 and no E1456."
+// A rejection handler in these fixtures reads its error (`(e) => use(e)`), so E1452 alone judges it (k.failures Reading).
 // Seed 1337 (the properties below). The type pass is on unless a test says `types: false`. Fixtures are source text over
 // in-memory file maps; `save` and `load` are `declare`d with the types the clauses give. The `unsafe` call is built from a
 // constant so this file's own source holds no literal call, only fixture text does.
@@ -338,10 +339,11 @@ describe("k.errors Floating promises: an installed library's files and an `unsaf
     CHECK_CASE_BOUND,
   );
 
+  // The E1452 half of this clause (a catch in an `unsafe` range) is RFC 0242's and is asserted nowhere yet.
   test(
-    "`save().catch(h)` inside the function given to `unsafe('r', ...)` in `modules/m/unsafe/a.ts` is no E1456",
+    "`save().catch((e) => h(e))` inside the function given to `unsafe('r', ...)` in `modules/m/unsafe/a.ts` is no E1456",
     () => {
-      expect(of(diags(unsafeFile("save().catch(h)"), UNSAFE_PATH), "E1456")).toEqual([]);
+      expect(of(diags(unsafeFile("save().catch((e) => h(e))"), UNSAFE_PATH), "E1456")).toEqual([]);
     },
     CHECK_CASE_BOUND,
   );
@@ -493,9 +495,9 @@ describe("k.errors Floating promises: the review's forms in `async function f()`
   );
 
   test(
-    "`save().catch(() => {})` is one E1452 and no E1456, and so is `save().then(g, () => {})`",
+    "`save().catch((e) => use(e))` is one E1452 and no E1456, and so is `save().then(g, (e) => use(e))`",
     () => {
-      for (const stmt of ["save().catch(() => {})", "save().then(g, () => {})"]) {
+      for (const stmt of ["save().catch((e) => use(e))", "save().then(g, (e) => use(e))"]) {
         const ds = diags(inAsync(stmt));
         expect(of(ds, "E1452"), stmt).toHaveLength(1);
         expect(of(ds, "E1456"), stmt).toEqual([]);

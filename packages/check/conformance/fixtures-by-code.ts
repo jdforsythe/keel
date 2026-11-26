@@ -519,7 +519,7 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
-  // E1209 (k.reactive Tasks): a `task` call in a server-only file; the clean counterpart makes the call in a file a browser reaches.
+  // E1209 (k.task Where it runs): a `task` call in a server-only file; the clean counterpart makes the call in a file a browser reaches.
   E1209: {
     bad: [
       manifest("app"),
@@ -533,6 +533,23 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       f(
         "modules/app/Work.ts",
         "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Work = (ctx: Ctx) => task(ctx, async () => {})\n",
+      ),
+    ],
+  },
+  // E1210 (k.task Stopping): task work that awaits without reading its signal; the clean counterpart hands `signal` on.
+  E1210: {
+    bad: [
+      manifest("app"),
+      f(
+        "modules/app/Page.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\ndeclare const use: () => Promise<void>\nexport const Work = (ctx: Ctx) => task(ctx, async () => { await use() })\n",
+      ),
+    ],
+    clean: [
+      manifest("app"),
+      f(
+        "modules/app/Page.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Work = (ctx: Ctx) => task(ctx, async (signal) => { await ctx.clock.after(1, signal) })\n",
       ),
     ],
   },
