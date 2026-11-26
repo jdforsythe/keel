@@ -1,5 +1,5 @@
 {
-  "commit": "9970ac7bd7b9b46f5e4d7371f2903557f5bd9397",
+  "commit": "a9544ad619d9cffded4715148825ee7bb8737a63",
   "coverage": {
     "packages": {
       "apps/evenly": {
@@ -1178,7 +1178,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T15:54:35.341Z",
+  "generatedAt": "2026-11-26T17:48:36.636Z",
   "ledger": {
     "a11y": {
       "byRung": {
@@ -1481,7 +1481,7 @@
             "probabilistic": 0,
             "proven": 3
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 10,
           "verified": 10
         },
@@ -1624,7 +1624,7 @@
             "probabilistic": 10,
             "proven": 1
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 24,
           "verified": 24
         },
@@ -1663,7 +1663,7 @@
             "probabilistic": 0,
             "proven": 0
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 13,
           "verified": 13
         },
@@ -1715,7 +1715,7 @@
             "probabilistic": 4,
             "proven": 0
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 14,
           "verified": 14
         },
@@ -2222,7 +2222,7 @@
             "probabilistic": 0,
             "proven": 5
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 8,
           "verified": 8
         },
@@ -2339,7 +2339,7 @@
             "probabilistic": 1,
             "proven": 0
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 19,
           "verified": 19
         },
@@ -2638,7 +2638,7 @@
             "probabilistic": 0,
             "proven": 1
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 7,
           "verified": 7
         },
@@ -2937,7 +2937,7 @@
             "probabilistic": 3,
             "proven": 0
           },
-          "status": "conformance-covered",
+          "status": "implemented",
           "total": 11,
           "verified": 11
         },
@@ -4164,21 +4164,21 @@
         "unitFiles": 8
       },
       "packages/check": {
-        "conformanceCases": 1339,
-        "conformanceFiles": 166,
+        "conformanceCases": 1392,
+        "conformanceFiles": 170,
         "exploreFiles": 0,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 403,
+        "propertyCalls": 414,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 587,
-        "unitFiles": 91
+        "unitCases": 590,
+        "unitFiles": 92
       },
       "packages/cli": {
-        "conformanceCases": 1029,
+        "conformanceCases": 1030,
         "conformanceFiles": 230,
         "exploreFiles": 1,
         "fails": 0,
@@ -4212,12 +4212,12 @@
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 59,
+        "propertyCalls": 60,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 101,
-        "unitFiles": 18
+        "unitCases": 102,
+        "unitFiles": 19
       },
       "packages/forms": {
         "conformanceCases": 47,
@@ -4234,18 +4234,18 @@
         "unitFiles": 13
       },
       "packages/reactive": {
-        "conformanceCases": 93,
-        "conformanceFiles": 15,
+        "conformanceCases": 110,
+        "conformanceFiles": 16,
         "exploreFiles": 0,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 30,
+        "propertyCalls": 39,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 78,
-        "unitFiles": 16
+        "unitCases": 80,
+        "unitFiles": 17
       },
       "packages/router": {
         "conformanceCases": 277,
@@ -4262,17 +4262,17 @@
         "unitFiles": 70
       },
       "packages/runtime-dom": {
-        "conformanceCases": 117,
-        "conformanceFiles": 28,
+        "conformanceCases": 127,
+        "conformanceFiles": 30,
         "exploreFiles": 0,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 78,
+        "propertyCalls": 81,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 245,
+        "unitCases": 246,
         "unitFiles": 42
       },
       "packages/scaffold": {
@@ -4304,18 +4304,18 @@
         "unitFiles": 26
       },
       "packages/server": {
-        "conformanceCases": 721,
-        "conformanceFiles": 172,
+        "conformanceCases": 736,
+        "conformanceFiles": 175,
         "exploreFiles": 0,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 306,
+        "propertyCalls": 311,
         "proveFiles": 0,
         "simulateFiles": 1,
         "skipTodo": 0,
-        "unitCases": 634,
-        "unitFiles": 119
+        "unitCases": 641,
+        "unitFiles": 122
       },
       "packages/services": {
         "conformanceCases": 137,
@@ -4352,12 +4352,12 @@
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 68,
+        "propertyCalls": 69,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 67,
-        "unitFiles": 16
+        "unitCases": 68,
+        "unitFiles": 17
       },
       "packages/std-channels": {
         "conformanceCases": 102,
@@ -4416,13 +4416,13 @@
         "unitFiles": 2
       },
       "packages/std-headless": {
-        "conformanceCases": 110,
-        "conformanceFiles": 26,
+        "conformanceCases": 117,
+        "conformanceFiles": 27,
         "exploreFiles": 1,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 28,
+        "propertyCalls": 29,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
@@ -4538,8 +4538,8 @@
         "proveFiles": 0,
         "simulateFiles": 1,
         "skipTodo": 2,
-        "unitCases": 85,
-        "unitFiles": 17
+        "unitCases": 86,
+        "unitFiles": 18
       },
       "packages/std-report": {
         "conformanceCases": 31,
@@ -4598,13 +4598,13 @@
         "unitFiles": 5
       },
       "packages/std-tables": {
-        "conformanceCases": 32,
-        "conformanceFiles": 12,
+        "conformanceCases": 35,
+        "conformanceFiles": 13,
         "exploreFiles": 0,
         "fails": 1,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 25,
+        "propertyCalls": 26,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
@@ -4710,47 +4710,47 @@
         "unitFiles": 29
       },
       "packages/testing": {
-        "conformanceCases": 731,
-        "conformanceFiles": 153,
+        "conformanceCases": 735,
+        "conformanceFiles": 154,
         "exploreFiles": 11,
         "fails": 1,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 262,
+        "propertyCalls": 263,
         "proveFiles": 22,
-        "simulateFiles": 20,
+        "simulateFiles": 21,
         "skipTodo": 2,
         "unitCases": 324,
         "unitFiles": 60
       },
       "packages/ui": {
-        "conformanceCases": 230,
-        "conformanceFiles": 47,
+        "conformanceCases": 234,
+        "conformanceFiles": 48,
         "exploreFiles": 0,
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 75,
+        "propertyCalls": 76,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 96,
-        "unitFiles": 22
+        "unitCases": 98,
+        "unitFiles": 23
       }
     },
     "totals": {
-      "conformanceCases": 6930,
-      "conformanceFiles": 1519,
+      "conformanceCases": 7044,
+      "conformanceFiles": 1533,
       "exploreFiles": 21,
       "fails": 3,
       "otherCases": 0,
       "otherFiles": 0,
-      "propertyCalls": 3051,
+      "propertyCalls": 3085,
       "proveFiles": 24,
-      "simulateFiles": 31,
+      "simulateFiles": 32,
       "skipTodo": 5,
-      "unitCases": 7100,
-      "unitFiles": 1163
+      "unitCases": 7118,
+      "unitFiles": 1172
     }
   },
   "tool": {
