@@ -1,4 +1,4 @@
-import { report } from "@keel/ctx/internal";
+import { clientCtxs, report } from "@keel/ctx/internal";
 import type { Held } from "../internal/Held.ts";
 import { eventQueue } from "../internal/eventQueue.ts";
 import { heldChildren } from "../internal/heldChildren.ts";
@@ -53,6 +53,8 @@ export function resume(
     if (store === undefined) waiting.set(id, snapshot);
     else if (refused(store.restore(snapshot))) warnings.push(unrestored(id));
   }
+  // The ctx a resume renders with is a client ctx (k.ctx Reports).
+  clientCtxs.add(options.ctx);
   // The served route is the ctx's first navigation (k.ctx Observers, rfc:0071): no router runs on an island page.
   const route = state.route;
   if (route !== null) {

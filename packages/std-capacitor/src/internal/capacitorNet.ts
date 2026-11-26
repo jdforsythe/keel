@@ -51,7 +51,8 @@ type Got = {
  * resolves on its headers and its body yields each chunk as it arrives; an abort or a reader's cancel cancels the native
  * request once, whether the body was never read, is mid-read or already ended or failed. The body's listeners are
  * added before the request is sent and removed exactly once: when the body ends, fails, is cancelled or aborted, or
- * its response is a redirect the driver follows; the body settles after that removal. The global `fetch` stays unpatched. A failure, a refused
+ * its response is a redirect the driver follows; the body settles after that removal. The abort listener goes with
+ * them, however the request ends. The global `fetch` stays unpatched. A failure, a refused
  * URL included, rejects with a `TypeError` that names no URL; an aborted request with the signal's reason.
  */
 export function capacitorNet(origin: URL | undefined, connect: readonly string[] = []): Net {
@@ -61,12 +62,14 @@ export function capacitorNet(origin: URL | undefined, connect: readonly string[]
     let subs: Promise<PluginListenerHandle>[] = [];
     let open = true;
     let finished: Promise<void> | undefined;
+    let unlisten = (): void => undefined;
     // Ends the request once, whatever ends it first (the end, a failure, an abort, a reader's cancel, a dropped
     // redirect): no event reaches the body after it, every listener is removed and, unless the native side ended the
     // request itself, the native request is cancelled. Each later call gets the same settlement.
     const finish = (cancel: boolean): Promise<void> => {
       if (finished !== undefined) return finished;
       open = false;
+      unlisten();
       const removed = Promise.all(
         subs.map(async (s) => {
           await (await s).remove();
@@ -95,7 +98,10 @@ export function capacitorNet(origin: URL | undefined, connect: readonly string[]
         // An abort at any point, before the answer or at any point of the body, cancels the native request once.
         const aborted = (): void => settle(quit(), () => c.error(signal.reason));
         if (signal.aborted) aborted();
-        else signal.addEventListener("abort", aborted, { once: true });
+        else {
+          signal.addEventListener("abort", aborted, { once: true });
+          unlisten = () => signal.removeEventListener("abort", aborted);
+        }
       },
       cancel: quit,
     });

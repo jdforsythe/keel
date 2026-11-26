@@ -1,7 +1,7 @@
 // k.reactive Tasks, over generated shapes. Seed 1337.
 // A task in a scope nested `depth` deep, whose work waits on a gate the test settles, and a disposal of the outer
 // scope at a generated point (before the work starts, while it waits, after it settled, or never). A rejection
-// before the disposal reaches the nearest `onError` once (else the ctx's `error` report); after it, nothing; the
+// before the disposal reaches the nearest `onError` once (else the ctx's `error` report); after it, the ctx's report; the
 // signal is aborted exactly when the scope was disposed while the work ran; the abort comes before the scope's hooks.
 import { createCtx, observe } from "@keel/ctx";
 import fc from "fast-check";
@@ -19,7 +19,7 @@ type When = "before" | "during" | "after" | "never";
 const when = fc.constantFrom<When>("before", "during", "after", "never");
 
 describe("task", () => {
-  it("property: a rejection before disposal reaches the nearest onError once; after it, nothing; the abort matches", async () => {
+  it("property: a rejection before disposal reaches the nearest onError once; after it, the ctx; the abort matches", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.integer({ min: 0, max: 4 }),
@@ -64,8 +64,10 @@ describe("task", () => {
           for (const s of signals) expect(s.aborted).toBe(at === "during");
           const reached = rejects && (at === "after" || at === "never");
           const nearest = handlerAt <= depth ? handlerAt : undefined;
+          // A rejection after the disposal (not the cancellation itself) is reported to the ctx, not dropped.
+          const late = rejects && at === "during";
           expect(caught).toEqual(reached && nearest !== undefined ? [nearest] : []);
-          expect(events).toEqual(reached && nearest === undefined ? ["keel.unexpected"] : []);
+          expect(events).toEqual(late || (reached && nearest === undefined) ? ["keel.unexpected"] : []);
         },
       ),
       { seed: SEED, numRuns: 120 },

@@ -1,15 +1,18 @@
 import type { Ctx } from "../Ctx.ts";
 import type { CtxEvent } from "../CtxEvent.ts";
 import { KEPT_ERRORS } from "./KEPT_ERRORS.ts";
+import { clientCtxs } from "./clientCtxs.ts";
 import { hubOf } from "./hubOf.ts";
 import { hubs } from "./hubs.ts";
+import { platformReport } from "./platformReport.ts";
 import { quietDepth } from "./quietDepth.ts";
 
 /**
  * Deliver `event` to every observer of `ctx`, synchronously, in registration order; a throw in one is dropped
  * (k.ctx Observers). A `nav` is kept as the ctx's current route even when nothing observes, and the first
  * `KEPT_ERRORS` `error` events after it are kept with it, each stamped `at` (`clock.now()`), so an observer added later gets them with their report time. A `fire` inside
- * `quiet` (kernel code moving the focus) is dropped. Kernel producers only.
+ * `quiet` (kernel code moving the focus) is dropped. An `error` on a client ctx that no observer receives also goes to
+ * the platform's report (`platformReport`, k.ctx Reports). Kernel producers only.
  */
 export function report(ctx: Ctx | undefined, event: CtxEvent): void {
   if (ctx === undefined) return;
@@ -25,7 +28,11 @@ export function report(ctx: Ctx | undefined, event: CtxEvent): void {
   }
   if (event.kind === "fire" && quietDepth.n > 0) return;
   const fns = hubs.get(ctx)?.fns;
-  if (fns === undefined || fns.length === 0) return;
+  if (fns === undefined || fns.length === 0) {
+    // No observer received it: on a client ctx the platform's report does, so no error ends unseen (k.ctx Reports).
+    if (event.kind === "error" && clientCtxs.has(ctx)) platformReport(event.error.message);
+    return;
+  }
   for (const fn of [...fns])
     try {
       fn(event);

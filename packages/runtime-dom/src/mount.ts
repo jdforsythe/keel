@@ -1,3 +1,4 @@
+import { clientCtxs } from "@keel/ctx/internal";
 import { scope } from "@keel/reactive";
 import type { Scope } from "@keel/reactive";
 import { createOwner } from "./internal/createOwner.ts";
@@ -20,6 +21,8 @@ import type { MountOptions } from "./types/MountOptions.ts";
  * removes the rendered nodes, every root listener, and every binding and subscription. Idempotent.
  */
 export function mount(component: Component, el: Element, options: MountOptions): () => void {
+  // The ctx a mount renders with is a client ctx: an error no observer takes reaches the platform (k.ctx Reports).
+  clientCtxs.add(options.ctx);
   const root = createRoot(el, options.ctx, options.mode);
   const owner = createOwner(null, root, null);
   const before = el.lastChild;

@@ -1,6 +1,6 @@
 import { stdConfig } from "@keel/compiler/std/stdConfig";
 import type { Ctx } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { type KeelError, type Result, attempt } from "@keel/schema";
 import type { JobTable } from "../JobTable.ts";
 import { JobsConfig } from "../JobsConfig.schema.ts";
 import { chanOf } from "./chanOf.ts";
@@ -23,7 +23,7 @@ export async function runQueue(ctx: Ctx, signal: AbortSignal, module: string, ta
   const live = new Map<string, AbortController>();
   // The runs in flight: `run` resolves once each has stopped (`attempt`: none rejects; a failed `finish` leaves the
   // lease to run out, and the job runs again).
-  const running = new Set<Promise<unknown>>();
+  const running = new Set<Promise<Result<unknown, KeelError<string, unknown>>>>();
   signal.addEventListener("abort", () => {
     for (const a of live.values()) a.abort(signal.reason);
   });
@@ -49,7 +49,7 @@ export async function runQueue(ctx: Ctx, signal: AbortSignal, module: string, ta
       const a = live.get(x.id);
       const j = table[x.job];
       if (a === undefined || signal.aborted) break;
-      const run: Promise<unknown> = attempt(() =>
+      const run: Promise<Result<unknown, KeelError<string, unknown>>> = attempt(() =>
         runOnce(ctx, j, x.input, a).then((code) => {
           if (signal.aborted) return;
           live.delete(x.id);

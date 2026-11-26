@@ -102,10 +102,15 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
     );
   }
   for (const [signal, n] of STOPS) {
-    // The exit owns the close: it runs whether the dev server closes or fails to.
-    const exit = (): never => process.exit(128 + n);
+    // The exit owns the close: the signal's code once it closes; a close that fails writes its text and exits 1.
     process.once(signal, () => {
-      server.close().then(exit, exit);
+      server.close().then(
+        () => process.exit(128 + n),
+        (e: unknown) => {
+          process.stdout.write(`fail dev close: ${String(e)}\n`);
+          process.exit(1);
+        },
+      );
     });
   }
   server.info(`\n  VITE v${server.version}  ready in ${Math.ceil(performance.now())} ms\n`);

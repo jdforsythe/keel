@@ -30,13 +30,27 @@ export function onUncaught(
   const earlier: unknown = Reflect.get(globalThis, REMOVE);
   if (typeof earlier === "function") earlier();
   const frames = appFrames(artifacts, () => undefined);
+  // Neither listener throws, whatever the reason is (a `stack` getter that throws, a Proxy, a revoked one): a reason
+  // it cannot read gives `frames` `[]`, and `then` still hears it (a rejection is still counted).
+  const framesOf = (e: unknown): readonly string[] => {
+    try {
+      return frames(e);
+    } catch {
+      return [];
+    }
+  };
   const listen = (kind: "exception" | "rejection") => (e: unknown) => {
-    const rq = serving.getStore();
-    const lead = `uncaught ${kind} in work of route ${rq?.route ?? "-"}`;
-    const message = dev ? `${lead}: ${unexpectedOf(e).data.cause}` : lead;
-    const d = { code: "E1577", lead, message, frames: frames(e) };
-    log.write(diagLine(log.format, scrubbedDiag(d, rq ?? { pii: new Set(), secrets: new Set() })));
-    then(kind);
+    try {
+      const rq = serving.getStore();
+      const lead = `uncaught ${kind} in work of route ${rq?.route ?? "-"}`;
+      const message = dev ? `${lead}: ${unexpectedOf(e).data.cause}` : lead;
+      const d = { code: "E1577", lead, message, frames: framesOf(e) };
+      log.write(diagLine(log.format, scrubbedDiag(d, rq ?? { pii: new Set(), secrets: new Set() })));
+    } catch {
+      // The log itself failed: a listener that threw here would turn the error into an uncaught exception.
+    } finally {
+      then(kind);
+    }
   };
   const [exception, rejection] = [listen("exception"), listen("rejection")];
   process.on("uncaughtException", exception);
