@@ -46,10 +46,10 @@ S8 adds std.db, std.workflows, std.shells and std.tokens.
 | std.multi | Multi-user sessions | conformance-covered | std-sessions: groups of users recorded and replayed under simulation, E2007-E2008 |
 | std.statecharts | State charts | conformance-covered | check rule registry: flat charts compiled to a store and transactions, E2751-E2755 |
 | std.monitor | Production tallies | conformance-covered | std-sessions: server transaction counts as `monitored` evidence, E2009-E2010 |
-| std.headless | Headless widgets | conformance-covered | Dialog, Disclosure, Toaster, three charts, E2801 |
+| std.headless | Headless widgets | implemented | Dialog, Disclosure, Toaster, three charts, E2801 |
 | std.options | Listbox, combobox, menu and tabs | conformance-covered | Listbox, Combobox, Menu, Tabs on `optionsChart` |
 | std.lists | List primitives | conformance-covered | `listChart`, `stableRows` for app components |
-| std.tables | Data tables | conformance-covered | columns from a schema, query in the URL, `applyQuery`, E2851-E2853 |
+| std.tables | Data tables | implemented | columns from a schema, query in the URL, `applyQuery`, E2851-E2853 |
 | std.db | SQLite and Postgres storage | conformance-covered | storage drivers (k.persist) and check rule registry: E2151-E2153 |
 | std.postgres | Postgres app data | conformance-covered | capability and check rule registries: `database`, `sql` with a result schema, `serializable` transactions, migrations, PGlite under sim, E2451-E2459 |
 | std.postgres-changes | Postgres changes | conformance-covered | std-postgres: `changed` and `follow` over `pg_notify`, E2460 |

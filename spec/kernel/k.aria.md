@@ -1,5 +1,5 @@
 # k.aria: Widget parts
-status: conformance-covered
+status: implemented
 
 **Part.** `@keel/ui/aria` exports `Part`, the element stdlib widgets build on. A base element in every k.ui sense (it resumes in place); takes `id` (required), `role`, `lang`, `hidden`, the style props and a `children` thunk; it is bound (`data-k`) when it has an event prop, a `focus` or `open`, or a signal or computed. App code imports it as the stdlib does; the roles for app widgets (`grid`, `tree`, `slider`, `radiogroup`): k.roles.
 
@@ -28,8 +28,8 @@ status: conformance-covered
 
 **Behavior.**
 - `focus: boolean`, reactive: when it turns from false to true it is focused after the commit. Never at first render or resume.
-- `onKey(key: KeyInput) => boolean` runs on a delegated `keydown` (k.runtime). `KeyInput` is `{ key, shift, alt, mod }`: `key` the DOM `key`, `mod` Ctrl or Meta. True prevents the default and stops propagation.
-- `onClick`, `onFocus`, `onBlur` (bound directly, k.runtime); `onInput(value: string)` on `combobox`.
+- `onKey(key: KeyInput) => boolean | Promise<void>` runs on a delegated `keydown` (k.runtime). `KeyInput` is `{ key, shift, alt, mod }`: `key` the DOM `key`, `mod` Ctrl or Meta. True or a promise prevents the default and stops propagation, decided as the event dispatches; the part's Boundary takes the promise's rejection, as a handler's (k.errors). A key that starts async work, an activation calling an app's `Handler`, returns that call's promise, else `true`.
+- `onClick`, `onFocus`, `onBlur` (bound directly, k.runtime); `onInput(value: string)` on `combobox`; each a `Handler` (k.errors).
 - On `option`, `menuitem` and `menuitemcheckbox`, `mousedown` is prevented, so a click leaves focus where it was.
 - When `activeDescendant` changes, the element it names gets `data-k-highlighted` (the previous one loses it) and is scrolled into view (`block: 'nearest'`).
 - `dialog`, `alertdialog`: `open` true calls `showModal()` after the commit and focuses the first descendant that is a `button`, `input`, `select`, `textarea`, `a[href]` or `tabindex="0"`, else the dialog (`tabindex="-1"`). `open` false, or removal while open, closes it and focuses the element `returnFocus` names, else the one focused at open, else `main`. A close request (`cancel`) is prevented and calls `onDismiss`; a platform `close` while `open` is true calls it too.
@@ -43,6 +43,7 @@ status: conformance-covered
 - `label` writes `aria-label` and `labelledBy` `aria-labelledby`; a signal bound to `expanded` changes only that attribute.
 - `focus` turning true focuses the element; `focus` true at the first render, and at resume, leaves focus where it was.
 - `fire(id, { type: 'keydown', key: 'ArrowDown' })` calls `onKey` with `{ key: 'ArrowDown', shift: false, alt: false, mod: false }`; a true return cancels the event, a false one does not.
+- An `onKey` returning a promise that rejects with `Error('x')` cancels the event and renders the nearest Boundary's fallback with `keel.unexpected`; one returning a promise that resolves cancels the event and renders no fallback.
 - A `mousedown` on an `option` is default-prevented.
 - Setting `activeDescendant` to an option's id gives that option `data-k-highlighted` and removes it from the one before.
 - A `dialog` given `open` true has the `open` attribute and focus on its first `button`; a `cancel` event calls `onDismiss` and leaves it open; `open` false closes it and focuses the element focused before.

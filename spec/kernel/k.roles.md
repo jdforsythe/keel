@@ -1,5 +1,5 @@
 # k.roles: Part roles for app widgets
-status: conformance-covered
+status: implemented
 **Roles.** `Part` (k.aria) also takes these roles, for the widget patterns the stdlib does not ship (a date grid, a tree, a slider, a radio group). Each is an element and its ARIA state; keyboard and focus behaviour is the component's own, through `onKey`, `focus` and `tabIndex` (k.aria).
 
 | role | tag | props (required first) |
@@ -35,7 +35,7 @@ An ARIA boolean writes `"true"` or `"false"`; an HTML boolean is present or abse
 
 A `grid` holds `rowgroup`, `row`, `columnheader`, `rowheader` and `gridcell` parts; `columnheader` also takes `abbr` (the full name of a short header). A `treeitem`'s children sit in a `group` given `list` (a `ul`). `label` and `labelledBy` follow k.aria: where a role takes `label` it takes `labelledBy` instead, exactly one; on `treeitem` both are optional. `current` writes `aria-current`; `value`, `checked` and the numbers take a value, a signal or a computed.
 
-**Native controls.** `slider` and `radio` are the platform's controls, so the platform gives their keyboard (arrows, Home, End, Page keys on a range; arrows and one tab stop over the radios sharing a `name`). `slider` takes `onInput(value: number)`; `radio` takes `onChange()`, called when it becomes checked. A `div` with role `slider` or `radio` is not offered: it would rebuild a native control.
+**Native controls.** `slider` and `radio` are the platform's controls, so the platform gives their keyboard (arrows, Home, End, Page keys on a range; arrows and one tab stop over the radios sharing a `name`). `slider` takes `onInput`, a `Handler<[number]>`; `radio` takes `onChange`, a `Handler`, called when it becomes checked (k.errors). A `div` with role `slider` or `radio` is not offered: it would rebuild a native control.
 
 **Primitives.** The stdlib widgets' list behaviour is public in `@keel/std-headless` (std.lists): `listChart` (the active option, `move`, `jump`, typeahead and part ids over a list) and `stableRows`. No movement over two dimensions exists: a grid's key map is the component's own pure function.
 

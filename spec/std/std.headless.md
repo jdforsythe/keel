@@ -1,5 +1,5 @@
 # std.headless: Headless widgets
-status: conformance-covered
+status: implemented
 
 **Package.** `@keel/std-headless`, client-safe, no config, no capability, no CSS. Widgets: `Listbox`, `Combobox`, `Menu`, `Tabs` (std.options), `Dialog`, `Disclosure`, `Toaster` (here); charts `optionsChart`, `openChart`, `toastChart`; `listChart`, `stableRows` (std.lists); types `Option`, `ToastItem`. Each widget is a component file (`.ts`) that calls `Part` (k.aria), base elements and `For` and `If` as functions. Keyboard, focus and ARIA follow the APG 1.2 pattern each widget names. Read once: `id`, `label` or `labelledBy`, `styles`, a Dialog's `level` and `alert`, a Menu item's role.
 
@@ -7,7 +7,7 @@ status: conformance-covered
 
 **Text.** No widget holds copy: each string a person sees or hears is a prop (`label`, an option's `text`, `title`, `dismiss`) or a slot's output, so it comes from a message set (std.messages). A widget with a name takes `label` (written as `aria-label`) or `labelledBy` (an element id), exactly one.
 
-**Values and state.** Values are the app's: a widget reads them through a function (`selected`, `text`, `items`) and reports a change through a callback (`onChange`, `onSelect`, `onDismiss`), so they live in a store, a form field, a signal or the route's search. Interaction state is a chart instance (std.statecharts `instance`) keyed by the widget's `id`, created in its scope:
+**Values and state.** Values are the app's: a widget reads them through a function (`selected`, `text`, `items`) and reports a change through a callback (`onChange`, `onSelect`, `onDismiss`, `onInput`), each a `Handler` (k.errors) whose result the widget returns to the click or key that called it (k.aria `onKey`), so they live in a store, a form field, a signal or the route's search. Interaction state is a chart instance (std.statecharts `instance`) keyed by the widget's `id`, created in its scope:
 
 | chart (id) | states | data | events |
 | --- | --- | --- | --- |
@@ -36,3 +36,4 @@ Invariant of `optionsChart`: `active` is -1 or below `count`, and -1 in `closed`
 - A Toaster renders empty `status` and `alert` regions; a `status` item with `duration` 5,000 calls `onDismiss` after 5,000 ms of sim clock and not before; focus inside it holds it past 5,000 ms; an `alert` item stays.
 - A key `a b` or a repeated key throws E2801.
 - Every widget of this section and std.options rendered with its required props has no axe violations open and closed.
+- A `Menu` whose `onSelect` is `async () => { throw Error('x') }`: activating an item by click, or by Enter through `fire(id, { type: 'keydown', key: 'Enter' })`, renders the nearest Boundary's fallback with `keel.unexpected`, and the keydown is cancelled; `Listbox`, `Tabs` and `Combobox` `onChange` alike.

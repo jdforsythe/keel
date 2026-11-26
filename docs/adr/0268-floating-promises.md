@@ -11,6 +11,9 @@
 - The 100th rejection since start writes E1594 and marks the instance unhealthy until it exits. No rejection exits the process, and nothing is configurable.
 - `server.mjs` answers `GET`/`HEAD /__keel/health`: 200 `{"status":"ok"}`, or 503 `{"status":"unhealthy"}` once marked. It writes no `req` record. The generated Dockerfile probes it, and compose services restart with `unless-stopped`.
 - A component's server-render throw logs one `keel.unexpected` `diag` `render <id> threw: <text>`, scrubbed and cut as a loader's.
+- In the browser, work that outlives its call is a task: `task(ctx, work)` (`@keel/reactive`), owned by the running scope. Disposal aborts the `AbortSignal` the work receives. A rejection goes to the nearest `onError` or Boundary, else to the ctx's `error` report. A server render does not run it. `resource` stays the owner of a value.
+- `Handler<A>`, `((...a: A) => void) | ((...a: A) => Promise<void>)` from `@keel/runtime-dom`, types every callback whose promise the kernel owns, a slider's `onInput` and a radio's `onChange` among them. `onKey` returns `boolean | Promise<void>`, and a promise counts as handled.
+- A component library types its callback props `Handler` and returns their result. E1456 is at the app's `async` argument to a `=> void` prop, and at a library statement that drops a `Handler`'s result. Nothing is reported at a declaration.
 - Process and Health live in k.deploy; k.leave keeps what a request leaves.
 
 **Alternatives.**
@@ -19,6 +22,8 @@
 - Serve on after an exception: Node's own state can be mid-update.
 - `void` as a discard: the rejection still reaches the process.
 - A `detach` API: a second way, with no owner for the rejection.
+- An allowlisted internal reporter for stdlib packages: a door a third party lacks.
+- Loops on `resource`: no signal, it reruns on its reads, and its error is state.
 - Unhealthy on the first rejection: an orchestrator restarts the instance per request.
 - Health only in std-health: an app that does not list it has no probe.
 

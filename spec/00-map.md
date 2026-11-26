@@ -96,8 +96,8 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.server-deps | Server dependencies | implemented | env |
 | k.a11y | Accessibility | conformance-covered | WCAG |
 | k.a11y-static | Static contrast | conformance-covered | E1804 |
-| k.aria | Widget parts | conformance-covered | roles |
-| k.roles | Part roles | conformance-covered | grid |
+| k.aria | Widget parts | implemented | roles |
+| k.roles | Part roles | implemented | grid |
 | k.host-element | Host elements | conformance-covered | charts |
 | k.host-code | Host code | conformance-covered | d3 |
 | k.security | Headers, CSP | conformance-covered | CSP |
