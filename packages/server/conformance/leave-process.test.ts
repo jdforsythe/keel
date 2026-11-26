@@ -1,18 +1,20 @@
-// k.leave, Process "The production entry (`server.mjs`, k.deploy) and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener, so a process that embeds it chooses its own. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, the route id of the request whose async context the failing work ran in, else `-`, with the error's `frames` (k.deploy) and no thrown text. In production the first one then stops the server listening, lets requests in flight finish for at most 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1, so a supervisor restarts it; a later one during that drain writes its record and changes nothing else. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving."
-// k.leave, Rules "E1577 an uncaught exception or unhandled rejection in a served process."
-// Spec: k.leave, clause "`server.mjs` of a fixture whose loader `/late` schedules a throw 30 ms after its 200: one E1577 json `diag` naming route `late` and not the thrown text; a new connection is then refused, a request in flight completes, and the process exits 1 within 11 s. A rejection at module scope names route `-`."
-// Spec: k.leave, clause "Under `keel dev` the same throw writes one E1577 holding the thrown text, and a later GET answers 200."
+// k.deploy, Process "`server.mjs` and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, `<id>` the route of the request in whose async context the work failed, else `-`, with the error's `frames` and no thrown text. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving. In production the first `uncaughtException` stops the server listening, lets requests in flight finish within 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1; an exception or rejection in that drain only writes its record. A synchronous throw nothing caught can stop any code, Node's own included, between two steps of an update, so the process's state is unknown after it. In production an `unhandledRejection` writes its record and the process keeps serving. A rejected promise unwinds its async frames as an awaited one does, and a kernel state change is a synchronous transaction a throw leaves as it was (k.store), so what a rejection can leave behind is held by the failed work itself: a connection, a lock or a cache entry of a package. `server.mjs` counts the rejections since it started; the 100th writes one `diag` E1594 `instance unhealthy after 100 uncaught rejections` and marks the instance unhealthy until it exits. The count and the limit take no configuration."
+// k.deploy, Rules "E1577 an uncaught exception or unhandled rejection in a served process"
+// Spec: k.deploy, clause "`server.mjs` of a fixture whose loader `/late` answers 200 and throws from a timer 30 ms later: one E1577 json `diag` `uncaught exception in work of route late`, with no thrown text; a new connection is then refused, a request in flight completes, and the process exits 1 within 11 s."
+// Spec: k.deploy, clause "`server.mjs` of a fixture whose loader `/float` answers 200 and leaves a promise that rejects 30 ms later unawaited: one E1577 json `diag` `uncaught rejection in work of route float`, with no thrown text; a later `GET /float` answers 200 and `GET /__keel/health` answers 200 `{"status":"ok"}`. A promise rejected at module scope and never awaited writes one E1577 naming route `-`, and the process keeps serving."
 // Seed: 1337 (no generated inputs: every case is a fixed process scenario). Spawns the built `server.mjs` of a `keel build`
 // fixture in json format on a port the OS just freed (never a fixed one); each child is killed in `afterEach`.
 // Waits are on the child's output and exit events and on bounded retries. The clock is not read: the 11 s of the clause
 // is the test's own timeout, and the drain bound (10,000 ms) is exercised with a request that never ends.
-// The dev half of the Process clauses is in packages/cli/conformance/dev-uncaught.test.ts.
+// The fixture's loaders are `app.late` (an exception from a timer), `app.float` (a rejection nothing awaits, made by a package-like helper that drops the promise it is given, as a plain npm package does) and `app.mixed`; the clauses' `/late` and `/float` are those routes, and the record names the route id, `app.late` and `app.float`.
+// The 100-rejection, health and drain-after-mark clauses are in deploy-health.test.ts; the dev half of the Process clauses is in packages/cli/conformance/dev-uncaught.test.ts; the listener clause is in leave-process-listeners.test.ts.
 import fs from "node:fs";
 import { fixedTime, testTime } from "@keel/tooling/test-time";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import {
   type Server,
   THROWN,
+  answerOf,
   buildLeaveFixture,
   listening,
   refused,
@@ -46,9 +48,9 @@ const SLOW = 20_000;
  */
 const DRAIN = 10_000;
 
-describe("k.leave Process: server.mjs handles an uncaught exception or rejection with one E1577 record, drains and exits 1", () => {
+describe("k.deploy Process: server.mjs handles an uncaught exception with one E1577 record, drains and exits 1", () => {
   test(
-    "`/late` answers 200 and throws 30 ms later: one E1577 json diag naming route `app.late` and not the thrown text; a new connection is then refused, a request in flight completes, and the process exits 1 within 11 s",
+    "`/late` answers 200 and throws from a timer 30 ms later: one E1577 json diag `uncaught exception in work of route app.late` with no thrown text; a new connection is then refused, a request in flight completes, and the process exits 1 within 11 s",
     async () => {
       const server = await up();
       const inFlight = fetch(`http://127.0.0.1:${server.port}/slow`).then((r) => r.status);
@@ -65,7 +67,7 @@ describe("k.leave Process: server.mjs handles an uncaught exception or rejection
 
       const records = server.e1577();
       expect(records).toHaveLength(1);
-      expect(records[0]?.message).toContain("uncaught exception in work of route app.late");
+      expect(records[0]?.message).toBe("uncaught exception in work of route app.late");
       expect(server.text()).not.toContain(THROWN);
       expect(Array.isArray(records[0]?.frames)).toBe(true);
     },
@@ -85,21 +87,6 @@ describe("k.leave Process: server.mjs handles an uncaught exception or rejection
   );
 
   test(
-    "a rejection at module scope names route `-`, the process exits 1 and the thrown text is not written",
-    async () => {
-      const server = await startServer(fixture, { LEAVE_MODE: "reject" });
-      started.push(server);
-      expect(await server.until(() => server.e1577().length > 0)).toBe(true);
-      expect(await server.exited).toBe(1);
-      const records = server.e1577();
-      expect(records).toHaveLength(1);
-      expect(records[0]?.message).toContain("uncaught rejection in work of route -");
-      expect(records[0]?.message ?? "").not.toContain(THROWN);
-    },
-    SLOW,
-  );
-
-  test(
     "two throws while a request is in flight: the drain is still running at the second, which writes its record and changes nothing else: two E1577 records, exit 1",
     async () => {
       const server = await up();
@@ -115,6 +102,45 @@ describe("k.leave Process: server.mjs handles an uncaught exception or rejection
       expect(server.text()).not.toContain(THROWN);
     },
     fixedTime(DRAIN) + testTime(SLOW),
+  );
+});
+
+describe("k.deploy Process: server.mjs handles an unhandled rejection with one E1577 record and keeps serving", () => {
+  test(
+    '`/float` answers 200 and leaves a promise that rejects 30 ms later unawaited: one E1577 json diag `uncaught rejection in work of route app.float` with no thrown text; a later `GET /float` answers 200 and `GET /__keel/health` answers 200 `{"status":"ok"}`',
+    async () => {
+      const server = await up();
+      expect(await GET(server, "/float")).toBe(200);
+      expect(await server.until(() => server.e1577().length > 0)).toBe(true);
+      expect(await GET(server, "/float")).toBe(200);
+      const health = await answerOf(server.port, "/__keel/health");
+      expect(health.status).toBe(200);
+      expect(health.body).toBe('{"status":"ok"}');
+      expect(server.child.exitCode).toBeNull();
+
+      const first = server.e1577()[0];
+      expect(first?.message).toBe("uncaught rejection in work of route app.float");
+      expect(Array.isArray(first?.frames)).toBe(true);
+      expect(server.text()).not.toContain(THROWN);
+    },
+    SLOW,
+  );
+
+  test(
+    "a promise rejected at module scope and never awaited writes one E1577 naming route `-`, and the process keeps serving",
+    async () => {
+      const server = await startServer(fixture, { LEAVE_MODE: "reject" });
+      started.push(server);
+      expect(await server.until(() => server.e1577().length > 0)).toBe(true);
+      expect(await listening(server), server.text()).toBe(true);
+      expect(await GET(server, "/")).toBe(200);
+      expect(server.child.exitCode).toBeNull();
+      const records = server.e1577();
+      expect(records).toHaveLength(1);
+      expect(records[0]?.message).toBe("uncaught rejection in work of route -");
+      expect(server.text()).not.toContain(THROWN);
+    },
+    SLOW,
   );
 
   test(

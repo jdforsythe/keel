@@ -104,7 +104,13 @@ describe("k.errors Floating promises: a promise as a statement is one E1456 with
   test(
     "`await save()`, `return save()`, `const p = save()`, `use(save())` and `save().then(g, h)` are no E1456",
     () => {
-      for (const stmt of ["await save()", "return save()", "const p = save(); use(p)", "use(save())", "save().then(g, h)"]) {
+      for (const stmt of [
+        "await save()",
+        "return save()",
+        "const p = save(); use(p)",
+        "use(save())",
+        "save().then(g, h)",
+      ]) {
         expect(of(diags(inAsync(stmt)), "E1456"), stmt).toEqual([]);
       }
     },
@@ -114,13 +120,22 @@ describe("k.errors Floating promises: a promise as a statement is one E1456 with
   test(
     "for any promise-returning function name, a statement call is one E1456 and awaiting, returning, storing, passing it on, `.then(f, g)` and `.catch(g)` are none",
     () => {
-      const name = fc.stringMatching(/^[a-z]{3,8}$/).filter((n) => !["use", "void", "await", "async", "const", "return", "declare"].includes(n));
+      const name = fc
+        .stringMatching(/^[a-z]{3,8}$/)
+        .filter((n) => !["use", "void", "await", "async", "const", "return", "declare"].includes(n));
       fc.assert(
         fc.property(name, (n) => {
           const decl = `declare const ${n}: () => Promise<void>\ndeclare const g: (v: unknown) => void\ndeclare const h: (e: unknown) => void\ndeclare const use: (p: unknown) => void\n`;
           const wrap = (body: string): string => `${decl}export async function f() {\n  ${body}\n}\n`;
           expect(of(diags(wrap(`${n}()`)), "E1456")).toHaveLength(1);
-          for (const ok of [`await ${n}()`, `return ${n}()`, `const p = ${n}(); use(p)`, `use(${n}())`, `${n}().then(g, h)`, `${n}().catch(h)`]) {
+          for (const ok of [
+            `await ${n}()`,
+            `return ${n}()`,
+            `const p = ${n}(); use(p)`,
+            `use(${n}())`,
+            `${n}().then(g, h)`,
+            `${n}().catch(h)`,
+          ]) {
             expect(of(diags(wrap(ok)), "E1456"), ok).toEqual([]);
           }
         }),
@@ -200,7 +215,8 @@ describe("k.errors Floating promises: an async function given where its promise 
   test(
     "`<Button onClick={async () => {}}>` (k.ui) is no E1456",
     () => {
-      const src = "import { Button } from '@keel/ui'\nexport default function C() {\n  return <Button onClick={async () => {}}>go</Button>\n}\n";
+      const src =
+        "import { Button } from '@keel/ui'\nexport default function C() {\n  return <Button onClick={async () => {}}>go</Button>\n}\n";
       expect(of(diags(src, "modules/m/C.tsx"), "E1456")).toEqual([]);
     },
     CHECK_CASE_BOUND,
@@ -209,7 +225,8 @@ describe("k.errors Floating promises: an async function given where its promise 
   test(
     "`on(el, 'click', async () => {})` is no E1456",
     () => {
-      const src = "import { on } from '@keel/runtime-dom/ops'\ndeclare const el: Element\nexport function f() {\n  on(el, 'click', async () => {})\n}\n";
+      const src =
+        "import { on } from '@keel/runtime-dom/ops'\ndeclare const el: Element\nexport function f() {\n  on(el, 'click', async () => {})\n}\n";
       expect(of(diags(src, "modules/m/a.ts"), "E1456")).toEqual([]);
     },
     CHECK_CASE_BOUND,
@@ -218,7 +235,9 @@ describe("k.errors Floating promises: an async function given where its promise 
   test(
     "for any function name, an async function given to a parameter typed to return `void` is one E1456 and to one typed `void | Promise<void>` none",
     () => {
-      const name = fc.stringMatching(/^[a-z]{3,8}$/).filter((n) => !["async", "export", "declare", "function", "const"].includes(n));
+      const name = fc
+        .stringMatching(/^[a-z]{3,8}$/)
+        .filter((n) => !["async", "export", "declare", "function", "const"].includes(n));
       fc.assert(
         fc.property(name, (n) => {
           const bad = `declare const ${n}: (f: () => void) => void\nexport function f() {\n  ${n}(async () => {})\n}\n`;
@@ -280,7 +299,10 @@ describe("k.errors Floating promises: an installed library's files and an `unsaf
   const LEDGER = `${JSON.stringify({ version: 1, unsafe: 0, hostElements: 0, rungs: {}, mutation: {}, exports: [], clauses: [], a11y: [] })}\n`;
   const lib = (chart: string): Files => [
     manifestFile({ id: "shop", deps: ["@acme/charts"] }),
-    file(`${ROOT}/package.json`, JSON.stringify({ name: "@acme/charts", version: "1.0.0", type: "module", keel: "library" })),
+    file(
+      `${ROOT}/package.json`,
+      JSON.stringify({ name: "@acme/charts", version: "1.0.0", type: "module", keel: "library" }),
+    ),
     manifestFile({ id: "charts", deps: [], capabilities: [], exports: [] }, ROOT),
     file(`${ROOT}/.keel/ledger.json`, LEDGER),
     file(`${ROOT}/src/chart.ts`, chart),

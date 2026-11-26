@@ -41,8 +41,21 @@ export default function Home() {
     process.stdout.write(text);
   });
 `,
-  "unsafe/rejectOnLoad.ts": `${LIFT}unsafe("the fixture rejects a promise at module scope on purpose", () => {
-  if (process.env.LEAVE_MODE === "reject") void Promise.reject(new Error(${JSON.stringify(THROWN)}));
+  "unsafe/drop.ts": `${LIFT}/** Calls \`work\` and drops what it returns, as a package that does not await a promise it was given does. */
+export const drop = (work: () => unknown): void =>
+  unsafe("the fixture leaves a promise unawaited on purpose, inside a package-like helper", () => {
+    work();
+  });
+`,
+  "unsafe/rejectLater.ts": `${LIFT}import { drop } from "./drop.ts";
+export const rejectLater = (...delays: number[]): void =>
+  unsafe("the fixture schedules a rejection nobody awaits on purpose", () => {
+    for (const ms of delays) ${TIMER}(() => drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)}))), ms);
+  });
+`,
+  "unsafe/rejectOnLoad.ts": `${LIFT}import { drop } from "./drop.ts";
+unsafe("the fixture rejects a promise at module scope on purpose", () => {
+  if (process.env.LEAVE_MODE === "reject") drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)})));
 });
 export const rejectOnLoad = true;
 `,
@@ -54,6 +67,28 @@ import { throwLater } from "./unsafe/throwLater.ts";
 export const late = loader(app, "app.late", { output: Data }, () => {
   throwLater(30);
   return Promise.resolve(ok({ title: "late" }));
+});
+`,
+  "float.server.ts": `import { loader } from "@keel/router";
+import { app } from "./app.contract.ts";
+import { ok } from "@keel/schema";
+import { Data } from "./Data.schema.ts";
+import { rejectLater } from "./unsafe/rejectLater.ts";
+export const float = loader(app, "app.float", { output: Data }, () => {
+  rejectLater(30);
+  return Promise.resolve(ok({ title: "float" }));
+});
+`,
+  "mixed.server.ts": `import { loader } from "@keel/router";
+import { app } from "./app.contract.ts";
+import { ok } from "@keel/schema";
+import { Data } from "./Data.schema.ts";
+import { rejectLater } from "./unsafe/rejectLater.ts";
+import { throwLater } from "./unsafe/throwLater.ts";
+export const mixed = loader(app, "app.mixed", { output: Data }, () => {
+  throwLater(30);
+  rejectLater(60);
+  return Promise.resolve(ok({ title: "mixed" }));
 });
 `,
   "twice.server.ts": `import { loader } from "@keel/router";
@@ -105,6 +140,8 @@ export const app = contract("app", {
   "app.home": { path: "/" },
   "app.late": { path: "/late" },
   "app.twice": { path: "/twice" },
+  "app.float": { path: "/float" },
+  "app.mixed": { path: "/mixed" },
   "app.slow": { path: "/slow" },
   "app.hang": { path: "/hang" },
 });
@@ -112,8 +149,10 @@ export const app = contract("app", {
   "routes.ts": `import { manifest } from "@keel/router";
 import { app } from "./app.contract.ts";
 import Home from "./Home.tsx";
+import { float } from "./float.server.ts";
 import { hang } from "./hang.server.ts";
 import { late } from "./late.server.ts";
+import { mixed } from "./mixed.server.ts";
 import { quiet } from "./quiet.server.ts";
 import { slow } from "./slow.server.ts";
 import { twice } from "./twice.server.ts";
@@ -121,6 +160,8 @@ export const routes = manifest(app, {
   "app.home": { component: Home, loader: quiet },
   "app.late": { component: Home, loader: late },
   "app.twice": { component: Home, loader: twice },
+  "app.float": { component: Home, loader: float },
+  "app.mixed": { component: Home, loader: mixed },
   "app.slow": { component: Home, loader: slow },
   "app.hang": { component: Home, loader: hang },
 });
@@ -288,6 +329,18 @@ export const statusOf = (port: number, pathname: string): Promise<number> =>
   fetch(`http://127.0.0.1:${port}${pathname}`).then(
     (r) => r.status,
     () => 0,
+  );
+
+/** One request's status, headers (names in lower case) and body, or status 0 when the connection fails. */
+export type Answer = {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+};
+export const answerOf = (port: number, pathname: string, method = "GET"): Promise<Answer> =>
+  fetch(`http://127.0.0.1:${port}${pathname}`, { method }).then(
+    async (r) => ({ status: r.status, headers: Object.fromEntries(r.headers.entries()), body: await r.text() }),
+    () => ({ status: 0, headers: {}, body: "" }),
   );
 
 /** Retries `statusOf` of `/` until the server answers, bounded by a count of attempts. */
