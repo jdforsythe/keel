@@ -1,0 +1,19 @@
+# ADR-0288: motion, and less of it for a visitor who asks (RFC 0252)
+
+**Status:** accepted (orchestrator, 2026-11-26), to be confirmed by the operator.
+
+**Context.** Keel had a `motion` group of durations, each set to `0ms` under `prefers-reduced-motion: reduce`, and nothing that read them: no transition, animation, opacity or transform prop, no keyframes, no way for removed content to leave, no page transition, and no way for code to read the preference. `If` and `For` remove content in one synchronous effect, and the router swaps views with no hook for the View Transitions API. The operator's D203 asks for the motion a modern site has, with respect for a visitor who wants less.
+
+**Decision.**
+- Tokens say how things move: `motion` (a value or `{ full, reduced }`), `ease` (`cubic-bezier()`, `linear()`, `steps()`, keywords), `opacity`, `shift`, `scale`, `rotate`, `keyframes` (frames over the animatable props naming tokens only, with an optional `reduced` form that never moves) and `view` (the page transition and shared elements). Themes may re-value the value groups.
+- Elements say which props move: `opacity`, `shift`, `scale` and `rotate` as style props; `transition` over compositor and paint props only, layout props refused (E1827); `animate` with time or a `scroll` or `view` timeline; `paused`; `enter`, `exit` and `stagger`; `share`. One class per value, as every style prop.
+- Reduced motion is a condition, as a scheme is: every motion value has a `reduced` value (`0ms` unless given) and every keyframes name is a custom property re-valued to its reduced form or `none`, under the platform's preference or `data-k-motion="reduce"`, the visitor's choice through `appearance(ctx)`. No setting turns on motion the platform turned off.
+- Exit keeps a removed root element in place, inert and id-less, until its animation ends; its scope is disposed at once. Enter plays only on a client insertion after the first render. No animation runs in the harness or under `simulate`, so tests assert the final DOM with no sleep.
+- Page transitions are the router's commit inside `document.startViewTransition`, with focus, scroll and the title moved inside the update; shared elements pair by `share` value through a constructed stylesheet; a cut where the API is missing, under reduced motion and in the harness; a static site gets the cross-document transition from CSS.
+- `keel check` refuses an animation over 5 s with no `paused` control (E1828, WCAG 2.2.2), a moving transition under reduced motion (E1829, 2.3.3) and a token flash over 3 a second (E1830, 2.3.1), at a use and at render; a `share` value twice on a page is E1831.
+- Code reads `appearance(ctx).reduced()`; `frames(ctx, step)` is a frame loop run as a RFC 0245 `task`, on `ctx.clock` under a sim ctx; host code gets `out.frame`; `requestAnimationFrame` and `matchMedia` are E1601 naming them. Drag, springs, canvas, video and 3D are host code. No spring helper yet.
+- No new section: the text sits in k.values, k.compiler, k.aria, k.runtime, k.head, k.router, k.ctx, k.host-code and k.ui.
+
+**Alternatives rejected.** CSS strings; motion off entirely under reduced motion; a reduced class per element; `@starting-style` alone for enter and exit; keeping an exiting scope alive; animating under the sim clock in happy-dom; page roots with `enter` and `exit`; `share` compiled to literal classes; a `full` motion setting; warned layout transitions; a kernel spring.
+
+**Consequences.** New codes E1827 to E1831; E1601 names `frames`, `out.frame` and `appearance(ctx).reduced()`. k.ui's reduced-motion clause is re-worded for `{ full, reduced }`. `@keel/runtime-dom/ops` gains one hook and the rest loads only where an element writes `enter`, `exit` or `share`. RFC 0253's design mode edits motion values as single custom properties and needs dev-only replay and slow-down calls on `getAnimations()`. At the next map trim the motion text can be gathered into one section.
