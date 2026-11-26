@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { attempt, ok } from "@keel/schema";
 import type { FollowReport } from "./FollowReport.ts";
 import type { Followed } from "./Followed.ts";
 
@@ -32,10 +32,12 @@ export async function followAll(
     }),
   );
   const timer = new AbortController();
-  const timeout = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => "late" as const);
-  const won = await Promise.race([attempt(() => listening).then((r) => (r.ok ? "on" : "refused")), timeout]);
+  // Each side answers as a `Result`, so the race drops no rejection.
+  const timeout = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => ok("late" as const));
+  const heard = attempt(() => listening).then((r) => ok(r.ok ? ("on" as const) : ("refused" as const)));
+  const won = await Promise.race([heard, timeout]);
   timer.abort();
-  if (won === "on") return stopAll;
+  if (won.ok && won.value === "on") return stopAll;
   late = true;
   stopAll();
   return undefined;

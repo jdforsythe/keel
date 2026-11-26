@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { type Result, attempt, ok } from "@keel/schema";
 import type { Config } from "./Config.ts";
 import { flowOf } from "./flowOf.ts";
 
@@ -16,21 +16,29 @@ export async function persist(ctx: Ctx, c: Config): Promise<void> {
   const entries = [...c.store.get("entries").filter((e) => held.has(e.key)), ...kept];
   const set = ctx.storage.set(`keel.outbox.${c.id}`, JSON.stringify({ entries }));
   set.then(
-    () => void (gone && attempt(() => persist(ctx, c))),
+    async () => {
+      if (gone) void (await attempt(() => persist(ctx, c)));
+    },
     () => undefined,
   );
-  return Promise.race([
-    set,
-    new Promise<void>((_, late) => {
-      Promise.resolve()
-        .then(() => ctx.clock.after(10_000, stop.signal))
-        .then(
-          () => {
-            gone = true;
-            late();
-          },
-          () => undefined,
-        );
-    }),
-  ]).finally(() => stop.abort());
+  // The bound answers at 10 s as a `Result`, so the race drops no rejection; a clock that throws, or the write settling
+  // first, leaves it unanswered.
+  const late = new Promise<Result<"late", never>>((answer) => {
+    Promise.resolve()
+      .then(() => ctx.clock.after(10_000, stop.signal))
+      .then(
+        () => answer(ok("late")),
+        () => undefined,
+      );
+  });
+  try {
+    const won = await Promise.race([set, late]);
+    if (won !== undefined) {
+      gone = true;
+      // Given up at the bound: `persist` rejects, as a storage write that failed does.
+      await new Promise<void>((_, giveUp) => giveUp());
+    }
+  } finally {
+    stop.abort();
+  }
 }

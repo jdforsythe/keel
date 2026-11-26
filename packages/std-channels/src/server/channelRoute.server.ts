@@ -180,7 +180,7 @@ export function channelRoute<P, M, S>(
               checked = ctx.clock.now();
               verdict(event, now === user);
             },
-            () => void verdict(event, false),
+            () => verdict(event, false),
           );
         };
     /** `event` after `member` and, when there is one to judge, the user check; a member check that fails is a denial. */

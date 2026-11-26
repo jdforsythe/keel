@@ -68,6 +68,8 @@ export function live<C extends Ctx, T, P, Q, M, E>(
     });
     const r = await Promise.race([attempt(() => opts.read(ctx, s.signal)), bounded]);
     b.abort();
+    // The bound settles once aborted; awaiting it leaves no promise of the race behind.
+    await bounded;
     reading = false;
     if (!alive) return;
     if (r?.ok === true && !r.value.ok && refused(r.value.error)) {

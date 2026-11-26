@@ -340,7 +340,17 @@ export function floatingPromises(
     const decl = checker.getResolvedSignature(call)?.getDeclaration();
     if (decl === undefined || !owned(decl.getSourceFile().fileName)) return undefined;
     const param = decl.parameters[index];
-    return param?.type === undefined ? undefined : checker.getTypeFromTypeNode(param.type);
+    if (param?.type === undefined) return undefined;
+    const declared = checker.getTypeFromTypeNode(param.type);
+    // A type parameter the callee returns is passed on (`unsafe<T>(reason, f: () => T): T`): only one it drops counts.
+    const returned = decl.type?.getText() ?? "";
+    const passedOn = declared
+      .getCallSignatures()
+      .some((sig) => {
+        const r = sig.getReturnType();
+        return (r.flags & ts.TypeFlags.TypeParameter) !== 0 && new RegExp(`\\b${r.symbol.name}\\b`).test(returned);
+      });
+    return passedOn ? undefined : declared;
   };
   const judgeCallback = (
     e: ts.Expression | undefined,
@@ -494,10 +504,15 @@ export function floatingPromises(
       ts.isVoidExpression(n)
     ) {
       // The operand of `!`, `typeof` and `void` anywhere: its promise is only tested or discarded.
+      // `!` and `typeof` of a value that may be no promise test it (`typeof m === "boolean"`): only a promise alone.
       const found: Leaf[] = [];
       leaves(ts.isPrefixUnaryExpression(n) ? n.operand : n.expression, found, false, false);
+      const only = (e: ts.Expression): boolean => {
+        const t = checker.getTypeAtLocation(e);
+        return ts.isVoidExpression(n) || (t.isUnion() ? t.types.every((m) => isThenable(m, checker)) : true);
+      };
       for (const l of found)
-        if (!skip.has(l.e.getStart(sf)) && floats(l.e, checker))
+        if (!skip.has(l.e.getStart(sf)) && floats(l.e, checker) && only(l.e))
           out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
     }
     if (ts.isCallExpression(n) || ts.isNewExpression(n)) {

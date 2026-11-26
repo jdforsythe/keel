@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { attempt, ok } from "@keel/schema";
 import type { Hub } from "./Hub.ts";
 import type { StoreWatch } from "./StoreWatch.ts";
 import { remoteSaves } from "./remoteSaves.ts";
@@ -56,10 +56,12 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.stop?.();
   };
   const timer = new AbortController();
-  const late = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => "late" as const);
-  const won = await Promise.race([mine.ready.then((ok) => (ok ? "on" : "refused")), late]);
+  // Each side answers as a `Result`, so the race drops no rejection.
+  const late = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => ok("late" as const));
+  const heard = attempt(() => mine.ready).then((r) => ok(r.ok && r.value ? ("on" as const) : ("refused" as const)));
+  const won = await Promise.race([heard, late]);
   timer.abort();
-  if (won === "on") return release;
+  if (won.ok && won.value === "on") return release;
   release();
   return undefined;
 }
