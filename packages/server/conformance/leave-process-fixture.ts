@@ -53,6 +53,42 @@ export const rejectLater = (...delays: number[]): void =>
     for (const ms of delays) ${TIMER}(() => drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)}))), ms);
   });
 `,
+  "unsafe/rejectWith.ts": `${LIFT}import { drop } from "./drop.ts";
+export const rejectWith = (kind: string, ms: number): void =>
+  unsafe("the fixture rejects with a reason that cannot be read, on purpose", () => {
+    const unreadable = (): unknown => {
+      if (kind === "revoked") {
+        const r = Proxy.revocable({}, {});
+        r.revoke();
+        return r.proxy;
+      }
+      const e = new Error("unreadable");
+      Object.defineProperty(e, "stack", { get() { throw new Error("stack getter"); } });
+      return e;
+    };
+    ${TIMER}(() => drop(() => Promise.reject(unreadable())), ms);
+  });
+`,
+  "revoked.server.ts": `import { loader } from "@keel/router";
+import { app } from "./app.contract.ts";
+import { ok } from "@keel/schema";
+import { Data } from "./Data.schema.ts";
+import { rejectWith } from "./unsafe/rejectWith.ts";
+export const revoked = loader(app, "app.revoked", { output: Data }, () => {
+  rejectWith("revoked", 30);
+  return Promise.resolve(ok({ title: "revoked" }));
+});
+`,
+  "stack.server.ts": `import { loader } from "@keel/router";
+import { app } from "./app.contract.ts";
+import { ok } from "@keel/schema";
+import { Data } from "./Data.schema.ts";
+import { rejectWith } from "./unsafe/rejectWith.ts";
+export const stack = loader(app, "app.stack", { output: Data }, () => {
+  rejectWith("stack", 30);
+  return Promise.resolve(ok({ title: "stack" }));
+});
+`,
   "unsafe/rejectOnLoad.ts": `${LIFT}import { drop } from "./drop.ts";
 unsafe("the fixture rejects a promise at module scope on purpose", () => {
   if (process.env.LEAVE_MODE === "reject") drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)})));
@@ -144,6 +180,8 @@ export const app = contract("app", {
   "app.mixed": { path: "/mixed" },
   "app.slow": { path: "/slow" },
   "app.hang": { path: "/hang" },
+  "app.revoked": { path: "/revoked" },
+  "app.stack": { path: "/stack" },
 });
 `,
   "routes.ts": `import { manifest } from "@keel/router";
@@ -154,7 +192,9 @@ import { hang } from "./hang.server.ts";
 import { late } from "./late.server.ts";
 import { mixed } from "./mixed.server.ts";
 import { quiet } from "./quiet.server.ts";
+import { revoked } from "./revoked.server.ts";
 import { slow } from "./slow.server.ts";
+import { stack } from "./stack.server.ts";
 import { twice } from "./twice.server.ts";
 export const routes = manifest(app, {
   "app.home": { component: Home, loader: quiet },
@@ -164,6 +204,8 @@ export const routes = manifest(app, {
   "app.mixed": { component: Home, loader: mixed },
   "app.slow": { component: Home, loader: slow },
   "app.hang": { component: Home, loader: hang },
+  "app.revoked": { component: Home, loader: revoked },
+  "app.stack": { component: Home, loader: stack },
 });
 `,
 };

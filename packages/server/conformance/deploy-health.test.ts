@@ -1,10 +1,12 @@
-// k.deploy, Process "`server.mjs` and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, `<id>` the route of the request in whose async context the work failed, else `-`, with the error's `frames` and no thrown text. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving. In production the first `uncaughtException` stops the server listening, lets requests in flight finish within 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1; an exception or rejection in that drain only writes its record. A synchronous throw nothing caught can stop any code, Node's own included, between two steps of an update, so the process's state is unknown after it. In production an `unhandledRejection` writes its record and the process keeps serving. A rejected promise unwinds its async frames as an awaited one does, and a kernel state change is a synchronous transaction a throw leaves as it was (k.store), so what a rejection can leave behind is held by the failed work itself: a connection, a lock or a cache entry of a package. `server.mjs` counts the rejections since it started; the 100th writes one `diag` E1594 `instance unhealthy after 100 uncaught rejections` and marks the instance unhealthy until it exits. The count and the limit take no configuration."
-// k.deploy, Health "`server.mjs` answers `GET` and `HEAD` of `/__keel/health` itself, before the route table, guards, the identity source and the same-site check, with `content-type: application/json`, `cache-control: no-store` and `x-content-type-options: nosniff`: 200 `{"status":"ok"}` while the instance is healthy, 503 `{"status":"unhealthy"}` once it is marked; `HEAD` sends the status and headers with no body. Another method there is 405 with `allow: GET, HEAD`. The body holds nothing else, and the answer writes no `req` record. An orchestrator that probes it replaces an unhealthy instance on its own schedule; the deploy files probe it. `keel dev` serves no `/__keel/health` of its own."
+// k.deploy, Process "`server.mjs` and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, `<id>` the route of the request in whose async context the work failed, else `-`, with the error's `frames` and no thrown text. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving. In production the first `uncaughtException` stops the server listening, lets requests in flight finish within 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1; an exception or rejection in that drain only writes its record. In production an `unhandledRejection` writes its record and the process keeps serving. `server.mjs` counts the rejections since it started; the 100th writes one `diag` E1594 `instance unhealthy after 100 uncaught rejections` and marks the instance unhealthy until it exits. The count and the limit take no configuration. Neither listener throws: a reason it cannot read (a `stack` getter that throws, a `Proxy`, a revoked one) gives a record with `frames` `[]`, and a rejection's is counted."
+// k.deploy, Health "`server.mjs` answers `GET` and `HEAD` of `/__keel/health` itself, before the route table, guards, the identity source and the same-site check, with `content-type: application/json`, `cache-control: no-store` and `x-content-type-options: nosniff`: 200 `{"status":"ok"}` while the instance is healthy, 503 `{"status":"unhealthy"}` once it is marked; `HEAD` sends the status and headers with no body. Another method there is 405 with `allow: GET, HEAD`. The body holds nothing else, and the answer writes no `req` record. It is a liveness signal: only an exit clears the mark, so an orchestrator restarts or replaces an unhealthy instance, and a readiness probe on it would hold the instance out of service for good; the deploy files probe it. `keel dev` serves no `/__keel/health` of its own."
 // k.deploy, Rules "E1594 an instance marked unhealthy after 100 uncaught rejections."
 // Spec: k.deploy, clause "After 99 `GET /float` and their rejections, `GET /__keel/health` answers 200 `{"status":"ok"}` and no E1594 is written; after the 100th, one json `diag` E1594 `instance unhealthy after 100 uncaught rejections` is written, `GET /__keel/health` answers 503 `{"status":"unhealthy"}`, `HEAD /__keel/health` answers 503 with an empty body, and `GET /float` answers 200; after 200 rejections the log still holds one E1594."
 // Spec: k.deploy, clause "After 100 rejections of `/float`, a `GET /late` still makes the process refuse new connections and exit 1 within 11 s; a rejection during that drain writes its E1577 record."
+// Spec: k.deploy, clause "A `/float` whose promise rejects with a revoked `Proxy`, or with an `Error` whose `stack` getter throws, writes one E1577 with `frames` `[]`, the process keeps serving, and the count rises by one."
 // Spec: k.deploy, clause "`GET /__keel/health` carries `content-type: application/json`, `cache-control: no-store` and `x-content-type-options: nosniff` and writes no `req` record; `POST /__keel/health` is 405 with `allow: GET, HEAD`."
 // Spec: k.deploy, clause "Every generated Dockerfile holds one `HEALTHCHECK` with `--interval=30s` and `--timeout=5s` whose command requests `/__keel/health` on `PORT`, and every service in `deploy/compose.yaml` holds `restart: unless-stopped`."
+// The unreadable reasons are the fixture's routes `app.revoked` (a revoked Proxy) and `app.stack` (an Error whose `stack` getter throws), each made like `/float`; "the count rises by one" is read as: one of them plus 98 `/float` leave no E1594, and one plus 99 write the one.
 // Seed: 1337 (no generated inputs: every case is a fixed process scenario). Same fixture and driver as leave-process.test.ts;
 // the `/float` of the clauses is the fixture's `app.float`, `/late` its `app.late`, and `app.mixed` throws at 30 ms and rejects at 60 ms.
 // The clock is not read: the 10,000 ms drain is the server's own time and goes through `fixedTime`, as in leave-process.test.ts.
@@ -205,4 +207,35 @@ describe("k.deploy Deploy files: the Dockerfile probes the health path and compo
     },
     SLOW,
   );
+});
+
+describe("k.deploy Process: an unreadable rejection reason is one counted rejection and no exit", () => {
+  for (const [route, id, what] of [
+    ["/revoked", "app.revoked", "a revoked `Proxy`"],
+    ["/stack", "app.stack", "an `Error` whose `stack` getter throws"],
+  ] as const) {
+    test(
+      `a promise rejecting with ${what} writes one E1577 with \`frames\` \`[]\`, the process keeps serving, and the count rises by one`,
+      async () => {
+        const server = await up();
+        expect(await statusOf(server.port, route)).toBe(200);
+        expect(await server.until(() => server.e1577().length >= 1)).toBe(true);
+        const records = server.e1577();
+        expect(records).toHaveLength(1);
+        expect(records[0]?.message).toBe(`uncaught rejection in work of route ${id}`);
+        expect(records[0]?.frames).toEqual([]);
+        expect(server.child.exitCode).toBeNull();
+        expect(await statusOf(server.port, "/")).toBe(200);
+        // 98 more make 99 counted: still healthy; the 99th more makes the 100th, which marks the instance
+        await reject(server, 98, 99);
+        expect(e1594(server)).toEqual([]);
+        expect((await answerOf(server.port, "/__keel/health")).status).toBe(200);
+        await reject(server, 1, 100);
+        expect(await server.until(() => e1594(server).length === 1)).toBe(true);
+        expect((await answerOf(server.port, "/__keel/health")).status).toBe(503);
+        expect(server.child.exitCode).toBeNull();
+      },
+      MANY,
+    );
+  }
 });
