@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// k.reactive, Tasks "A task is browser work: while a server renders a document it does not run, and anywhere else on a server (a guard, loader, action, API route or runner, a module's top level) `task` throws E1209 `task on a server: await the work, enqueue a job or use a runner`; `keel check` reports E1209 at a `task` call (by symbol, through aliases and re-exports) in a server-only file (k.boundary), a library's among them, or in a file only server-only files import."
-// Spec: k.reactive, clause "On a server, `task(ctx, work)` inside `scope(fn)` in a loader throws E1209, the request answers 500 with one `keel.unexpected` `diag`, and `work` is never called; in a component the server renders into a document it throws nothing and `work` is never called."
+// Spec: k.task, clause "On a server, `task(ctx, work)` inside `scope(fn)` in a loader throws E1209, the request answers 500 with one `keel.unexpected` `diag`, and `work` is never called; in a component the server renders into a document it throws nothing and `work` is never called."
+// Spec: k.task, clause "The browser bundle of `@keel/reactive` holds no text `task where no page runs`; the server's 500 `diag` and the build's E1209 record hold the message."
+// The browser bundle half of the `task where no page runs` clause is asserted in packages/cli/conformance/task-bundle-text.test.ts and the build's record half in task-e1209-run-time.test.ts; the 500 `diag` half is the last case here.
 // Seed: 1337 (fc.assert below). The server is `createApp` in production, as render-throw-log.test.ts serves it.
 // ASSUMPTION (spec silent on the entry): `createApp` marks the process a server, as `server.mjs` does through it; the loader catches the throw to read its code and rethrows it, so the diag and the 500 are the server's own.
 // Time: no timers; `work` is a counter and a macrotask turn is awaited with a settled promise chain.
@@ -88,5 +89,13 @@ describe("k.reactive Tasks: a task does not exist on a server", () => {
     expect(r.calls.rendered).toBeGreaterThan(0);
     expect(r.diags).toEqual([]);
     expect(r.calls.work).toBe(0);
+  });
+
+  it("the server's 500 `diag` holds the message `task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component`", async () => {
+    const r = await serve("loader", "x");
+    expect(r.diags).toHaveLength(1);
+    expect(JSON.stringify(r.diags[0])).toContain(
+      "task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component",
+    );
   });
 });

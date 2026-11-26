@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.reactive, clause "Under `simulate` with `budget: 300`, a scenario rendering a component whose task loops `await ctx.clock.after(10, signal)` forever and then awaiting `run()` rejects with E1704 whose first line holds `E1728 the budget ran out with work in flight: task`; awaiting `run(100)` instead resolves with the loop at its tenth turn."
-// k.reactive, Tasks "Under `simulate` a task's work is work in flight (k.drive), named `task` in E1728; a test's end disposes its renders (k.test-run), which aborts their tasks."
+// Spec: k.task, clause "Under `simulate` with `budget: 300`, a scenario rendering a component whose task loops `await ctx.clock.after(10, signal)` forever and then awaiting `run()` rejects with E1704 whose first line holds `E1728 the budget ran out with work in flight: task`; awaiting `run(100)` instead resolves with the loop at its tenth turn."
 // Seed: 1337 (fc.assert below); replays use a SimRun of seed 1 and an empty schedule. @keel/reactive cannot import @keel/testing, so this clause lives here.
 // Timing: the budget is `budget: 300` as the clause says and the E1728 case waits at most 600 ms of real time.
 import type { Ctx } from "@keel/ctx";

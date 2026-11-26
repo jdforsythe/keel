@@ -1,12 +1,9 @@
 import { setImmediate } from "node:timers";
-// Spec: k.reactive, clause "In a component, `task(ctx, async (signal) => { await ctx.clock.after(10, signal); n.set(1) })` sets nothing in the render's commit and sets `n` to 1 once the clock passes 10 ms; disposing the component first aborts `signal`, and `n` stays 0."
-// Spec: k.reactive, clause "A task whose work rejects with `Error('x')` inside a `Boundary` renders the Boundary's fallback with `keel.unexpected`; inside `scope(fn, { onError })` calls `onError` once; in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`; in each case no `unhandledRejection` listener of the process is called."
-// Spec: k.reactive, clause "A rejection of a task's work with `Error('late')` after its scope is disposed reaches no `onError` and no Boundary and is one `error` event to the observers of `ctx`, message `Error: late`; a rejection with the task's `signal.reason` after the abort is none."
-// Spec: k.reactive, clause "A task inside `scope(fn, { onError })` whose `onError` throws `Error('again')` on the work's rejection gives one `error` event to the observers of `ctx`, message `Error: again`, and calls no `unhandledRejection` listener."
-// k.reactive, Tasks "A throw or rejection goes where a throw of an effect the scope owns goes, the nearest `onError` from the scope up, a `Boundary`'s among them (k.errors); with none, or once the scope is disposed, or when that `onError` throws, it is reported to `ctx` as the router reports a rejection: `{ kind: 'error', error }`, `error` `keel.unexpected` with the reason as text (`String(reason)`, `Error: x`) as its message (k.ctx Reports). A rejection with `signal.reason` after the abort is the cancellation and is not reported. Every such report has `data.at` `""`, the task having no element of its own. Nothing of a task reaches the process."
-// Spec: k.reactive, clause "`task(ctx, work)` where no scope runs throws E1203 and never calls `work`; `work` calling `owner()` before its first `await` gets the scope `task` was called in."
-// k.reactive, Tasks "Disposing the scope aborts `signal` before its `onDispose` hooks run; its resolved value is dropped."
-// k.reactive, Tasks "`work` runs in a microtask after the call, so a call in a render or an effect writes nothing in that commit, untracked, with that scope as `owner()` until its first `await`."
+// Spec: k.task, clause "In a component, `task(ctx, async (signal) => { await ctx.clock.after(10, signal); n.set(1) })` sets nothing in the render's commit and sets `n` to 1 once the clock passes 10 ms; disposing the component first aborts `signal`, and `n` stays 0."
+// Spec: k.task, clause "A task whose work rejects with `Error('x')` inside a `Boundary` renders the Boundary's fallback with `keel.unexpected`; inside `scope(fn, { onError })` calls `onError` once; in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`; in each case no `unhandledRejection` listener of the process is called."
+// Spec: k.task, clause "A rejection of a task's work with `Error('late')` after its scope is disposed reaches no `onError` and no Boundary and is one `error` event to the observers of `ctx`, message `Error: late`; a rejection with the task's `signal.reason` after the abort is none, and so is one with `new Error('load failed', { cause: signal.reason })`; `new Error('other')` thrown after the abort is one `error` event."
+// Spec: k.task, clause "A task inside `scope(fn, { onError })` whose `onError` throws `Error('again')` on the work's rejection gives one `error` event to the observers of `ctx`, message `Error: again`, and calls no `unhandledRejection` listener."
+// Spec: k.task, clause "`task(ctx, work)` where no scope runs throws E1203 and never calls `work`; `work` calling `owner()` before its first `await` gets the scope `task` was called in."
 // Seed: 1337 (fc.assert below). The simulate clause is asserted in packages/testing/conformance/task-simulate.test.ts, the Boundary half of the rejection clause and the late rejection's "no Boundary" in packages/runtime-dom/conformance/task-boundary.test.ts, the server clause in packages/server/conformance/task-on-server.test.ts, E1209's check half in packages/check/conformance/E1209-task-on-server.test.ts: @keel/reactive imports neither package. A component here is a `scope(fn)` that owns the task.
 // Time: no real timers; the sim clock of `createCtx({ mode: "sim" })` moves with `advance`, and a macrotask turn is `setImmediate` of node:timers.
 import { createCtx, observe } from "@keel/ctx";
@@ -159,7 +156,7 @@ describe("k.reactive: task", () => {
     const ctx = simCtx();
     const seen: unknown[] = [];
     const events: CtxEvent[] = [];
-    observe(ctx, (e) => events.push(e));
+    observe(ctx, ["error"], (e) => events.push(e));
     scope(
       () => {
         task(ctx, async () => {
@@ -179,7 +176,7 @@ describe("k.reactive: task", () => {
   test("a task whose work rejects with `Error('x')` in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`, and no `unhandledRejection` listener of the process is called", async () => {
     const ctx = simCtx();
     const events: CtxEvent[] = [];
-    observe(ctx, (e) => events.push(e));
+    observe(ctx, ["error"], (e) => events.push(e));
     scope(() => {
       task(ctx, async () => {
         throw new Error("x");
@@ -231,7 +228,7 @@ describe("k.reactive: task", () => {
       const ctx = simCtx();
       const seen: unknown[] = [];
       const events: CtxEvent[] = [];
-      observe(ctx, (e) => events.push(e));
+      observe(ctx, ["error"], (e) => events.push(e));
       let reject: (e: unknown) => void = () => {};
       const work = (): Promise<void> =>
         new Promise<void>((_, r) => {
@@ -261,7 +258,7 @@ describe("k.reactive: task", () => {
       fc.asyncProperty(fc.stringMatching(/^[a-z]{1,10}$/), fc.integer({ min: 0, max: 5 }), async (msg, delay) => {
         const ctx = simCtx();
         const events: CtxEvent[] = [];
-        observe(ctx, (e) => events.push(e));
+        observe(ctx, ["error"], (e) => events.push(e));
         const s = scope(() => {
           task(ctx, async (sig) => {
             await new Promise<void>((r) => sig.addEventListener("abort", () => r()));
@@ -287,7 +284,7 @@ describe("k.reactive: task", () => {
       const ctx = simCtx();
       const seen: unknown[] = [];
       const events: CtxEvent[] = [];
-      observe(ctx, (e) => events.push(e));
+      observe(ctx, ["error"], (e) => events.push(e));
       const s = scope(
         () => {
           task(
@@ -310,23 +307,86 @@ describe("k.reactive: task", () => {
     }
   });
 
-  test("a rejection with an error other than the task's `signal.reason` after the abort is reported, even when it wraps the reason", async () => {
+  test("a rejection after the abort with `new Error('load failed', { cause: signal.reason })` is none: no event, no `onError`, no `unhandledRejection`", async () => {
     const ctx = simCtx();
     const events: CtxEvent[] = [];
-    observe(ctx, (e) => events.push(e));
-    const s = scope(() => {
-      task(
-        ctx,
-        (sig) =>
-          new Promise<void>((_, rej) => {
-            sig.addEventListener("abort", () => rej(new Error("wrapped", { cause: sig.reason })));
-          }),
-      );
-    });
+    observe(ctx, ["error"], (e) => events.push(e));
+    const seen: unknown[] = [];
+    const s = scope(
+      () => {
+        task(
+          ctx,
+          (sig) =>
+            new Promise<void>((_, rej) => {
+              sig.addEventListener("abort", () => rej(new Error("load failed", { cause: sig.reason })));
+            }),
+        );
+      },
+      { onError: (e) => seen.push(e) },
+    );
     await hops();
     s.dispose();
     await hops();
-    expect(errorEvents(events)).toHaveLength(1);
+    await turn();
+    expect(seen).toEqual([]);
+    expect(errorEvents(events)).toEqual([]);
+    expect(unhandled).toEqual([]);
+  });
+
+  test("a rejection after the abort whose `cause` chain reaches `signal.reason` at any generated depth up to 8 is none", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 8 }), async (depth) => {
+        const ctx = simCtx();
+        const events: CtxEvent[] = [];
+        observe(ctx, ["error"], (e) => events.push(e));
+        const s = scope(() => {
+          task(
+            ctx,
+            (sig) =>
+              new Promise<void>((_, rej) => {
+                sig.addEventListener("abort", () => {
+                  let reason: unknown = sig.reason;
+                  for (let i = 0; i < depth; i++) reason = new Error(`wrap ${String(i)}`, { cause: reason });
+                  rej(reason);
+                });
+              }),
+          );
+        });
+        await hops();
+        s.dispose();
+        await hops();
+        await turn();
+        expect(errorEvents(events), String(depth)).toEqual([]);
+        expect(unhandled).toEqual([]);
+      }),
+      { seed: SEED, numRuns: 8 },
+    );
+  });
+
+  test("`new Error('other')` thrown after the abort is one `error` event, also when its `cause` is not `signal.reason`", async () => {
+    for (const withCause of [false, true]) {
+      const ctx = simCtx();
+      const events: CtxEvent[] = [];
+      observe(ctx, ["error"], (e) => events.push(e));
+      const s = scope(() => {
+        task(
+          ctx,
+          (sig) =>
+            new Promise<void>((_, rej) => {
+              sig.addEventListener("abort", () =>
+                rej(withCause ? new Error("other", { cause: new Error("unrelated") }) : new Error("other")),
+              );
+            }),
+        );
+      });
+      await hops();
+      s.dispose();
+      await hops();
+      await turn();
+      const errors = errorEvents(events);
+      expect(errors, String(withCause)).toHaveLength(1);
+      expect(errors[0]).toMatchObject({ error: { code: "keel.unexpected", message: "Error: other" } });
+    }
   });
 
   test("a task's error is `keel.unexpected` with `String(reason)` as its message, for any generated reason", async () => {
@@ -342,7 +402,7 @@ describe("k.reactive: task", () => {
         async (reason) => {
           const ctx = simCtx();
           const events: CtxEvent[] = [];
-          observe(ctx, (e) => events.push(e));
+          observe(ctx, ["error"], (e) => events.push(e));
           scope(() => {
             task(ctx, () => Promise.reject(reason));
           });
@@ -361,7 +421,7 @@ describe("k.reactive: task", () => {
   test("a task inside `scope(fn, { onError })` whose `onError` throws `Error('again')` on the work's rejection gives one `error` event to the observers of `ctx`, message `Error: again`, and calls no `unhandledRejection` listener", async () => {
     const ctx = simCtx();
     const events: CtxEvent[] = [];
-    observe(ctx, (e) => events.push(e));
+    observe(ctx, ["error"], (e) => events.push(e));
     let calls = 0;
     scope(
       () => {
@@ -440,7 +500,7 @@ describe('k.reactive Tasks: every such report has `data.at` `""`', () => {
         async (how, msg) => {
           const ctx = simCtx();
           const events: CtxEvent[] = [];
-          observe(ctx, (e) => events.push(e));
+          observe(ctx, ["error"], (e) => events.push(e));
           let reject: (e: unknown) => void = () => {};
           const pending = (): Promise<void> =>
             new Promise<void>((_, r) => {

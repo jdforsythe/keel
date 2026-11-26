@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers";
 // @vitest-environment happy-dom
-// Spec: k.reactive, clause "A task whose work rejects with `Error('x')` inside a `Boundary` renders the Boundary's fallback with `keel.unexpected`; inside `scope(fn, { onError })` calls `onError` once; in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`; in each case no `unhandledRejection` listener of the process is called."
-// Spec: k.reactive, clause "A rejection of a task's work with `Error('late')` after its scope is disposed reaches no `onError` and no Boundary and is one `error` event to the observers of `ctx`, message `Error: late`; a rejection with the task's `signal.reason` after the abort is none."
+// Spec: k.task, clause "A task whose work rejects with `Error('x')` inside a `Boundary` renders the Boundary's fallback with `keel.unexpected`; inside `scope(fn, { onError })` calls `onError` once; in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`; in each case no `unhandledRejection` listener of the process is called."
+// Spec: k.task, clause "A rejection of a task's work with `Error('late')` after its scope is disposed reaches no `onError` and no Boundary and is one `error` event to the observers of `ctx`, message `Error: late`; a rejection with the task's `signal.reason` after the abort is none, and so is one with `new Error('load failed', { cause: signal.reason })`; `new Error('other')` thrown after the abort is one `error` event."
 // Seed: 1337. The `onError` and observer halves of the clause are asserted in packages/reactive/conformance/reactive-task.test.ts (@keel/reactive cannot import this package); this file holds the Boundary half and the no-`unhandledRejection` bound for it.
 import { createCtx, observe } from "@keel/ctx";
 import type { CtxEvent } from "@keel/ctx";
@@ -81,7 +81,7 @@ describe("k.reactive: task inside a Boundary", () => {
       {
         const ctx = createCtx({ mode: "sim", seed: SEED });
         const events: CtxEvent[] = [];
-        observe(ctx, (e) => events.push(e));
+        observe(ctx, ["error"], (e) => events.push(e));
         const caught: unknown[] = [];
         let reject: (e: unknown) => void = () => {};
         const host = document.createElement("div");

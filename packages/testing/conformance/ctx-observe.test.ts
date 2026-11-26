@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.ctx, clause "Under a sim ctx, a navigation, a `fire`, a resource state and a `Boundary` catch each reach `observe` once, in order; a password field's `input` value arrives as `x` repeated, also after its `type` changes; an observer added after a navigation gets it first, one that throws stops no other, and none gets an event after its stop function runs." (rfc:0070)
+// Spec: k.ctx, clause "Under a sim ctx, a navigation, a `fire`, a resource state and a `Boundary` catch each reach `observe(ctx, '*', fn)` once, in order; a password field's `input` value arrives as `x` repeated, also after its `type` changes; an observer added after a navigation gets it first, one that throws stops no other, and none gets an event after its stop function runs."
 // Seed 1337. In @keel/testing because it needs the router, runtime-dom and the route harness.
 import { observe } from "@keel/ctx";
 import type { CtxEvent } from "@keel/ctx";
@@ -107,14 +107,14 @@ test("each navigation, fire, resource state and Boundary catch reaches observe o
       const ctx = simCtx();
       const all: CtxEvent[] = [];
       const early: CtxEvent[] = [];
-      const stopEarly = observe(ctx, (e) => early.push(e));
-      observe(ctx, () => {
+      const stopEarly = observe(ctx, "*", (e) => early.push(e));
+      observe(ctx, "*", () => {
         throw new Error("observer throws");
       });
-      observe(ctx, (e) => all.push(e));
+      observe(ctx, "*", (e) => all.push(e));
       const h = await renderRoute("ob.home", { routes, ctx });
       const late: CtxEvent[] = [];
-      observe(ctx, (e) => late.push(e));
+      observe(ctx, "*", (e) => late.push(e));
       const expected: unknown[] = [
         { kind: "nav", href: "/ob", id: "ob.home", path: "/ob" },
         { kind: "resource", state: "loading" },
@@ -174,7 +174,7 @@ test("the resource id is the resource's inspect() node id while it is live", asy
   const ctx = simCtx();
   const got: string[] = [];
   let live: string[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     if (e.kind === "resource") {
       got.push(e.id);
       live = resourceIds();
