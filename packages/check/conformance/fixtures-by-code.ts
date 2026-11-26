@@ -542,14 +542,14 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       manifest("app"),
       f(
         "modules/app/Page.tsx",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\ndeclare const use: () => Promise<void>\nexport const Work = (ctx: Ctx) => task(ctx, async () => { await use() })\n",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\ndeclare const use: () => Promise<void>\nexport const Page = (ctx: Ctx) => task(ctx, async () => { await use() })\n",
       ),
     ],
     clean: [
       manifest("app"),
       f(
         "modules/app/Page.tsx",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Work = (ctx: Ctx) => task(ctx, async (signal) => { await ctx.clock.after(1, signal) })\n",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Page = (ctx: Ctx) => task(ctx, async (signal) => { await ctx.clock.after(1, signal) })\n",
       ),
     ],
   },

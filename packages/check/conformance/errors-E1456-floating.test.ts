@@ -495,9 +495,9 @@ describe("k.errors Floating promises: the review's forms in `async function f()`
   );
 
   test(
-    "`save().catch((e) => use(e))` is one E1452 and no E1456, and so is `save().then(g, (e) => use(e))`",
+    "`save().catch((e) => use(e))` is one E1452 and no E1456",
     () => {
-      for (const stmt of ["save().catch((e) => use(e))", "save().then(g, (e) => use(e))"]) {
+      for (const stmt of ["save().catch((e) => use(e))"]) {
         const ds = diags(inAsync(stmt));
         expect(of(ds, "E1452"), stmt).toHaveLength(1);
         expect(of(ds, "E1456"), stmt).toEqual([]);

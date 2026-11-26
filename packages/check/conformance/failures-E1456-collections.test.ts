@@ -27,11 +27,12 @@ describe("k.failures Floating promises, rule 2: a promise given to a collection 
         const d = e1456(source).filter((x) => x.message === MSG);
         expect(d).toHaveLength(1);
         const where = { line: d[0]?.line, col: d[0]?.col };
-        const declared = at(source, `const ${name} =`);
-        const named = at(source, stmt.includes(`(${name},`) ? `(${name},` : `${name}.`);
+        const declared = at(source, `  const ${name}`);
+        const called = at(source, `  ${stmt}`);
+        const nameCol = stmt.startsWith(`${name}.`) ? 0 : stmt.indexOf(`(${name},`) + 1;
         expect([
-          { line: declared.line, col: declared.col + "const ".length },
-          { line: named.line, col: named.col + (stmt.includes(`(${name},`) ? 1 : 0) },
+          { line: declared.line, col: declared.col + 2 + "const ".length },
+          { line: called.line, col: called.col + 2 + nameCol },
         ]).toContainEqual(where);
       },
       CHECK_CASE_BOUND,
