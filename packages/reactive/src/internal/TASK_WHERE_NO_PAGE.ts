@@ -3,4 +3,4 @@
  * browser bundle holds the code alone.
  */
 export const TASK_WHERE_NO_PAGE =
-  "task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component";
+  "task where no page runs: await it, enqueue a job, use a runner, or start it in a page";

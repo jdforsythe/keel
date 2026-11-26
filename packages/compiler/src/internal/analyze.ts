@@ -68,6 +68,7 @@ export function analyze(file: SourceFile): Analysis {
     reactive: [],
     consts: new Map(),
     effects: [],
+    tasks: [],
     calls: [],
   };
   const excluded: Span[] = [];
@@ -182,6 +183,7 @@ export function analyze(file: SourceFile): Analysis {
     CallExpression: (n) => {
       if (n.callee.type === "Identifier") a.calls.push(n);
       if (n.callee.type === "Identifier" && n.callee.name === "effect") a.effects.push(span(n));
+      if (n.callee.type === "Identifier" && n.callee.name === "task") a.tasks.push(span(n));
     },
     CatchClause: (n) => {
       enterScope(n);

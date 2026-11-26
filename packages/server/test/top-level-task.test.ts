@@ -1,7 +1,8 @@
-// k.reactive Tasks: a task started as a module evaluates never runs on the server. The built `server.mjs` marks the
-// process a server (`@keel/server/internal/markServer`) before it imports any app module, so a top-level task in a
-// module a page shares with the server throws E1209 at startup and its work is never called. The task sits in a plain
-// npm package the shared module imports, which `keel check` does not read (its E1209 is the run time's to refuse).
+// k.task Where it runs: a task started as a module evaluates never runs where no page runs. `keel build` marks its
+// process before it evaluates any app module, so a top-level task in a module a page shares with the server is one E1209
+// record and its work is never called. The task sits in a plain npm package the shared module imports, which
+// `keel check` does not read (its E1209 is the run time's to refuse). A server's own startup refusal is k.task's
+// conformance (`task-startup-e1209.test.ts`).
 // Seed: none (one fixed build). Each child listens on a port the OS just freed and is killed by its test.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -81,38 +82,22 @@ beforeAll(() => {
     "modules/app/routes.ts",
     'import { manifest } from "@keel/router";\nimport { app } from "./app.contract.ts";\nimport Home from "./Home.tsx";\nexport const routes = manifest(app, { "app.home": { component: Home } });\n',
   );
-  const r = spawnSync(process.execPath, [path.join(REPO, "packages", "cli", "src", "bin.ts"), "build"], {
-    cwd: fixture,
-    encoding: "utf8",
-    env: { ...process.env, KEEL_AGENT: "1" },
-  });
-  if (r.status !== 0) throw new Error(`keel build failed (status ${String(r.status)})\n${r.stdout}\n${r.stderr}`);
 }, fixedTime(120_000));
 afterAll(() => fs.rmSync(fixture, { recursive: true, force: true }));
 
 test(
-  "the built server.mjs refuses a shared module's top-level task with E1209 at startup, and its work never runs",
-  async () => {
-    const entry = fs.readFileSync(path.join(fixture, "dist", "web", "server.mjs"), "utf8");
-    // The mark comes before the app's modules in the bundle.
-    expect(entry.indexOf("top-task-ran")).toBeGreaterThan(-1);
-    const port = await freePort();
-    const child = spawn(process.execPath, [path.join(fixture, "dist", "web", "server.mjs")], {
+  "keel build refuses a shared module's top-level task with one E1209 record, and its work never runs",
+  () => {
+    const r = spawnSync(process.execPath, [path.join(REPO, "packages", "cli", "src", "bin.ts"), "build"], {
       cwd: fixture,
-      env: deployEnv({ PORT: String(port), KEEL_SECRET: "s".repeat(32) }),
-      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+      env: { ...process.env, KEEL_AGENT: "1" },
     });
-    let out = "";
-    child.stdout?.on("data", (d: Buffer) => {
-      out += d.toString();
-    });
-    child.stderr?.on("data", (d: Buffer) => {
-      out += d.toString();
-    });
-    const code = await new Promise<number | null>((resolve) => child.on("close", (c) => resolve(c)));
-    expect(out).toContain("E1209");
+    expect(r.status).toBe(1);
+    const out = `${r.stdout}\n${r.stderr}`;
+    expect(r.stdout.split("\n").filter((l) => l.startsWith("E1209 "))).toHaveLength(1);
     expect(out).not.toContain("top-task-ran");
-    expect(code).not.toBe(0);
+    expect(out.split("\n").filter((l) => /^\s+at /.test(l))).toEqual([]);
   },
-  fixedTime(60_000),
+  fixedTime(120_000),
 );

@@ -26,8 +26,7 @@ const LOAD = {
 };
 const e1209 = (files: { path: string; source: string }[]) =>
   check(files, {}).diagnostics.filter((d) => d.code === "E1209");
-const SHARED_MSG =
-  "task at a module's top level in a file a server also evaluates: start it in the component or handler whose scope owns it";
+const SHARED_MSG = "task where no page runs: await it, enqueue a job, use a runner, or start it in a page";
 
 describe("E1209 for a task at a module's top level", () => {
   it("in a file only a server-only file imports: one E1209 at the call", () => {

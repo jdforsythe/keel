@@ -17,7 +17,7 @@ afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 /** The line index of the first `markServer()` call and of the first dynamic import. */
 const order = (code: string) => {
   const lines = code.split("\n");
-  return { mark: lines.indexOf("markServer();"), firstImport: lines.findIndex((l) => l.includes("await import(")) };
+  return { mark: lines.findIndex((l) => l.includes("markServer();")), firstImport: lines.findIndex((l) => l.includes("await import(")) };
 };
 
 describe("the server entries mark the process first", () => {

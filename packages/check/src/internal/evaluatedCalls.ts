@@ -34,7 +34,7 @@ const strip = (e: ts.Expression): ts.Expression => (ts.isParenthesizedExpression
  * The calls that run as the given modules evaluate (k.task At evaluation): those in a module's top level, a class's
  * static block or static field, and in the body of each function evaluation reaches. Evaluation reaches an IIFE, a
  * function given as an argument to a call it reaches, a declaration called, `new`-ed (its constructor and instance
- * fields) or read through a getter, a default parameter of a function it reaches, followed into its declaring file
+ * fields) by name or read through a getter, a default parameter of a function it reaches, followed into its declaring file
  * among `files` through imports, and the top level of a module a literal `import('…')` it reaches loads. A body is its
  * own statements: a function nested in it counts only when evaluation reaches it in turn. A callee check cannot
  * resolve to one declaration is left to the run time.
@@ -78,7 +78,7 @@ export function evaluatedCalls(
           const target = checker.getSymbolAtLocation(spec)?.valueDeclaration?.getSourceFile();
           if (target !== undefined) reach(target);
         }
-      } else if (ts.isIdentifier(callee) || ts.isPropertyAccessExpression(callee)) reach(bodyOf(declOf(callee, checker)));
+      } else if (ts.isIdentifier(callee)) reach(bodyOf(declOf(callee, checker)));
     } else if (ts.isPropertyAccessExpression(n)) {
       const d = declOf(n, checker);
       if (d !== undefined && ts.isGetAccessorDeclaration(d)) reach(d);

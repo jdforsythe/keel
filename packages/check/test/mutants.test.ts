@@ -148,7 +148,7 @@ describe("E1452 noTryCatch", () => {
     ].join("\n");
     expect(out).toMatchInlineSnapshot(`
       "# async return
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,7 +1,11 @@
@@ -166,7 +166,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # async no return
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,7 +1,10 @@
@@ -183,7 +183,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # sync return
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,7 +1,11 @@
@@ -201,7 +201,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # sync no return
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,7 +1,10 @@
@@ -218,7 +218,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # no param
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,7 +1,9 @@
@@ -234,7 +234,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # one line
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,3 +1,4 @@
@@ -244,7 +244,7 @@ describe("E1452 noTryCatch", () => {
       +  const attempted = attempt(() => { p() }); if (!attempted.ok) { const e = attempted.error; log(e) }
        }
       # indented
-      3:5 try/catch in app code; use attempt(fn)
+      3:5 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,5 +1,6 @@
@@ -256,13 +256,13 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # finalizer unfixable
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       # destructured param unfixable
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       # top level unfixable
-      1:1 try/catch in app code; use attempt(fn)
+      1:1 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       # nested fn return not owned
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,8 +1,11 @@
@@ -280,7 +280,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # nested await not owned
-      2:3 try/catch in app code; use attempt(fn)
+      2:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,8 +1,11 @@
@@ -298,7 +298,7 @@ describe("E1452 noTryCatch", () => {
          }
        }
       # existing import
-      3:3 try/catch in app code; use attempt(fn)
+      3:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,4 +1,4 @@
@@ -308,7 +308,7 @@ describe("E1452 noTryCatch", () => {
       +  const attempted = attempt(() => { p() }); if (!attempted.ok) { const e = attempted.error; log(e) }
        }
       # named import appended
-      3:3 try/catch in app code; use attempt(fn)
+      3:3 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       --- a/src/a.ts
       +++ b/src/a.ts
       @@ -1,4 +1,4 @@
@@ -319,7 +319,7 @@ describe("E1452 noTryCatch", () => {
       +  const attempted = attempt(() => { p() }); if (!attempted.ok) { const e = attempted.error; log(e) }
        }
       # promise catch
-      1:44 .catch() in app code; use attempt(fn)
+      1:44 catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok
       # computed catch ignored
 
       # other member ignored
@@ -3394,11 +3394,11 @@ describe("type check mapping (E1751, E1802, E1001, E1501, E1003, E1453)", () => 
       # implicit any class method
       E1751 2:20 TS7006 Parameter 'props' implicitly has an 'any' type.
       # result discarded
-      E1453 4:3 Result discarded as a statement; narrow on r.ok
+      E1453 4:3 Result discarded: narrow on r.ok and handle r.error
       # result awaited discarded
-      E1453 4:3 Result discarded as a statement; narrow on r.ok
+      E1453 4:3 Result discarded: narrow on r.ok and handle r.error
       # result paren discarded
-      E1453 4:4 Result discarded as a statement; narrow on r.ok
+      E1453 4:4 Result discarded: narrow on r.ok and handle r.error
       # result voided
 
       # result used

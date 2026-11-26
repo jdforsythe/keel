@@ -25,7 +25,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
 );
 
 describe("k.ctx Reports", () => {
-  it("property: each error on a client ctx reaches the observers or the platform's report, exactly one of them", () => {
+  it("property: each error on any ctx reaches the observers taking errors or the platform's report, exactly one of them", () => {
     fc.assert(
       fc.property(fc.array(step, { maxLength: 30 }), fc.boolean(), fc.boolean(), (steps, client, hasReportError) => {
         const ctx = createCtx({ mode: "sim", seed: 1337 });
@@ -61,7 +61,8 @@ describe("k.ctx Reports", () => {
               expect(byPlatform).toBe(0);
             } else {
               expect(byObservers).toBe(0);
-              expect(byPlatform).toBe(client ? 1 : 0);
+              // Any ctx: `reportError` on a client one where it is a function, else one `console.error` line.
+              expect(byPlatform).toBe(1);
             }
           }
         }

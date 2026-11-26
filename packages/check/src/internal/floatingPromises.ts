@@ -494,10 +494,11 @@ export function floatingPromises(
       ts.isVoidExpression(n)
     ) {
       // The operand of `!`, `typeof` and `void` anywhere: its promise is only tested or discarded.
-      let x: ts.Expression = ts.isPrefixUnaryExpression(n) ? n.operand : n.expression;
-      while (ts.isParenthesizedExpression(x)) x = x.expression;
-      if (!skip.has(x.getStart(sf)) && floats(x, checker))
-        out.push({ at: x.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
+      const found: Leaf[] = [];
+      leaves(ts.isPrefixUnaryExpression(n) ? n.operand : n.expression, found, false, false);
+      for (const l of found)
+        if (!skip.has(l.e.getStart(sf)) && floats(l.e, checker))
+          out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
     }
     if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
       (n.arguments ?? []).forEach((a, i) => judgeCallback(a, n, i));
