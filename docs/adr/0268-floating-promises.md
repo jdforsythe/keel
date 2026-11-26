@@ -33,7 +33,7 @@
 - `observe(ctx, kinds, fn)`: only an observer naming `'error'` takes errors, and `'*'` takes none. Off a client ctx, an error no observer takes goes to `console.error`.
 - No task runs outside a page in a browser. Each process that evaluates app code without a page marks itself first, the evaluator of RFC 0251 among them. E1209 there is a record and exit 1, never a stack or a silent rejection.
 - Module evaluation is a call-graph rule at check. Unresolvable calls are left to the run-time refusal.
-- No owner across `await`: E1203 names `owner()` capture. Dispose aborts `signal` and drops the result. E1210 refuses awaiting work that ignores `signal`. Cancellation is `signal.reason`, or a `cause` chain that reaches it.
+- No owner across `await`: E1203 names `owner()` capture. Dispose aborts `signal` and drops the result. No code requires reading `signal`; work that should stop early reads it. Cancellation is `signal.reason`, or a `cause` chain that reaches it.
 **Alternatives.**
 - Exit on every rejection: one request restarts the server.
 - Exit past a cap in a window: the same switch at N requests.
