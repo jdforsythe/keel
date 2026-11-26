@@ -53,7 +53,7 @@ async function clickIt(
   if (!isMountable(C)) throw new Error("default export is not a component");
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   const host = document.createElement("div");

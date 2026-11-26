@@ -38,7 +38,7 @@ it("`commitStores` reports one `save` event per changed store and none when noth
         }
         const saves: Array<{ store: unknown; head: unknown; from: unknown }> = [];
         const events: CtxEvent[] = [];
-        observe(ctx, (e) => {
+        observe(ctx, "*", (e) => {
           events.push(e);
           if (e.kind === "save") saves.push({ store: e.store, head: e.head, from: e.from });
         });

@@ -13,7 +13,7 @@ type Op = { kind: "fetch"; path: string } | { kind: "set"; key: string; value: s
 async function drive(ctx: SimCtx, ops: Op[]) {
   ctx.net.route("https://sim.example.test/*", (req) => new Response(new URL(req.url).pathname));
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   const results: unknown[] = [];

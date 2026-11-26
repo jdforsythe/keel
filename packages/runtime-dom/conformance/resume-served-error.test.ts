@@ -14,7 +14,7 @@ function run(error?: unknown): CtxEvent[] {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   resume(document.body, {}, { ctx });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["nav", "error"], (e) => {
     events.push(e);
   });
   document.body.innerHTML = "";

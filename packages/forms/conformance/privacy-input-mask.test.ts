@@ -96,7 +96,7 @@ describe("k.privacy input mask", () => {
         });
         const ctx = createCtx({ mode: "sim", seed: SEED });
         const seen = new Map<string, unknown>();
-        const stop = observe(ctx, (e) => {
+        const stop = observe(ctx, "*", (e) => {
           if (e.kind === "fire" && e.event.type === "input") seen.set(e.id, e.event.value);
         });
         const router = createRouter(routes, { ctx, history: memoryHistory("/pm") });

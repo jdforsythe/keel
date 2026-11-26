@@ -51,7 +51,7 @@ const Handler = (): Node => {
 function observed() {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   return { ctx, events };

@@ -22,7 +22,7 @@ function sim() {
     return new Response(body);
   });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   const nets = () => events.filter((e) => e.kind === "net");
@@ -118,7 +118,7 @@ describe("k.sync: sim connectivity", () => {
     const { ctx } = sim();
     ctx.net.setOnline(false);
     const late: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, "*", (e) => {
       late.push(e);
     });
     expect(late.filter((e) => e.kind === "net")).toEqual([]);

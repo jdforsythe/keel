@@ -21,7 +21,7 @@ function codes(events: readonly CtxEvent[]): readonly string[] {
 
 function later(ctx: ReturnType<typeof createCtx>): CtxEvent[] {
   const got: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["nav", "error"], (e) => {
     got.push(e);
   });
   return got;
@@ -56,7 +56,7 @@ describe("k.ctx observers keep errors for a later observer", () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
     report(ctx, nav("/a"));
     const first: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, ["nav", "error"], (e) => {
       first.push(e);
     });
     report(ctx, err(1));
@@ -77,7 +77,7 @@ describe("k.ctx observers keep errors for a later observer", () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
     report(ctx, nav("/a"));
     report(ctx, err(1));
-    observe(ctx, () => {
+    observe(ctx, ["nav", "error"], () => {
       throw new Error("observer failure");
     });
     const got = later(ctx);

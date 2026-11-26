@@ -10,7 +10,7 @@ const SEED = 1337;
 function make(offline: { at: number; ms: number }[]) {
   const ctx = createCtx({ mode: "sim", seed: SEED, schedule: { net: [], storage: [], offline, plans: {} } });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   return { ctx, nets: () => events.filter((e) => e.kind === "net") };

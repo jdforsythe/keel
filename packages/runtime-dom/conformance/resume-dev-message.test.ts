@@ -26,7 +26,7 @@ async function run(msg: string, mode: "dev" | "production" | undefined) {
   document.body.innerHTML = HTML + STATE;
   const ctx = createCtx({ mode: "sim", seed: SEED });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   resume(document.body, { A: island(msg) }, mode === undefined ? { ctx } : { ctx, mode });

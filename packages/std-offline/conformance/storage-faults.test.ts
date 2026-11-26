@@ -134,7 +134,7 @@ test("With a ctx whose `clock.after` throws `RangeError('clock')` and a route an
     writable: true,
   });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => events.push(e));
+  observe(ctx, "*", (e) => events.push(e));
   const reasons: unknown[] = [];
   const saved = process.listeners("unhandledRejection");
   process.removeAllListeners("unhandledRejection");

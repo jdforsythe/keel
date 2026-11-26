@@ -143,7 +143,7 @@ describe("k.host-element: dispose", () => {
     });
     const ctx = simCtx();
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => seen.push(e));
+    observe(ctx, "*", (e) => seen.push(e));
     const on = signal(true);
     const root = host();
     mount(

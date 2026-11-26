@@ -112,7 +112,7 @@ async function runOnce(ops: Op[], simRun: { seed: number; schedule: Schedule }):
   await simulate(
     async ({ ctx, run }) => {
       ctx.net.route("https://law.test/*", (req) => new Response(`ok ${new URL(req.url).pathname}`));
-      observe(ctx, (e) => {
+      observe(ctx, "*", (e) => {
         out.events.push({ event: JSON.stringify(e), at: ctx.clock.now() });
       });
       const chains = ops.map(async (op, n) => {
@@ -194,7 +194,7 @@ async function runMixed(
   await simulate(
     async ({ ctx, run }) => {
       ctx.net.route("https://law.test/*", (req) => new Response(`ok ${new URL(req.url).pathname}`));
-      observe(ctx, (e) => {
+      observe(ctx, "*", (e) => {
         out.events.push({ event: JSON.stringify(e), at: ctx.clock.now() });
       });
       const chains = ops.map(async (op, n) => {
