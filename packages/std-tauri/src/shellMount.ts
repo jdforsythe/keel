@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
-import { mountRequests, reportRejection } from "@keel/router/internal";
+import { scope, task } from "@keel/reactive";
+import { mountRequests } from "@keel/router/internal";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -22,6 +23,8 @@ export function shellMount(
   },
 ): void {
   const origin = opts.origin?.origin;
+  // The shell's own scope owns its launch report and each return link: a failure is the ctx's `error` event.
+  const own = scope(() => undefined);
   const { link, launch } = mountRequests(ctx, {
     id: opts.id,
     origin,
@@ -37,11 +40,11 @@ export function shellMount(
     )
     .then((at) => {
       let repeat = at?.join("\n");
-      reportRejection(ctx, launch(at));
+      own.run(() => task(ctx, () => launch(at)));
       return onOpenUrl((urls) => {
         const again = urls.join("\n") === repeat;
         repeat = undefined;
-        if (!again) for (const url of urls) reportRejection(ctx, link(url));
+        if (!again) for (const url of urls) own.run(() => task(ctx, () => link(url)));
       });
     })
     .catch(() => undefined);

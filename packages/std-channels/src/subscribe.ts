@@ -1,5 +1,5 @@
 import { type Ctx, observe } from "@keel/ctx";
-import { owner, signal } from "@keel/reactive";
+import { scope, signal, task } from "@keel/reactive";
 import { attempt } from "@keel/schema";
 import type { Channel } from "./Channel.type.ts";
 import type { ChannelEvent } from "./ChannelEvent.ts";
@@ -42,12 +42,15 @@ export function subscribe<P, M>(
     status.set("offline");
     req.abort();
   });
-  const close = (): void => {
+  // One scope per subscription, a child of the caller's (or a root where none runs): `close` ends it early.
+  const own = scope(() => undefined);
+  own.onDispose(() => {
     life.abort();
     req.abort();
     wake();
     stop();
-  };
+  });
+  const close = (): void => own.dispose();
   /** Resolves after `ms` on `ctx.clock` (no `ms`: never), or at once on `wake` or when the net came back meanwhile. */
   const pause = async (ms?: number): Promise<void> => {
     const w = new AbortController();
@@ -92,9 +95,8 @@ export function subscribe<P, M>(
       delay = Math.min(MAX_MS, delay * 2);
     }
   };
-  owner()?.onDispose(close);
-  // Started after the current tick: a caller rendering inside an effect makes no write (the status starts at its
-  // initial value).
-  void Promise.resolve().then(run);
+  // The read loop is the subscription's task: it starts after the current tick, so a caller rendering inside an
+  // effect makes no write (the status starts at its initial value), and its throw reaches the caller's Boundary.
+  own.run(() => task(ctx, run));
   return { status: status.get, close };
 }

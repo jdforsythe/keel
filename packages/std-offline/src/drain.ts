@@ -1,5 +1,5 @@
 import { type Ctx, observe } from "@keel/ctx";
-import { owner } from "@keel/reactive";
+import { owner, task } from "@keel/reactive";
 import { raise } from "../unsafe/raise.ts";
 import type { Outbox } from "./Outbox.type.ts";
 import { configOf } from "./internal/configOf.ts";
@@ -14,19 +14,27 @@ import { own } from "./internal/own.ts";
  * ctx's owner (each entry of another owner, or stored with an `origin` or no `owner`, is `failed` with `offline.owner`
  * and never posted), flush that owner's entries, and flush again on each `{ kind: 'net', online: true }` until the scope
  * is disposed, which also drops the retry pending on this ctx. Each ctx reaches only the entries it added or loaded.
+ * It returns nothing: the work is a task of the caller's scope (k.reactive Tasks).
  */
-export async function drain(ctx: Ctx, o: Outbox<object>, opts: { readonly owner: string }): Promise<void> {
+export function drain(ctx: Ctx, o: Outbox<object>, opts: { readonly owner: string }): void {
   const sc = owner();
   if (sc === undefined) return raise("E1203: drain() outside a scope");
   const c = configOf(o);
-  sc.onDispose(observe(ctx, (e) => e.kind === "net" && e.online && void flush(ctx, c)));
+  // The caller's scope owns the drain: leaving it aborts the load and the first flush, and a failure reaches its Boundary.
+  sc.onDispose(
+    observe(ctx, (e) => {
+      if (e.kind === "net" && e.online) sc.run(() => task(ctx, () => flush(ctx, c)));
+    }),
+  );
   // The scope's end also drops the retry pending on this ctx, and any the post in flight would arm.
   sc.onDispose(() => {
     const f = flowOf(c, ctx);
     f.ended = true;
     f.timer.abort();
   });
-  await load(ctx, c);
-  await own(ctx, c, opts.owner);
-  void flush(ctx, c);
+  task(ctx, async () => {
+    await load(ctx, c);
+    await own(ctx, c, opts.owner);
+    await flush(ctx, c);
+  });
 }

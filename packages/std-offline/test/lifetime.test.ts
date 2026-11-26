@@ -61,15 +61,15 @@ test("drain loads at most `limit` stored entries, the first in order", async () 
   ctx.net.setOnline(false);
   const stored = ["a", "b", "c", "d"].map((t) => entry(ctx, t));
   await ctx.storage.set("keel.outbox.capped.outbox", JSON.stringify({ entries: stored }));
-  const held: { got?: unknown[] } = {};
+  const held: { got?: unknown[]; read?: () => unknown[] } = {};
   const sc = scope(() => {
     const o = outbox("capped.outbox", Api, { limit: 2 });
-    void drain(ctx, o, { owner: OWNER }).then(() => {
-      held.got = o.get("entries").map((e) => e.key);
-    });
+    drain(ctx, o, { owner: OWNER });
+    held.got = [];
+    held.read = () => o.get("entries").map((e) => e.key);
   });
   await settle();
-  expect(held.got).toEqual(stored.slice(0, 2).map((e) => e.key));
+  expect(held.read?.()).toEqual(stored.slice(0, 2).map((e) => e.key));
   sc.dispose();
 });
 

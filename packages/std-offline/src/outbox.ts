@@ -75,6 +75,7 @@ export function outbox<const C extends Contract>(
         return { entries: [...entries, { ...plain, base: head, state: "queued" as const }] };
       }),
       loads: new WeakMap(),
+      root: owner(),
       live: true,
       flows: new WeakMap(),
       writes: new Map(),

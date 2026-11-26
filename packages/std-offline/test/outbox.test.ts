@@ -71,7 +71,7 @@ test("drain loads a stored sending entry as queued", async () => {
 
 test("drain outside a scope throws E1203", async () => {
   const { o, sc } = declare();
-  await expect(drain(sim(), o, { owner: OWNER })).rejects.toThrow(/^E1203/);
+  expect(() => drain(sim(), o, { owner: OWNER })).toThrow(/^E1203/);
   sc.dispose();
 });
 

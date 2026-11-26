@@ -45,6 +45,7 @@
     "prepack": "node ../../tooling/docs-pack.mjs"
   },
   "dependencies": {
+    "@keel/reactive": "workspace:*",
     "@keel/cli": "workspace:*",
     "@keel/ctx": "workspace:*",
     "@keel/router": "workspace:*",

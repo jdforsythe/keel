@@ -9,7 +9,7 @@ What `@keel/std-offline` (std.offline) does when a `ctx.storage` write rejects o
 
 **Errors.** An `offline.storage` or `offline.owner` err is `{ code, message, data: {} }`, its `message` the outbox `id`, never thrown text.
 
-**Other throws.** Only those storage faults become `offline.storage`. Any other throw in a flush releases it: the entries stay as they are in memory (an entry in hand stays `sending`, so this session never posts it again), each call waiting on the flush resolves `queued`, and the error is rethrown as an unhandled rejection. An `events: true` endpoint answers a stream no entry can settle on, so `outbox` throws E2652 for one.
+**Other throws.** Only those storage faults become `offline.storage`. Any other throw in a flush releases it: the entries stay as they are in memory (an entry in hand stays `sending`, so this session never posts it again), each call waiting on the flush resolves `queued`, and the error fails the flush's task, which reports it to `ctx` as an `error` event (k.reactive Tasks). An `events: true` endpoint answers a stream no entry can settle on, so `outbox` throws E2652 for one.
 
 **Rules.** None.
 
@@ -17,7 +17,7 @@ What `@keel/std-offline` (std.offline) does when a `ctx.storage` write rejects o
 - With `storage: ['ok', 'ok', 'fail']` online, once `send` resolves `failed` with `offline.storage`, `ctx.storage` `keel.outbox.<id>` holds the entry with `state: 'failed'`.
 - With `['ok', 'ok', 'fail', 'fail']` online, storage holds that entry `queued`, and `drain` on a new ctx over that storage posts it once, with its key.
 - Online, with `send` A's storage `set` never settling, `send` B resolves `sent` once `ctx.clock` passes 10 s, A resolves `failed` with `offline.storage`, and only B is posted.
-- With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is rethrown unhandled; once the route answers 2xx and `clock.after` behaves, the next `send` posts.
+- With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is one `error` event of `ctx` and reaches no `unhandledRejection` listener; once the route answers 2xx and `clock.after` behaves, the next `send` posts.
 - With owners `a` and `b`, after `send` with `a` offline and then `send` with `b`, `a`'s entry `error` is `{ code: 'offline.owner', message: <id>, data: {} }`.
 - Offline, with every storage write after the load rejecting, `resolve(ctx, o, key, 'theirs')` on a `failed` entry resolves `true` and `o.get('entries')` holds no entry with that key.
 - With `storage: ['ok', 'ok', 'ok', 'fail']` online and a route answering 2xx, `send` resolves `sent` with the endpoint's output and the route is posted once; with `['ok', 'ok', 'ok', 'fail', 'fail']`, `drain` on a new ctx over that storage posts the entry again with its key and the server store holds one entry for that write; under the first schedule a 409 with `data.transaction` resolves `conflict` with its `head`.

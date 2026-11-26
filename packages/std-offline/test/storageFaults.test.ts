@@ -1,5 +1,5 @@
 // Storage and ctx faults around the flush and `resolve` (std.outbox). Seed 1337.
-import { type Ctx, type SimCtx, createCtx } from "@keel/ctx";
+import { type Ctx, type SimCtx, createCtx, observe } from "@keel/ctx";
 import { scope } from "@keel/reactive";
 import { contract } from "@keel/router/contract";
 import { s } from "@keel/schema";
@@ -57,7 +57,7 @@ test("a rejected flush write leaves no `queued` copy of the failed entry in stor
   sc.dispose();
 });
 
-test("a throw in the flush that is not a storage write is rethrown, not reported as offline.storage", async () => {
+test("a throw in the flush that is not a storage write is the outbox task's failure, reported to the ctx and not as offline.storage", async () => {
   const base = sim([]);
   base.net.route(`${ORIGIN}/add`, () => {
     throw new TypeError("network down");
@@ -80,13 +80,20 @@ test("a throw in the flush that is not a storage write is rethrown, not reported
   process.removeAllListeners("unhandledRejection");
   process.on("unhandledRejection", (reason) => reasons.push(reason));
   const { o, sc } = declare();
+  const errors: string[] = [];
+  const stop = observe(ctx, (e) => {
+    if (e.kind === "error") errors.push(e.error.message);
+  });
   try {
     const r = await send(ctx, o, "add", { body: { t: "a" } }, { base: 0, owner: "u1" });
     await settle();
     await new Promise<void>((done) => setImmediate(done));
     expect(r).toEqual({ state: "queued" });
     expect(o.get("entries").map((e) => e.state)).toEqual(["queued"]);
-    expect(reasons).toEqual([thrown]);
+    // The flush is a task of the outbox's scope (k.reactive Tasks): its throw is the ctx's error, never the process's.
+    expect(errors).toEqual(["clock"]);
+    expect(reasons).toEqual([]);
+    stop();
   } finally {
     process.removeAllListeners("unhandledRejection");
     for (const listener of saved) process.on("unhandledRejection", listener);

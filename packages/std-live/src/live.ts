@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { computed, owner, signal } from "@keel/reactive";
+import { computed, owner, signal, task } from "@keel/reactive";
 import { type Result, attempt } from "@keel/schema";
 import { type Channel, subscribe } from "@keel/std-channels";
 import { type Transaction, tx } from "@keel/store";
@@ -47,6 +47,10 @@ export function live<C extends Ctx, T, P, Q, M, E>(
   let retry = new AbortController();
   let bound = new AbortController();
   let sig = new AbortController();
+  // Each read is a task of the caller's scope (k.reactive Tasks): leaving it aborts the read, and a throw reaches its Boundary.
+  const reread = (): void => {
+    if (alive) sc.run(() => task(ctx, read));
+  };
   const read = async (): Promise<void> => {
     retry.abort();
     if (reading) {
@@ -74,17 +78,20 @@ export function live<C extends Ctx, T, P, Q, M, E>(
     const done = r?.ok === true && r.value.ok && tx(opts.hydrate, r.value.value).ok;
     fresh.set(done);
     delay = done ? FIRST_MS : delay;
-    if (again) return void read();
+    if (again) {
+      reread();
+      return;
+    }
     if (done) return;
     const t = new AbortController();
     retry = t;
     const wait = attempt(() => ctx.clock.after(delay, t.signal));
     delay = Math.min(delay * 2, MAX_MS);
-    if ((await wait).ok && sub.status() === "open") void read();
+    if ((await wait).ok && sub.status() === "open") reread();
   };
   const sub = subscribe(ctx, origin, channel, params, (e) => {
     if (e.kind === "reset") fresh.set(false);
-    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") void read();
+    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") reread();
   });
   sc.onDispose(() => {
     alive = false;

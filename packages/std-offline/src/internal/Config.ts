@@ -1,4 +1,5 @@
 import type { Ctx } from "@keel/ctx";
+import type { Scope } from "@keel/reactive";
 import type { Contract } from "@keel/router/contract";
 import type { Infer, JsonValue } from "@keel/schema";
 import type { ContractClient, EndpointMap } from "@keel/services";
@@ -32,6 +33,8 @@ export interface Config {
   readonly resolve: Transaction<State, { key: string; resolution: Resolution }>;
   /** The load of the stored entries, once per ctx. */
   readonly loads: WeakMap<Ctx, Promise<void>>;
+  /** The scope that declared the outbox (a module root when declared at module level): its flush tasks' owner. */
+  readonly root: Scope | undefined;
   /** False once the scope that declared the outbox is disposed. */
   live: boolean;
   /** Each ctx's flush and entries (`flowOf`). */

@@ -1,7 +1,8 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import type { Ctx } from "@keel/ctx";
-import { mountRequests, reportRejection } from "@keel/router/internal";
+import { scope, task } from "@keel/reactive";
+import { mountRequests } from "@keel/router/internal";
 
 /**
  * Lets a Capacitor shell's pages reach the identity mount (k.return), which a shell build's generated entry calls
@@ -22,6 +23,8 @@ export function shellMount(
   },
 ): void {
   const origin = opts.origin?.origin;
+  // The shell's own scope owns its launch report and each return link: a failure is the ctx's `error` event.
+  const own = scope(() => undefined);
   const { link, launch } = mountRequests(ctx, {
     id: opts.id,
     origin,
@@ -39,11 +42,11 @@ export function shellMount(
     )
     .then((at) => {
       let repeat = at ?? undefined;
-      reportRejection(ctx, launch(at === null ? null : at === undefined ? [] : [at]));
+      own.run(() => task(ctx, () => launch(at === null ? null : at === undefined ? [] : [at])));
       return App.addListener("appUrlOpen", (e) => {
         const again = e.url === repeat;
         repeat = undefined;
-        if (!again) reportRejection(ctx, link(e.url));
+        if (!again) own.run(() => task(ctx, () => link(e.url)));
       });
     })
     .catch(() => undefined);
