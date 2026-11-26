@@ -13,5 +13,5 @@ export type HostRun<I, E> = {
   readonly live: boolean;
   readonly code: () => HostCode<I, E> | PromiseLike<HostCode<I, E>>;
   readonly events: Schema<E> | undefined;
-  readonly onEvent: ((e: E) => void) | undefined;
+  readonly onEvent: ((e: E) => void) | ((e: E) => Promise<void>) | undefined;
 };

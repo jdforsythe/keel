@@ -73,7 +73,7 @@ const probe = () => {
 const chart = (
   code: HostStart<P, { at: number }>,
   value: P | Signal<P>,
-  more: { onEvent?: (e: { at: number }) => void } = {},
+  more: { onEvent?: ((e: { at: number }) => void) | ((e: { at: number }) => Promise<void>) } = {},
 ): Node =>
   element("div", (el) =>
     host(el, {
@@ -248,5 +248,31 @@ describe("host op", () => {
     expect(got).toEqual([{ at: 1 }]);
     expect(fell).toMatchObject([{ code: "schema.invalid", data: { at: "h.c" } }]);
     expect(log.disposes).toBe(1);
+  });
+  it("an async `onEvent` whose promise rejects reaches the Boundary as `keel.unexpected` with `data.at` the host's id", async () => {
+    const step = frames();
+    const fell: unknown[] = [];
+    const { log, code } = probe();
+    const failing = async (): Promise<void> => {
+      await Promise.resolve();
+      throw new Error("onEvent failed");
+    };
+    mount(
+      () =>
+        Boundary({
+          children: () => chart(code, { points: [] }, { onEvent: failing }),
+          fallback: (e) => {
+            fell.push(e);
+            return document.createElement("p");
+          },
+        }),
+      root(),
+      opts(),
+    );
+    await flush();
+    step();
+    log.emits[0]?.({ at: 1 });
+    await flush();
+    expect(fell).toMatchObject([{ code: "keel.unexpected", data: { at: "h.c" } }]);
   });
 });

@@ -35,7 +35,7 @@ export function Select(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new value after the field update, if bound (RFC 0009). */
-    readonly onChange?: (value: string) => void;
+    readonly onChange?: ((value: string) => void) | ((value: string) => Promise<void>);
     readonly options?: readonly Option[];
     readonly value?: string | Computed<string>;
   },

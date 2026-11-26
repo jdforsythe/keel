@@ -667,6 +667,13 @@ const ROWS: readonly Row[] = [
     "k.errors",
   ],
   [
+    "E1456",
+    "a floating promise",
+    "A promise left as a statement (void too), or an async function given where its promise is dropped: its rejection reaches no one. Work that outlives its caller goes to an owner: enqueue (std.jobs) or a runner on the server, a resource in a component, a handler's returned promise. Not seen: a promise typed any or unknown, one stored and never read, one a callee drops inside, a plain npm package's own code.",
+    "save() -> await save()",
+    "k.errors",
+  ],
+  [
     "E1501",
     "string path where an Href is required",
     "",
@@ -935,9 +942,9 @@ const ROWS: readonly Row[] = [
   [
     "E1577",
     "an uncaught exception or unhandled rejection in a served process",
-    "Production drains for at most 10 s and exits 1 for a supervisor to restart; dev keeps serving.",
-    "catch the error where it is thrown",
-    "k.leave",
+    "Production serves on after a rejection; after an exception it drains for at most 10 s and exits 1 for a supervisor to restart. Dev keeps serving.",
+    "await the promise or hand the work to its owner; catch the error where it is thrown",
+    "k.deploy",
   ],
   [
     "E1578",
@@ -1031,6 +1038,13 @@ const ROWS: readonly Row[] = [
     "The build reads the mount from identity.ts beside topology.ts: only its default export reaches the router and a shell. A call elsewhere opens no path and alone carries the /__keel/user read into the bundle, an app half opted in to identity. keel check, at the call; test files are exempt.",
     "import mount from './identity.ts'; mount.href('/sign-in')",
     "k.mount",
+  ],
+  [
+    "E1594",
+    "an instance marked unhealthy after 100 uncaught rejections",
+    "server.mjs counts rejections nothing awaited since it started. At the 100th it writes this once and /__keel/health answers 503, so an orchestrator replaces the instance; it keeps serving and nothing is configurable.",
+    "find each E1577 record's route and await the promise there",
+    "k.deploy",
   ],
   [
     "E1601",

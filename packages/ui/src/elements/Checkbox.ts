@@ -28,7 +28,7 @@ export function Checkbox(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new checked state after the field update, if bound (RFC 0009). */
-    readonly onChange?: (checked: boolean) => void;
+    readonly onChange?: ((checked: boolean) => void) | ((checked: boolean) => Promise<void>);
     readonly checked?: boolean | Computed<boolean>;
   },
 ): Node {

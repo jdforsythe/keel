@@ -38,7 +38,7 @@ export function Input(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new value after the field update, if bound (RFC 0009). */
-    readonly onInput?: (value: string) => void;
+    readonly onInput?: ((value: string) => void) | ((value: string) => Promise<void>);
     readonly type?: InputType;
     readonly value?: string | Computed<string>;
   },

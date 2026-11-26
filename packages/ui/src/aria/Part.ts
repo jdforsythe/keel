@@ -231,11 +231,9 @@ export function Part(props: PartProps): Node {
       });
       on(el, "cancel", (e) => {
         e.preventDefault();
-        dismiss?.();
+        return dismiss?.();
       });
-      on(el, "close", () => {
-        if (read(props.open) === true) dismiss?.();
-      });
+      on(el, "close", () => (read(props.open) === true ? dismiss?.() : undefined));
     });
   }
   return make(tag, fill);

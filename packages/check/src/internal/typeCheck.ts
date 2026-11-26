@@ -11,6 +11,7 @@ import type { Typed } from "./Typed.ts";
 import { annotateProps } from "./annotateProps.ts";
 import { applyEdits } from "./applyEdits.ts";
 import { dateReads } from "./dateReads.ts";
+import { floatingPromises } from "./floatingPromises.ts";
 import { formatLiterals } from "./formatLiterals.ts";
 import { importMetaDeclarations } from "./importMetaDeclarations.ts";
 import { isAppPath } from "./isAppPath.ts";
@@ -304,8 +305,32 @@ function pass(
         ...(fix === "" ? {} : { fix }),
       });
     };
-    for (const at of resultDiscards(sf, checker))
-      push("E1453", at, "Result discarded as a statement; narrow on r.ok", "k.errors");
+    const discarded = resultDiscards(sf, checker);
+    for (const at of discarded) push("E1453", at, "Result discarded as a statement; narrow on r.ok", "k.errors");
+    // E1456 in app code and a library's files; a library's diagnostic carries no fix (`check`).
+    if (isAppPath(file.path) || library.has(file.path))
+      for (const f of floatingPromises(sf, checker, new Set(discarded))) {
+        const pos = view.original(f.at);
+        if (pos < 0) continue;
+        const edits = (f.fix ?? []).map((e) => ({
+          start: view.original(e.start),
+          end: view.original(e.end),
+          text: e.text,
+        }));
+        const fix =
+          edits.length === 0 || edits.some((e) => e.start < 0 || e.end < 0)
+            ? ""
+            : unifiedDiff(file.path, file.source, applyEdits(file.source, edits));
+        out.push({
+          kind: "diag",
+          code: "E1456",
+          path: file.path,
+          ...lineCol(file.source, pos),
+          message: f.message,
+          see: "k.errors",
+          ...(fix === "" ? {} : { fix }),
+        });
+      }
     for (const f of formatLiterals(sf, checker, ownerOf))
       out.push({
         kind: "format",

@@ -16,9 +16,9 @@ type Common = PartStyle & {
   readonly focus?: V<boolean>;
   /** Runs on `keydown`; returning true prevents the default. */
   readonly onKey?: (key: KeyInput) => boolean;
-  readonly onClick?: () => void;
-  readonly onFocus?: () => void;
-  readonly onBlur?: () => void;
+  readonly onClick?: (() => void) | (() => Promise<void>);
+  readonly onFocus?: (() => void) | (() => Promise<void>);
+  readonly onBlur?: (() => void) | (() => Promise<void>);
 };
 type Kids = { readonly children?: Children };
 /** Exactly one of `label` (written as `aria-label`) and `labelledBy` (an element id). */
@@ -35,7 +35,7 @@ type Active = { readonly activeDescendant?: V<string> };
 type Dialog = {
   readonly labelledBy: V<string>;
   readonly open: V<boolean>;
-  readonly onDismiss?: () => void;
+  readonly onDismiss?: (() => void) | (() => Promise<void>);
   /** The id of the element focus returns to on close (the trigger); gone, the element focused at open, else `main`. */
   readonly returnFocus?: V<string>;
 };
@@ -55,7 +55,7 @@ export type PartProps =
           readonly expanded: V<boolean>;
           readonly controls: V<string>;
           readonly value?: V<string>;
-          readonly onInput?: (value: string) => void;
+          readonly onInput?: ((value: string) => void) | ((value: string) => Promise<void>);
         }
     >
   | R<

@@ -12,7 +12,7 @@ type Named =
 /** `onEvent` comes with an `events` schema, which parses every `emit`. */
 type Reports<E> =
   | { readonly events?: undefined; readonly onEvent?: undefined }
-  | { readonly events: Schema<E>; readonly onEvent?: (e: E) => void };
+  | { readonly events: Schema<E>; readonly onEvent?: ((e: E) => void) | ((e: E) => Promise<void>) };
 
 /**
  * `Host`'s props (k.host-element): `value` is typed as `input`'s value and `code` as a `HostCode` of it, so a

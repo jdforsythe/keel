@@ -23,7 +23,7 @@ export function Button(
     readonly lang?: string;
     readonly disabled?: boolean | Computed<boolean>;
     /** Called on click (RFC 0009). */
-    readonly onClick?: () => void;
+    readonly onClick?: (() => void) | (() => Promise<void>);
     readonly children: Child | Children;
   },
 ): Node {
