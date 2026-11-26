@@ -56,6 +56,14 @@ function leaves(e: ts.Expression, out: ts.Expression[]): void {
 function floats(e: ts.Expression, checker: ts.TypeChecker): boolean {
   if (ts.isAwaitExpression(e) || handledChain(e)) return false;
   if (ts.isBinaryExpression(e) && ASSIGNMENT.has(e.operatorToken.kind)) return false;
+  // `.then(f)` and `.finally(f)` pass the rejection on: judged as their receiver.
+  if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression)) {
+    const name = e.expression.name.text;
+    if ((name === "then" && e.arguments.length === 1) || name === "finally") {
+      const receiver = e.expression.expression;
+      if (isThenable(checker.getTypeAtLocation(receiver), checker)) return floats(receiver, checker);
+    }
+  }
   return isThenable(checker.getTypeAtLocation(e), checker);
 }
 

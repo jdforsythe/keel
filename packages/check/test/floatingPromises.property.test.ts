@@ -24,7 +24,8 @@ const floating: fc.Arbitrary<Leaf> = fc.constantFrom(
   { text: "save()", floats: true },
   { text: "like()", floats: true },
   { text: "save().then(g)", floats: true },
-  { text: "save().catch(h).then(g)", floats: true },
+  { text: "save().catch(h).then(g)", floats: false },
+  { text: "save().finally(() => g(1))", floats: true },
 );
 const clean: fc.Arbitrary<Leaf> = fc.constantFrom(
   { text: "n()", floats: false },
@@ -32,6 +33,7 @@ const clean: fc.Arbitrary<Leaf> = fc.constantFrom(
   { text: "(kept = save())", floats: false },
   { text: "save().then(g, h)", floats: false },
   { text: "save().catch(h)", floats: false },
+  { text: "save().then(g, h).finally(() => g(1))", floats: false },
   { text: "x", floats: false },
 );
 
@@ -98,6 +100,8 @@ describe("E1456 over generated statement forms", () => {
     // An async generator returns an iterator, not a promise: given anywhere, it is no E1456.
     const generator = `${HEAD}declare const each: (f: () => void) => void\nexport function k() {\n  each(async function* () {})\n}\n`;
     expect(e1456(generator)).toEqual([]);
+    // A microtask's callback drops what it returns: an async one is the same floating promise.
+    expect(e1456(`${HEAD}export function k() {\n  queueMicrotask(async () => {})\n}\n`)).toHaveLength(1);
     fc.assert(
       fc.property(ret, given, fc.boolean(), (r, fn, optional) => {
         const param = optional ? `f?: () => ${r.type}` : `f: () => ${r.type}`;
