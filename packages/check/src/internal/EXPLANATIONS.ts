@@ -468,6 +468,13 @@ const ROWS: readonly Row[] = [
     "k.reactive",
   ],
   [
+    "E1209",
+    "task in server code",
+    "A task is browser work. On a server work that outlives a request is a job (enqueue) or a runner, and a request awaits its own work, so each failure reaches the log. keel check reports a task call in a server-only file, a library's included, or a file only server-only files import; at run time task throws it on a server outside a document render.",
+    "task(ctx, () => charge()) in a loader -> await charge(), or enqueue a job",
+    "k.reactive",
+  ],
+  [
     "E1251",
     "app code imports a runtime op",
     "Ops are compiler output; app code uses JSX and intrinsics.",

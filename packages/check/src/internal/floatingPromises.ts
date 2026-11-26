@@ -6,6 +6,7 @@ const STATEMENT = "promise not awaited, returned or passed on";
 const DROPPED = "async function given where its promise is dropped";
 
 const OPAQUE = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+const NOTHING = ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void;
 
 /** A type with a callable `then` member, or a union holding one; `any` and `unknown` are not (k.errors Floating promises). */
 function isThenable(t: ts.Type, checker: ts.TypeChecker): boolean {
@@ -16,11 +17,27 @@ function isThenable(t: ts.Type, checker: ts.TypeChecker): boolean {
   return checker.getTypeOfSymbol(then).getCallSignatures().length > 0;
 }
 
-/** A call that owns the rejection of the promise it is called on: `.then(f, g)` with two arguments, or `.catch(g)`. */
-function handledChain(e: ts.Expression): boolean {
+/** An array or tuple whose element type holds a promise (a promise array). */
+function isPromiseArray(t: ts.Type, checker: ts.TypeChecker): boolean {
+  if (t.isUnion()) return t.types.some((m) => isPromiseArray(m, checker));
+  if (!checker.isArrayType(t) && !checker.isTupleType(t)) return false;
+  const element = checker.getIndexTypeOfType(t, ts.IndexKind.Number);
+  return element !== undefined && isThenable(element, checker);
+}
+
+/** A type a rejection handler may have: a function type (not `undefined`, `null` or `void`). */
+const isFunctionType = (t: ts.Type): boolean =>
+  (t.flags & NOTHING) === 0 && (t.isUnion() ? t.types.every(isFunctionType) : t.getCallSignatures().length > 0);
+
+/**
+ * A call that catches the rejection of the promise it is called on: `.catch(g)` or `.then(f, g)` with `g` of a function
+ * type. Whether that catch is allowed is E1452's to judge.
+ */
+function handledChain(e: ts.Expression, checker: ts.TypeChecker): boolean {
   if (!ts.isCallExpression(e) || !ts.isPropertyAccessExpression(e.expression)) return false;
   const name = e.expression.name.text;
-  return (name === "then" && e.arguments.length >= 2) || (name === "catch" && e.arguments.length >= 1);
+  const g = name === "then" ? e.arguments[1] : name === "catch" ? e.arguments[0] : undefined;
+  return g !== undefined && isFunctionType(checker.getTypeAtLocation(g));
 }
 
 const ASSIGNMENT = new Set([
@@ -40,31 +57,42 @@ const BRANCHES = new Set([
   ts.SyntaxKind.QuestionQuestionToken,
 ]);
 
-/** The expressions a statement's value is made of: through parentheses, `void`, comma operands and logical and `?:` branches. */
-function leaves(e: ts.Expression, out: ts.Expression[]): void {
-  if (ts.isParenthesizedExpression(e) || ts.isVoidExpression(e)) leaves(e.expression, out);
+/** A leaf of a statement's value, and whether an `await` before the whole statement would reach it. */
+type Leaf = { readonly e: ts.Expression; readonly reached: boolean };
+
+/**
+ * The expressions a statement's value is made of: through parentheses, `void`, comma operands and logical and `?:`
+ * branches. `reached` follows what an `await` of the whole would await: a `?:` branch, `&&`'s right operand, both of
+ * `||` and `??`, a comma's last operand; never through a nested `void` or a comma's other operands.
+ */
+function leaves(e: ts.Expression, out: Leaf[], reached: boolean, top: boolean): void {
+  if (ts.isParenthesizedExpression(e)) leaves(e.expression, out, reached, top);
+  else if (ts.isVoidExpression(e)) leaves(e.expression, out, reached && top, false);
   else if (ts.isBinaryExpression(e) && BRANCHES.has(e.operatorToken.kind)) {
-    leaves(e.left, out);
-    leaves(e.right, out);
+    const op = e.operatorToken.kind;
+    const leftReached = op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken;
+    leaves(e.left, out, reached && leftReached, false);
+    leaves(e.right, out, reached, false);
   } else if (ts.isConditionalExpression(e)) {
-    leaves(e.whenTrue, out);
-    leaves(e.whenFalse, out);
-  } else out.push(e);
+    leaves(e.whenTrue, out, reached, false);
+    leaves(e.whenFalse, out, reached, false);
+  } else out.push({ e, reached });
 }
 
-/** A leaf that floats: a promise not stored (assignment), not awaited and not chained by a call that owns its rejection. */
+/** A leaf that floats: a promise or promise array not stored, not awaited and not chained by a catch. */
 function floats(e: ts.Expression, checker: ts.TypeChecker): boolean {
-  if (ts.isAwaitExpression(e) || handledChain(e)) return false;
+  if (ts.isAwaitExpression(e) || handledChain(e, checker)) return false;
   if (ts.isBinaryExpression(e) && ASSIGNMENT.has(e.operatorToken.kind)) return false;
-  // `.then(f)` and `.finally(f)` pass the rejection on: judged as their receiver.
+  // `.then(f)`, `.then(f, undefined)`, `.then(f, null)` and `.finally(f)` pass the rejection on: judged as their receiver.
   if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression)) {
     const name = e.expression.name.text;
-    if ((name === "then" && e.arguments.length === 1) || name === "finally") {
+    if (name === "then" || name === "finally" || name === "catch") {
       const receiver = e.expression.expression;
       if (isThenable(checker.getTypeAtLocation(receiver), checker)) return floats(receiver, checker);
     }
   }
-  return isThenable(checker.getTypeAtLocation(e), checker);
+  const t = checker.getTypeAtLocation(e);
+  return isThenable(t, checker) || isPromiseArray(t, checker);
 }
 
 /** The `async` function whose body block holds `n` directly, if any. */
@@ -88,9 +116,21 @@ function loose(e: ts.Expression): boolean {
   );
 }
 
-/** The fix: `await ` before the statement's expression, in place of a leading `void `, parenthesised when it binds looser. */
-function awaitEdits(e: ts.Expression, sf: ts.SourceFile): readonly Edit[] {
+/**
+ * The fix: `await ` before the statement's expression, in place of a leading `void `, parenthesised when it binds
+ * looser; `await Promise.all(…)` around a promise array.
+ */
+function awaitEdits(e: ts.Expression, sf: ts.SourceFile, checker: ts.TypeChecker): readonly Edit[] {
   const start = e.getStart(sf);
+  const inner = ts.isVoidExpression(e) ? e.expression : e;
+  const t = checker.getTypeAtLocation(inner);
+  if (!isThenable(t, checker) && isPromiseArray(t, checker)) {
+    const from = inner.getStart(sf);
+    return [
+      { start, end: from, text: "await Promise.all(" },
+      { start: inner.end, end: inner.end, text: ")" },
+    ];
+  }
   if (ts.isVoidExpression(e)) return [{ start, end: e.expression.getStart(sf), text: "await " }];
   if (loose(e))
     return [
@@ -100,34 +140,42 @@ function awaitEdits(e: ts.Expression, sf: ts.SourceFile): readonly Edit[] {
   return [{ start, end: start, text: "await " }];
 }
 
-/** Whether a return type holds a promise, or is one nothing can judge (`any`, `unknown`, a type parameter). */
-function keepsPromise(t: ts.Type, checker: ts.TypeChecker): boolean {
-  if ((t.flags & (OPAQUE | ts.TypeFlags.TypeParameter)) !== 0) return true;
-  if (t.isUnion()) return t.types.some((m) => keepsPromise(m, checker));
+/**
+ * Whether a return type holds a promise, or is one nothing can judge (`any`, a type parameter, and `unknown` but in a
+ * type `owned` says is declared in a file E1456 reads).
+ */
+function keepsPromise(t: ts.Type, checker: ts.TypeChecker, unknownDrops: boolean): boolean {
+  if ((t.flags & ts.TypeFlags.Unknown) !== 0) return !unknownDrops;
+  if ((t.flags & (ts.TypeFlags.Any | ts.TypeFlags.TypeParameter)) !== 0) return true;
+  if (t.isUnion()) return t.types.some((m) => keepsPromise(m, checker, unknownDrops));
   return isThenable(t, checker);
 }
 
 /** Whether a function-typed expression returns a promise (an `async` function; an `async function*` returns none). */
-function returnsPromise(e: ts.Expression, checker: ts.TypeChecker): boolean {
+function returnsPromise(e: ts.Node, checker: ts.TypeChecker): boolean {
   if (
-    (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) &&
+    (ts.isArrowFunction(e) || ts.isFunctionExpression(e) || ts.isMethodDeclaration(e)) &&
     e.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
   )
-    return !ts.isFunctionExpression(e) || e.asteriskToken === undefined;
+    return ts.isArrowFunction(e) || e.asteriskToken === undefined;
   const sigs = checker.getTypeAtLocation(e).getCallSignatures();
   return sigs.length > 0 && sigs.every((s) => isThenable(checker.getReturnTypeOfSignature(s), checker));
 }
 
-/** Whether the type a callback meets is a function type every signature of which drops its return value's promise. */
-function drops(e: ts.Expression, checker: ts.TypeChecker): boolean {
-  const met = checker.getContextualType(e);
-  if (met === undefined) return false;
+/**
+ * Whether `met`, the type a callback meets, is a function type, or a union whose members with a call signature are
+ * function types (`EventListenerOrEventListenerObject`), every signature of which drops its return value's promise.
+ */
+function dropsType(met: ts.Type, checker: ts.TypeChecker, owned: (fileName: string) => boolean): boolean {
   const target = checker.getNonNullableType(met);
   if ((target.flags & (OPAQUE | ts.TypeFlags.TypeParameter)) !== 0) return false;
-  const members = target.isUnion() ? target.types : [target];
+  const members = (target.isUnion() ? target.types : [target]).filter((m) => m.getCallSignatures().length > 0);
   const sigs = members.flatMap((m) => m.getCallSignatures());
-  if (sigs.length === 0 || members.some((m) => m.getCallSignatures().length === 0)) return false;
-  return sigs.every((s) => !keepsPromise(checker.getReturnTypeOfSignature(s), checker));
+  if (sigs.length === 0) return false;
+  return sigs.every((s) => {
+    const at = s.getDeclaration()?.getSourceFile().fileName;
+    return !keepsPromise(checker.getReturnTypeOfSignature(s), checker, at !== undefined && owned(at));
+  });
 }
 
 /** A function-valued expression worth asking the checker about: a function literal, a name or a property read. */
@@ -135,28 +183,100 @@ function callbackShaped(e: ts.Expression): boolean {
   return ts.isArrowFunction(e) || ts.isFunctionExpression(e) || ts.isIdentifier(e) || ts.isPropertyAccessExpression(e);
 }
 
+/** A `Result` (as E1453 reads one): a union whose members all have `ok`, with `value` and `error` among them. */
+function isResult(t: ts.Type, checker: ts.TypeChecker): boolean {
+  if (!t.isUnion()) return false;
+  const hasOk = t.types.every((m) => checker.getPropertyOfType(m, "ok") !== undefined);
+  const hasValue = t.types.some((m) => checker.getPropertyOfType(m, "value") !== undefined);
+  const hasError = t.types.some((m) => checker.getPropertyOfType(m, "error") !== undefined);
+  return hasOk && hasValue && hasError;
+}
+
+/** Whether `d`'s statement is exported (`export const`). */
+const exported = (d: ts.VariableDeclaration): boolean => {
+  const list = d.parent;
+  const stmt = ts.isVariableDeclarationList(list) ? list.parent : undefined;
+  return (
+    stmt !== undefined &&
+    ts.isVariableStatement(stmt) &&
+    stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true
+  );
+};
+
+/** The names a binding declares, each with its own node. */
+function names(n: ts.BindingName, out: ts.Identifier[]): void {
+  if (ts.isIdentifier(n)) out.push(n);
+  else for (const el of n.elements) if (!ts.isOmittedExpression(el)) names(el.name, out);
+}
+
+/** Whether an identifier is written to, not read: the target of a plain `=`. */
+const written = (id: ts.Identifier): boolean => {
+  let n: ts.Node = id;
+  while (ts.isParenthesizedExpression(n.parent)) n = n.parent;
+  const p = n.parent;
+  return ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken && p.left === n;
+};
+
 /**
- * E1456 (k.errors Floating promises): a promise as an expression statement's value (through parentheses, `void`, comma
- * operands and the branches of `?:`, `&&`, `||` and `??`) in a statement `skip` (E1453's) does not hold, and a function
- * returning a promise written as a call's argument, a JSX attribute's value or an object literal's property where the
- * function type it meets drops the promise. A statement directly in an `async` body carries the `await` fix.
+ * E1456 (k.errors Floating promises): a promise or promise array that is an expression statement's value (through
+ * parentheses, `void`, comma operands and the branches of `?:`, `&&`, `||` and `??`) in a statement `skip` (E1453's)
+ * does not hold, and inside any `await` operand each comma operand but the last and each `void` operand; a binding,
+ * not exported, whose promise nothing reads (E1453 for a `Result`); and a function returning a promise given as a
+ * call's argument, a JSX attribute's value or an object literal's property or method where the function type it meets
+ * drops the promise (`owned` says which files' `unknown` counts as dropping). A statement directly in an `async` body
+ * carries the `await` fix only where the `await` reaches the promise itself.
  */
-export function floatingPromises(sf: ts.SourceFile, checker: ts.TypeChecker, skip: ReadonlySet<number>): Floating[] {
+export function floatingPromises(
+  sf: ts.SourceFile,
+  checker: ts.TypeChecker,
+  skip: ReadonlySet<number>,
+  owned: (fileName: string) => boolean = () => false,
+): Floating[] {
   const out: Floating[] = [];
   const judgeCallback = (e: ts.Expression | undefined): void => {
     if (e === undefined || !callbackShaped(e)) return;
-    if (returnsPromise(e, checker) && drops(e, checker)) out.push({ at: e.getStart(sf), message: DROPPED, fix: null });
+    const met = checker.getContextualType(e);
+    if (met !== undefined && returnsPromise(e, checker) && dropsType(met, checker, owned))
+      out.push({ at: e.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
   };
+  const judgeMethod = (m: ts.MethodDeclaration): void => {
+    if (!ts.isObjectLiteralExpression(m.parent) || !returnsPromise(m, checker)) return;
+    const objType = checker.getContextualType(m.parent);
+    const name = m.name.getText(sf);
+    const prop =
+      objType === undefined ? undefined : checker.getPropertyOfType(checker.getNonNullableType(objType), name);
+    if (prop === undefined) return;
+    if (dropsType(checker.getTypeOfSymbolAtLocation(prop, m), checker, owned))
+      out.push({ at: m.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
+  };
+  /** Each comma operand but the last and each `void` operand inside an `await` operand, judged as a statement's value. */
+  const judgeAwaited = (e: ts.Expression): void => {
+    let x = e;
+    while (ts.isParenthesizedExpression(x)) x = x.expression;
+    const found: Leaf[] = [];
+    if (ts.isBinaryExpression(x) && x.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      leaves(x.left, found, false, false);
+      judgeAwaited(x.right);
+    } else if (ts.isVoidExpression(x)) leaves(x.expression, found, false, false);
+    for (const l of found)
+      if (floats(l.e, checker)) out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
+  };
+  const candidates: { readonly id: ts.Identifier; readonly code: "E1456" | "E1453" }[] = [];
   const visit = (n: ts.Node): void => {
     if (ts.isExpressionStatement(n) && !skip.has(n.getStart(sf))) {
-      const found: ts.Expression[] = [];
-      leaves(n.expression, found);
-      let fix = inAsyncBody(n) ? awaitEdits(n.expression, sf) : null;
-      for (const leaf of found)
-        if (floats(leaf, checker)) {
-          out.push({ at: leaf.getStart(sf), message: STATEMENT, fix });
-          fix = null;
-        }
+      const found: Leaf[] = [];
+      leaves(n.expression, found, true, true);
+      const floating = found.filter((l) => floats(l.e, checker));
+      // The fix only where `await` reaches the promise itself, and only when it reaches every floating one.
+      const fix =
+        floating.length > 0 && inAsyncBody(n) && floating.every((l) => l.reached)
+          ? awaitEdits(n.expression, sf, checker)
+          : null;
+      floating.forEach((l, i) =>
+        out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: i === 0 ? fix : null, code: "E1456" }),
+      );
+    } else if (ts.isAwaitExpression(n)) {
+      judgeAwaited(n.expression);
     } else if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
       for (const a of n.arguments ?? []) judgeCallback(a);
     } else if (ts.isJsxAttribute(n)) {
@@ -166,9 +286,46 @@ export function floatingPromises(sf: ts.SourceFile, checker: ts.TypeChecker, ski
       judgeCallback(n.initializer);
     } else if (ts.isShorthandPropertyAssignment(n)) {
       judgeCallback(n.name);
+    } else if (ts.isMethodDeclaration(n)) {
+      judgeMethod(n);
+    } else if (ts.isVariableDeclaration(n) && n.initializer !== undefined && !exported(n)) {
+      const ids: ts.Identifier[] = [];
+      names(n.name, ids);
+      for (const id of ids) {
+        const t = checker.getTypeAtLocation(id);
+        if (isThenable(t, checker) || isPromiseArray(t, checker)) {
+          const awaited = checker.getAwaitedType(t) ?? t;
+          candidates.push({ id, code: isResult(awaited, checker) ? "E1453" : "E1456" });
+        } else if (isResult(t, checker)) candidates.push({ id, code: "E1453" });
+      }
     }
     ts.forEachChild(n, visit);
   };
   visit(sf);
+  if (candidates.length > 0) {
+    // A binding something reads is passed on; reads are the checker's references to its symbol, a write excluded.
+    const wanted = new Map<string, { readonly id: ts.Identifier; readonly code: "E1456" | "E1453" }[]>();
+    for (const c of candidates) wanted.set(c.id.text, [...(wanted.get(c.id.text) ?? []), c]);
+    const read = new Set<ts.Symbol>();
+    const own = new Set(candidates.map((c) => c.id));
+    const scan = (n: ts.Node): void => {
+      if (ts.isIdentifier(n) && wanted.has(n.text) && !own.has(n) && !written(n)) {
+        const s = ts.isShorthandPropertyAssignment(n.parent)
+          ? checker.getShorthandAssignmentValueSymbol(n.parent)
+          : ts.isExportSpecifier(n.parent)
+            ? checker.getExportSpecifierLocalTargetSymbol(n.parent)
+            : checker.getSymbolAtLocation(n);
+        if (s !== undefined) read.add(s);
+      }
+      ts.forEachChild(n, scan);
+    };
+    scan(sf);
+    for (const c of candidates) {
+      const s = checker.getSymbolAtLocation(c.id);
+      if (s !== undefined && read.has(s)) continue;
+      const message = c.code === "E1456" ? STATEMENT : "Result bound to a name nothing reads; narrow on r.ok";
+      out.push({ at: c.id.getStart(sf), message, fix: null, code: c.code });
+    }
+  }
   return out;
 }

@@ -25,6 +25,7 @@ import { probeRecorder } from "./probeRecorder.ts";
 import { probesHold } from "./probesHold.ts";
 import { referenceDirectives } from "./referenceDirectives.ts";
 import { resultDiscards } from "./resultDiscards.ts";
+import { tasksOnServer } from "./tasksOnServer.ts";
 import { textNodes } from "./textNodes.ts";
 import { tsCode } from "./tsCode.ts";
 import { tsCompilerOptions } from "./tsCompilerOptions.ts";
@@ -309,7 +310,10 @@ function pass(
     for (const at of discarded) push("E1453", at, "Result discarded as a statement; narrow on r.ok", "k.errors");
     // E1456 in app code and a library's files; a library's diagnostic carries no fix (`check`).
     if (isAppPath(file.path) || library.has(file.path))
-      for (const f of floatingPromises(sf, checker, new Set(discarded))) {
+      for (const f of floatingPromises(sf, checker, new Set(discarded), (name) => {
+        const own = byName.get(norm(name));
+        return own !== undefined && (isAppPath(own.path) || library.has(own.path));
+      })) {
         const pos = view.original(f.at);
         if (pos < 0) continue;
         const edits = (f.fix ?? []).map((e) => ({
@@ -323,7 +327,7 @@ function pass(
             : unifiedDiff(file.path, file.source, applyEdits(file.source, edits));
         out.push({
           kind: "diag",
-          code: "E1456",
+          code: f.code,
           path: file.path,
           ...lineCol(file.source, pos),
           message: f.message,
@@ -346,6 +350,32 @@ function pass(
     if (file.path.endsWith("x") && (isAppPath(file.path) || library.has(file.path)))
       for (const t of textNodes(sf, checker))
         push("E1406", t.at, "JSX child renders nothing; call the prop", "k.place", t.fix);
+  }
+  // E1209 (k.reactive Tasks): a `task` call, by symbol, in app or library code that runs only on a server.
+  const judged = new Map<string, ts.SourceFile>();
+  const paths = new Map<string, string>();
+  for (const [name, file] of byName) {
+    const sf = program.getSourceFile(name);
+    if (sf === undefined) continue;
+    judged.set(sf.fileName, sf);
+    paths.set(sf.fileName, file.path);
+  }
+  for (const [fileName, offsets] of tasksOnServer(judged, paths, checker)) {
+    const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
+    if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;
+    const original = views.get(`${base}/${file.path}`)?.original ?? ((p: number) => p);
+    for (const at of offsets) {
+      const pos = original(at);
+      if (pos < 0) continue;
+      out.push({
+        kind: "diag",
+        code: "E1209",
+        path: file.path,
+        ...lineCol(file.source, pos),
+        message: "task on a server: await the work, enqueue a job or use a runner",
+        see: "k.reactive",
+      });
+    }
   }
   const held = new Map(
     [...byName, ...declNames].map(([name, f]) => [
