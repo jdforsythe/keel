@@ -1,5 +1,5 @@
 // k.reactive Tasks: a task started as a module evaluates never runs on the server. The built `server.mjs` marks the
-// process a server (`@keel/server/internal/serverMark`) before it imports any app module, so a top-level task in a
+// process a server (`@keel/server/internal/markServer`) before it imports any app module, so a top-level task in a
 // module a page shares with the server throws E1209 at startup and its work is never called. The task sits in a plain
 // npm package the shared module imports, which `keel check` does not read (its E1209 is the run time's to refuse).
 // Seed: none (one fixed build). Each child listens on a port the OS just freed and is killed by its test.

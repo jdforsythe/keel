@@ -28,9 +28,9 @@
       "types": "./src/csp/index.ts",
       "default": "./src/csp/index.ts"
     },
-    "./internal/serverMark": {
-      "types": "./src/internal/serverMark.ts",
-      "default": "./src/internal/serverMark.ts"
+    "./internal/markServer": {
+      "types": "./src/internal/markServer.ts",
+      "default": "./src/internal/markServer.ts"
     }
   },
   "publishConfig": {
@@ -59,9 +59,9 @@
         "types": "./dist/src/csp/index.d.ts",
         "default": "./dist/src/csp/index.js"
       },
-      "./internal/serverMark": {
-        "types": "./dist/src/internal/serverMark.d.ts",
-        "default": "./dist/src/internal/serverMark.js"
+      "./internal/markServer": {
+        "types": "./dist/src/internal/markServer.d.ts",
+        "default": "./dist/src/internal/markServer.js"
       }
     }
   },

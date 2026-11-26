@@ -5,7 +5,7 @@ import type { Topology } from "../types/Topology.ts";
 
 /** Specifiers the dev module imports; the app resolves them (the compiler itself never imports them). */
 const [MARK, RELOAD, DOM, UNCAUGHT, SERVER, CTX, CTX_NODE, ROUTER, ROUTER_INTERNAL] = [
-  "@keel/server/internal/serverMark",
+  "@keel/server/internal/markServer",
   "@keel/compiler/inspect/inspectorsReload",
   "@keel/server/internal/dom",
   "@keel/server/internal/onUncaught",
