@@ -4,6 +4,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/api/Dockerfile
+    restart: unless-stopped
     ports:
       - "8080:8080"
     environment:

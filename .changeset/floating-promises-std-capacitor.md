@@ -2,4 +2,4 @@
 "@keel/std-capacitor": patch
 ---
 
-A launch or return link whose mount request rejects is one ctx `error` event.
+The launch report and each return link are tasks of the shell's own scope: a rejected mount request is one ctx `error` event.
