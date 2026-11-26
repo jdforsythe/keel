@@ -1,5 +1,6 @@
 import type { Field } from "@keel/forms";
 import type { Computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { prop } from "@keel/runtime-dom/ops";
 import { applyDisabled } from "../internal/applyDisabled.ts";
 import { applyIdLang } from "../internal/applyIdLang.ts";
@@ -38,7 +39,7 @@ export function Input(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new value after the field update, if bound (RFC 0009). */
-    readonly onInput?: ((value: string) => void) | ((value: string) => Promise<void>);
+    readonly onInput?: Handler<[string]>;
     readonly type?: InputType;
     readonly value?: string | Computed<string>;
   },

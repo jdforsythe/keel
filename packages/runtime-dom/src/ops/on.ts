@@ -1,4 +1,5 @@
 import type { Handler } from "../internal/Handler.ts";
+import type { Handler as KernelHandler } from "../types/Handler.ts";
 import { NON_BUBBLING } from "../internal/NON_BUBBLING.ts";
 import { current } from "../internal/current.ts";
 import { cx } from "../internal/cx.ts";
@@ -14,7 +15,7 @@ import { stampOf } from "../internal/stampOf.ts";
  * Disposing the owning scope removes the registration. Throws and rejections go to the nearest Boundary with
  * `data.at` the id given, else (an element target) the compiler's `data-k` stamp on it or its nearest ancestor, else "".
  */
-export function on(target: string | Element, type: string, handler: (event: Event) => unknown): void {
+export function on(target: string | Element, type: string, handler: KernelHandler<[Event]>): void {
   const owner = current("on");
   const id = typeof target === "string" ? target : "";
   const el = typeof target === "string" ? findById(cx.nodes, target) : target;

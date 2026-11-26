@@ -1,4 +1,5 @@
 import type { Schema } from "@keel/schema";
+import type { Handler } from "./Handler.ts";
 import type { HostStart } from "./HostStart.ts";
 
 /**
@@ -12,5 +13,5 @@ export type HostDef<I, E> = {
   readonly live: boolean;
   readonly code: () => HostStart<I, E> | PromiseLike<HostStart<I, E>>;
   readonly events: Schema<E> | undefined;
-  readonly onEvent: ((e: E) => void) | ((e: E) => Promise<void>) | undefined;
+  readonly onEvent: Handler<[E]> | undefined;
 };

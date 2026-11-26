@@ -1,4 +1,5 @@
 import type { Computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { appendChildren } from "../internal/appendChildren.ts";
 import { applyDisabled } from "../internal/applyDisabled.ts";
 import { applyIdLang } from "../internal/applyIdLang.ts";
@@ -23,7 +24,7 @@ export function Button(
     readonly lang?: string;
     readonly disabled?: boolean | Computed<boolean>;
     /** Called on click (RFC 0009). */
-    readonly onClick?: (() => void) | (() => Promise<void>);
+    readonly onClick?: Handler;
     readonly children: Child | Children;
   },
 ): Node {

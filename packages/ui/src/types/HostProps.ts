@@ -1,4 +1,5 @@
 import type { Computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import type { Schema } from "@keel/schema";
 import type { HostCode } from "./HostCode.ts";
 import type { StyleProps } from "./StyleProps.ts";
@@ -12,7 +13,7 @@ type Named =
 /** `onEvent` comes with an `events` schema, which parses every `emit`. */
 type Reports<E> =
   | { readonly events?: undefined; readonly onEvent?: undefined }
-  | { readonly events: Schema<E>; readonly onEvent?: ((e: E) => void) | ((e: E) => Promise<void>) };
+  | { readonly events: Schema<E>; readonly onEvent?: Handler<[E]> };
 
 /**
  * `Host`'s props (k.host-element): `value` is typed as `input`'s value and `code` as a `HostCode` of it, so a

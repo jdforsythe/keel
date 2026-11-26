@@ -75,6 +75,18 @@ const KINDS: readonly (readonly [string, () => Node, (h: HTMLElement) => Element
     "blur",
   ],
   [
+    "Part slider onInput",
+    () => Part({ id: "s", role: "slider", label: "Level", min: 0, max: 10, value: 4, onInput: failing }),
+    (h) => h.querySelector("#s"),
+    "input",
+  ],
+  [
+    "Part radio onChange",
+    () => Part({ id: "r", role: "radio", label: "A", name: "n", checked: false, value: "a", onChange: failing }),
+    (h) => h.querySelector("#r"),
+    "change",
+  ],
+  [
     "Part combobox onInput",
     () => Part({ id: "c", role: "combobox", label: "Find", expanded: false, controls: "l", onInput: failing }),
     (h) => h.querySelector("#c"),

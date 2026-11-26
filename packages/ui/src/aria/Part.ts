@@ -148,14 +148,14 @@ export function Part(props: PartProps): Node {
     const key = props.onKey;
     if (key !== undefined)
       listen(el, "keydown", (e) => {
-        if (
-          e instanceof KeyboardEvent &&
-          key({ key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey })
-        ) {
-          // Handled: an ancestor part's `onKey` (a Dialog around a Menu) does not see it.
-          e.preventDefault();
-          e.stopPropagation();
-        }
+        if (!(e instanceof KeyboardEvent)) return undefined;
+        const handled = key({ key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey });
+        if (handled === false) return undefined;
+        // Handled, decided as the event dispatches: an ancestor part's `onKey` (a Dialog around a Menu) does not see
+        // it. A promise is handled too, and goes back to the runtime, whose Boundary takes its rejection.
+        e.preventDefault();
+        e.stopPropagation();
+        return handled === true ? undefined : handled;
       });
     const click = props.onClick;
     listen(el, "click", click && (() => click()));

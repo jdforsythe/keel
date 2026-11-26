@@ -1,3 +1,4 @@
+import type { Handler } from "@keel/runtime-dom";
 import type { Schema } from "@keel/schema";
 import type { HostCode } from "../types/HostCode.ts";
 
@@ -13,5 +14,5 @@ export type HostRun<I, E> = {
   readonly live: boolean;
   readonly code: () => HostCode<I, E> | PromiseLike<HostCode<I, E>>;
   readonly events: Schema<E> | undefined;
-  readonly onEvent: ((e: E) => void) | ((e: E) => Promise<void>) | undefined;
+  readonly onEvent: Handler<[E]> | undefined;
 };

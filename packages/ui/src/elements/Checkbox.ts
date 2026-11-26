@@ -1,5 +1,6 @@
 import type { Field } from "@keel/forms";
 import type { Computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { prop } from "@keel/runtime-dom/ops";
 import { applyDisabled } from "../internal/applyDisabled.ts";
 import { applyIdLang } from "../internal/applyIdLang.ts";
@@ -28,7 +29,7 @@ export function Checkbox(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new checked state after the field update, if bound (RFC 0009). */
-    readonly onChange?: ((checked: boolean) => void) | ((checked: boolean) => Promise<void>);
+    readonly onChange?: Handler<[boolean]>;
     readonly checked?: boolean | Computed<boolean>;
   },
 ): Node {

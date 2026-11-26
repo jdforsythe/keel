@@ -1,6 +1,7 @@
 import type { Field } from "@keel/forms";
 import type { Computed } from "@keel/reactive";
 import { effect } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { prop } from "@keel/runtime-dom/ops";
 import { appendChildren } from "../internal/appendChildren.ts";
 import { applyDisabled } from "../internal/applyDisabled.ts";
@@ -35,7 +36,7 @@ export function Select(
     readonly styles?: ControlStyles;
     readonly name?: string;
     /** Called with the new value after the field update, if bound (RFC 0009). */
-    readonly onChange?: ((value: string) => void) | ((value: string) => Promise<void>);
+    readonly onChange?: Handler<[string]>;
     readonly options?: readonly Option[];
     readonly value?: string | Computed<string>;
   },
