@@ -8,7 +8,5 @@ import { unexpected } from "./unexpected.ts";
  * rejection is one `error` event with `keel.unexpected`, its message the thrown value as text (`Error: x`).
  */
 export function reportRejection(ctx: Ctx, work: Promise<unknown>): void {
-  work.then(undefined, (thrown: unknown) =>
-    report(ctx, { kind: "error", error: unexpected(String(thrown)) }),
-  );
+  work.then(undefined, (thrown: unknown) => report(ctx, { kind: "error", error: unexpected(String(thrown)) }));
 }
