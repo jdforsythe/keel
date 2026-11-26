@@ -11,7 +11,7 @@ const URL_A = "https://net.example.test/a";
 
 function netEvents(ctx: Parameters<typeof observe>[0]): CtxEvent[] {
   const seen: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["net"], (e) => {
     if (e.kind === "net") seen.push(e);
   });
   return seen;

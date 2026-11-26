@@ -262,7 +262,7 @@ export function recording(ctx: Ctx, options: RecordOptions): Live {
     } else if (event.kind === "resource") append({ at, kind: "resource", id: event.id, state: event.state });
     // `save` is a server action's event: a session records the client's inputs and observations only.
   };
-  const unobserve = observe(ctx, onEvent);
+  const unobserve = observe(ctx, "*", onEvent);
 
   const live: Live = {
     note: onEvent,

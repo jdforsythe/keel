@@ -36,7 +36,7 @@ const page = (state: unknown) => {
   document.body.appendChild(host);
   const ctx = createCtx({ seed: 1, mode: "sim" });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   const el = (id: string): Element => {

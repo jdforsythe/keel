@@ -6,13 +6,15 @@ import { hubOf } from "./hubOf.ts";
 import { hubs } from "./hubs.ts";
 import { platformReport } from "./platformReport.ts";
 import { quietDepth } from "./quietDepth.ts";
+import { takes } from "./takes.ts";
+import { takesErrors } from "./takesErrors.ts";
 
 /**
  * Deliver `event` to every observer of `ctx`, synchronously, in registration order; a throw in one is dropped
  * (k.ctx Observers). A `nav` is kept as the ctx's current route even when nothing observes, and the first
  * `KEPT_ERRORS` `error` events after it are kept with it, each stamped `at` (`clock.now()`), so an observer added later gets them with their report time. A `fire` inside
- * `quiet` (kernel code moving the focus) is dropped. An `error` on a client ctx that no observer receives also goes to
- * the platform's report (`platformReport`, k.ctx Reports). Kernel producers only.
+ * `quiet` (kernel code moving the focus) is dropped. A `keel.unexpected` `error` that no observer naming `'error'` receives also
+ * goes to the platform's report (`platformReport`, k.ctx Reports): `reportError` on a client ctx, `console.error` on any other. Kernel producers only.
  */
 export function report(ctx: Ctx | undefined, event: CtxEvent): void {
   if (ctx === undefined) return;
@@ -27,16 +29,15 @@ export function report(ctx: Ctx | undefined, event: CtxEvent): void {
     if (kept.length < KEPT_ERRORS) kept.push({ ...event, at: ctx.clock.now() });
   }
   if (event.kind === "fire" && quietDepth.n > 0) return;
-  const fns = hubs.get(ctx)?.fns;
-  if (fns === undefined || fns.length === 0) {
-    // No observer received it: on a client ctx the platform's report does, so no error ends unseen (k.ctx Reports).
-    if (event.kind === "error" && clientCtxs.has(ctx)) platformReport(event.error.message);
-    return;
-  }
-  for (const fn of [...fns])
-    try {
-      fn(event);
-    } catch {
-      // Observing never changes app behavior (k.ctx Observers).
-    }
+  const fns = hubs.get(ctx)?.fns ?? [];
+  // No observer taking errors received it: the platform's report does, so no error ends unseen (k.ctx Reports).
+  if (event.kind === "error" && event.error.code === "keel.unexpected" && !fns.some(takesErrors))
+    platformReport(event.error.message, clientCtxs.has(ctx));
+  for (const o of [...fns])
+    if (takes(o, event))
+      try {
+        o.fn(event);
+      } catch {
+        // Observing never changes app behavior (k.ctx Observers).
+      }
 }

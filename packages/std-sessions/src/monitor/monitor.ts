@@ -40,8 +40,7 @@ export const monitor: { run(ctx: Ctx, signal: AbortSignal): Promise<void> } = {
           for (const [name, n] of Object.entries(add.tx)) counts.set(name, (counts.get(name) ?? 0) + n);
         }
       });
-    const stop = observe(ctx, (e) => {
-      if (e.kind !== "save") return;
+    const stop = observe(ctx, ["save"], (e) => {
       enqueue(() => countStore(ctx, e, counts));
     });
     try {

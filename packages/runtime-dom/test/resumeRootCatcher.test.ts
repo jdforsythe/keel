@@ -52,7 +52,7 @@ const islandOf = (i: number, bad: Signal<number>) => (): Node => {
 const observed = (): { ctx: ReturnType<typeof createCtx>; errors: () => CtxEvent[] } => {
   const ctx = createCtx({ mode: "sim", seed: SEED });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => void events.push(e));
+  observe(ctx, ["error"], (e) => void events.push(e));
   return { ctx, errors: () => events.filter((e) => e.kind === "error") };
 };
 
@@ -140,7 +140,7 @@ describe("an observer that throws on the error event", () => {
     document.body.innerHTML = islandHtml(0) + kState(["I0"]);
     const ctx = createCtx({ mode: "sim", seed: SEED });
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, ["error"], (e) => {
       if (e.kind !== "error") return;
       seen.push(e);
       throw new Error("observer boom");

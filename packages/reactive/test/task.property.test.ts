@@ -29,7 +29,7 @@ describe("task", () => {
         async (depth, handlerAt, at, rejects) => {
           const ctx = createCtx({ mode: "sim", seed: SEED });
           const events: string[] = [];
-          const stop = observe(ctx, (e) => {
+          const stop = observe(ctx, ["error"], (e) => {
             if (e.kind === "error") events.push(e.error.code);
           });
           const caught: number[] = [];

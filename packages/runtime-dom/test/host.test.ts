@@ -156,7 +156,7 @@ describe("host op", () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
     harnessed().add(ctx);
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => seen.push(e));
+    observe(ctx, "*", (e) => seen.push(e));
     const got: { at: number }[] = [];
     const r = root();
     let loads = 0;

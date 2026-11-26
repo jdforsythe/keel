@@ -71,7 +71,7 @@ export function drive(
     return own;
   };
   const watch = (c: Ctx): void => {
-    if (record) observe(c, (e) => note({ kind: "event", at: c.clock.now(), event: traceEvent(e, resourceId) }));
+    if (record) observe(c, "*", (e) => note({ kind: "event", at: c.clock.now(), event: traceEvent(e, resourceId) }));
   };
   /** Tasks' work in flight (k.reactive Tasks): named `task` when the budget runs out; the clock still moves for it. */
   const tasks = new Set<Promise<unknown>>();

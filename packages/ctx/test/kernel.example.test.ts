@@ -126,7 +126,7 @@ describe("browserCtx", () => {
   test("what is reported on it reaches the ctx's observers", () => {
     const ctx = createCtx({ mode: "sim", seed: 5 });
     const heard: CtxEvent[] = [];
-    observe(ctx, (e) => void heard.push(e));
+    observe(ctx, "*", (e) => void heard.push(e));
     report(browserCtx(ctx, { net: ctx.net }), online);
     expect(heard).toEqual([online]);
   });
@@ -151,7 +151,7 @@ describe("quiet", () => {
   test("mutes fire reports while it runs, nested too, and nothing else", () => {
     const ctx = createCtx({ mode: "sim", seed: 1 });
     const heard: CtxEvent[] = [];
-    observe(ctx, (e) => void heard.push(e));
+    observe(ctx, "*", (e) => void heard.push(e));
     const result = quiet(() => {
       report(ctx, fire);
       quiet(() => report(ctx, fire));
@@ -168,7 +168,7 @@ describe("quiet", () => {
   test("a throw inside ends the muting", () => {
     const ctx = createCtx({ mode: "sim", seed: 1 });
     const heard: CtxEvent[] = [];
-    observe(ctx, (e) => void heard.push(e));
+    observe(ctx, "*", (e) => void heard.push(e));
     const boom = new Error("boom");
     expect(
       thrown(() =>

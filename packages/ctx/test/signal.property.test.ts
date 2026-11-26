@@ -81,7 +81,7 @@ test("after its signal aborts a real ctx reports no further net event, and stays
   const owner = new AbortController();
   const ctx: Ctx = createCtx({ mode: "real", seed: SEED, signal: owner.signal });
   const seen: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["net"], (e) => {
     if (e.kind === "net") seen.push(e);
   });
   nav.onLine = false;

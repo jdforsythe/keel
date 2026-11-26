@@ -8,8 +8,7 @@ import type { Sink } from "./Sink.ts";
  */
 export function join(ctx: Ctx, hub: Hub, sink: Sink): () => void {
   hub.sinks.add(sink);
-  hub.stop ??= observe(ctx, (e) => {
-    if (e.kind !== "save") return;
+  hub.stop ??= observe(ctx, ["save"], (e) => {
     const reads = new Map<string, Promise<string | null>>();
     const read = (key: string): Promise<string | null> => {
       const hit = reads.get(key) ?? ctx.storage.get(key);

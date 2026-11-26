@@ -36,7 +36,7 @@ describe("saveStores", () => {
       }),
     );
     const events: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, ["save"], (e) => {
       if (e.kind === "save") events.push(e);
     });
     const commit = vi.spyOn(ctx.storage, "commit");

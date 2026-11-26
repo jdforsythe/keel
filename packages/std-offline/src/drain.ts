@@ -21,8 +21,8 @@ export function drain(ctx: Ctx, o: Outbox<object>, opts: { readonly owner: strin
   const c = configOf(o);
   // The caller's scope owns the drain: leaving it aborts the load and the first flush, and a failure reaches its Boundary.
   sc.onDispose(
-    observe(ctx, (e) => {
-      if (e.kind === "net" && e.online) sc.run(() => task(ctx, () => flush(ctx, c)));
+    observe(ctx, ["net"], (e) => {
+      if (e.online) sc.run(() => task(ctx, () => flush(ctx, c)));
     }),
   );
   // The scope's end also drops the retry pending on this ctx, and any the post in flight would arm.

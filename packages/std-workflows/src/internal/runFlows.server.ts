@@ -24,8 +24,8 @@ export async function runFlows(
     dirty = true;
     nap.abort();
   };
-  const stop = observe(ctx, (e) => {
-    if (e.kind === "save" && ids.has(e.store)) poke();
+  const stop = observe(ctx, ["save"], (e) => {
+    if (ids.has(e.store)) poke();
   });
   signal.addEventListener("abort", poke, { once: true });
   let sent = new Set<string>();

@@ -133,7 +133,7 @@ describe("events in a second copy", () => {
     );
     const ctx = createCtx({ mode: "sim", seed: 1 });
     const got: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, ["fire"], (e) => {
       if (e.kind === "fire") got.push(e);
     });
     const host = document.createElement("div");
@@ -163,7 +163,7 @@ describe("events in a second copy", () => {
     const T = ops.template("<p><button>go</button></p>");
     const ctx = createCtx({ mode: "sim", seed: 1 });
     const got: CtxEvent[] = [];
-    observe(ctx, (e) => void got.push(e));
+    observe(ctx, "*", (e) => void got.push(e));
     const host = document.createElement("div");
     document.body.append(host);
     const dispose = mount(() => ops.clone(T), host, { ctx });

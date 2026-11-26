@@ -63,7 +63,7 @@ async function run(
   });
   const ctx = createCtx({ mode: "sim", seed: SEED });
   const reported: string[] = [];
-  const stop = observe(ctx, (e: CtxEvent) => {
+  const stop = observe(ctx, ["error"], (e: CtxEvent) => {
     if (e.kind === "error") reported.push(e.error.message);
   });
   const router = createRouter(routes, { ctx, history: memoryHistory("/"), ...opts });

@@ -16,7 +16,7 @@ async function setup() {
   const base = createCtx({ mode: "sim", seed: 1337 });
   const ctx = { ...base, storage: mapStorage(map) };
   const saves: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["save"], (e) => {
     if (e.kind === "save") saves.push(e);
   });
   const counter = () => {

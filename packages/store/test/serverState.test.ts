@@ -40,7 +40,7 @@ describe("serverState", () => {
   it("restores from storage, gives one instance per factory per request, and saves an ok's changes with a save event", async () => {
     const ctx = createCtx({ mode: "sim", seed: 1 });
     const seen: CtxEvent[] = [];
-    const stop = observe(ctx, (e) => {
+    const stop = observe(ctx, ["save"], (e) => {
       if (e.kind === "save") seen.push(e);
     });
     const state = serverState(ctx);

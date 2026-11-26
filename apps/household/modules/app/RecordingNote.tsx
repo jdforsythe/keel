@@ -29,7 +29,7 @@ export default function RecordingNote(props: Infer<typeof Props>, ctx: Ctx) {
   let reported = 0;
   const sc = owner();
   if (recorder !== undefined) {
-    const stop = observe(ctx, () => {
+    const stop = observe(ctx, "*", () => {
       reported += 1;
       const now = reported;
       // After the report's own commit (an observer writes no signal while one runs): a task of the note's scope.

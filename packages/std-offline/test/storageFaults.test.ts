@@ -81,7 +81,7 @@ test("a throw in the flush that is not a storage write is the outbox task's fail
   process.on("unhandledRejection", (reason) => reasons.push(reason));
   const { o, sc } = declare();
   const errors: string[] = [];
-  const stop = observe(ctx, (e) => {
+  const stop = observe(ctx, ["error"], (e) => {
     if (e.kind === "error") errors.push(e.error.message);
   });
   try {

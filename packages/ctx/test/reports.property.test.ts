@@ -43,7 +43,7 @@ describe("k.ctx Reports", () => {
         for (const s of steps) {
           if (s.kind === "observe")
             stops.push(
-              observe(ctx, (e) => {
+              observe(ctx, ["error"], (e) => {
                 if (e.kind !== "error") return;
                 seen.set(e.error.message, (seen.get(e.error.message) ?? 0) + 1);
                 if (s.throws) throw new Error("observer");

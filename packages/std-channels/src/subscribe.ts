@@ -33,8 +33,8 @@ export function subscribe<P, M>(
   let wake = (): void => undefined;
   let back = false;
   let req = new AbortController();
-  const stop = observe(ctx, (e) => {
-    if (e.kind !== "net" || life.signal.aborted) return;
+  const stop = observe(ctx, ["net"], (e) => {
+    if (life.signal.aborted) return;
     if (e.online) {
       back = true;
       return wake();
