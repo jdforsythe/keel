@@ -4,6 +4,7 @@ import { findRouter } from "./findRouter.ts";
 import { formSeams } from "./formSeams.ts";
 import { isHref } from "./isHref.ts";
 import { personActs } from "./personActs.ts";
+import { reportRejection } from "./reportRejection.ts";
 import { returnOpenings } from "./returnOpenings.ts";
 import { shells } from "./shells.ts";
 
@@ -237,7 +238,7 @@ function listen(): void {
     const mine = taking(e, a.href);
     if (mine === null) return;
     e.preventDefault();
-    void request(mine.ctx, mine.shell, mine.href, PAGE);
+    reportRejection(mine.ctx, request(mine.ctx, mine.shell, mine.href, PAGE));
   });
   window.addEventListener("submit", (e) => {
     const form = e.target;
@@ -251,7 +252,11 @@ function listen(): void {
     for (const [k, v] of data) body.append(k, typeof v === "string" ? v : v.name);
     const seam = formSeams.get(form);
     seam?.setPending(true);
-    void request(mine.ctx, mine.shell, mine.href, PAGE, body.toString()).then(() => seam?.setPending(false));
+    // The form stays pending until the request settles, whether it answers or fails.
+    reportRejection(
+      mine.ctx,
+      request(mine.ctx, mine.shell, mine.href, PAGE, body.toString()).finally(() => seam?.setPending(false)),
+    );
   });
 }
 
@@ -278,7 +283,7 @@ export function mountRequests(
   shells.set(ctx, (url) => {
     const u = parsed(url, BASE);
     if (u === null || !under(shell, u.pathname)) return false;
-    void request(ctx, shell, `${u.pathname}${u.search}`, PAGE);
+    reportRejection(ctx, request(ctx, shell, `${u.pathname}${u.search}`, PAGE));
     return true;
   });
   listen();

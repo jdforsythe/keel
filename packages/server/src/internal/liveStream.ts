@@ -118,7 +118,18 @@ export function liveStream(r: Req, m: Match & { kind: "route" }, live: Loader, c
       stop();
       raw.signal.removeEventListener("abort", halt);
       sv.lifecycle.signal.removeEventListener("abort", halt);
-      void attempted(() => it?.return?.());
+      // The iterator's cleanup can wait on the step in flight, so the stream ends without awaiting it; what it throws
+      // is the loader's throw, logged as one.
+      const cleanupFailed = (thrown: unknown): void => {
+        const lead = `loader ${m.route.id} threw: `;
+        const message = lead + scrubbedCause(unexpectedOf(thrown), rq).data.cause;
+        sv.log?.write(diagLine(sv.log.format, scrubbedDiag({ code: "keel.unexpected", lead, message }, rq)));
+      };
+      try {
+        it?.return?.()?.then(undefined, cleanupFailed);
+      } catch (thrown) {
+        cleanupFailed(thrown);
+      }
       await beat;
       rq.scope.dispose();
     }

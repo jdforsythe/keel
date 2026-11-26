@@ -60,7 +60,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
     if (stopping) return;
     stopping = true;
     live.server?.close();
-    void (async () => {
+    const drained = async (): Promise<number> => {
       if (fault)
         await new Promise<void>((done) => {
           idle = done;
@@ -69,8 +69,13 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
         });
       const a = await closed(() => live.app?.close());
       const st = await closed(() => live.opened?.close?.());
-      process.exit(fault || !a || !st ? 1 : 0);
-    })();
+      return fault || !a || !st ? 1 : 0;
+    };
+    // The exit owns the drain: its code, or 1 if the drain itself fails.
+    drained().then(
+      (code) => process.exit(code),
+      () => process.exit(1),
+    );
   };
   let rejections = 0;
   let unhealthy = false;

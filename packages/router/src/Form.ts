@@ -117,11 +117,10 @@ export function Form(
     const shown = r !== null && !r.ok && (props.form === undefined || r.error.code !== "keel.fields") ? r.error : null;
     status.set(shown);
   };
-  const onSubmit = (e: Event): void => {
+  // Through the runtime's `on`: a rejected submit reaches the nearest Boundary, and the scope's end removes it.
+  on(el, "submit", (e) => {
     e.preventDefault();
-    void run();
-  };
-  el.addEventListener("submit", onSubmit);
-  scope(() => {}).onDispose(() => el.removeEventListener("submit", onSubmit));
+    return run();
+  });
   return el;
 }

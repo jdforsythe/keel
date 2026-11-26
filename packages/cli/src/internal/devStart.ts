@@ -102,8 +102,10 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
     );
   }
   for (const [signal, n] of STOPS) {
+    // The exit owns the close: it runs whether the dev server closes or fails to.
+    const exit = (): never => process.exit(128 + n);
     process.once(signal, () => {
-      void server.close().finally(() => process.exit(128 + n));
+      server.close().then(exit, exit);
     });
   }
   server.info(`\n  VITE v${server.version}  ready in ${Math.ceil(performance.now())} ms\n`);
