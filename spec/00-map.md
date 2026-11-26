@@ -8,9 +8,9 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 |-|-|-|-|
 | E100x | k.compiler, k.boundary, k.bundle, k.head, k.server-deps | E105x | k.cli, k.evidence, k.docs, k.review |
 | E110x | k.schema, k.formats, k.privacy, k.reveal, k.leave, k.privacy-reads | E115x | k.module, k.library, k.library-pack, k.server-deps |
-| E120x | k.reactive | E125x | k.runtime, k.resume, k.claim |
+| E120x | k.reactive, k.task | E125x | k.runtime, k.resume, k.claim |
 | E130x | k.store | E135x | k.scaffold, k.scaffold-shell, k.scaffold-service |
-| E140x | k.component, k.place | E145x | k.errors |
+| E140x | k.component, k.place | E145x | k.errors, k.failures |
 | E150x | k.router, k.contract, k.guards, k.prefix, k.api | E155x | k.server, k.topology, k.deploy, k.shell, k.compat, k.hosting, k.security, k.origins, k.user, k.mount |
 | E160x | k.ctx, k.sim, k.persist, k.data | E165x | k.services |
 | E170x | k.testing, k.model, k.prove, k.ledger, k.ledger-items | E175x | k.check, k.host, k.unsafe |
@@ -30,6 +30,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.schema | Schemas | conformance-covered | codecs |
 | k.formats | Format types | conformance-covered | brands |
 | k.reactive | Reactivity | implemented | signals |
+| k.task | Tasks | implemented | task |
 | k.store | Store, transactions | conformance-covered | log |
 | k.component | Components | conformance-covered | props |
 | k.compiler | Compiler, artifacts | conformance-covered | JSX |
@@ -50,6 +51,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.ctx | Capabilities | implemented | clock |
 | k.owner | Ctx owner | conformance-covered | dispose |
 | k.errors | Results, boundaries | implemented | Result |
+| k.failures | Failure ownership | implemented | E1456 |
 | k.check | Checker, diagnostics | conformance-covered | codes |
 | k.check-cache | Type cache | conformance-covered | reuse |
 | k.explain | Explanations | conformance-covered | text |

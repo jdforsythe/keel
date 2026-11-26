@@ -9,7 +9,7 @@ What `@keel/std-offline` (std.offline) does when a `ctx.storage` write rejects o
 
 **Errors.** An `offline.storage` or `offline.owner` err is `{ code, message, data: {} }`, its `message` the outbox `id`, never thrown text.
 
-**Other throws.** Only those storage faults become `offline.storage`. Any other throw in a flush releases it: the entries stay as they are in memory (an entry in hand stays `sending`, so this session never posts it again), each call waiting on the flush resolves `queued`, and the error fails the flush's task, which reports it to `ctx` as an `error` event (k.reactive Tasks). An `events: true` endpoint answers a stream no entry can settle on, so `outbox` throws E2652 for one.
+**Other throws.** Only those storage faults become `offline.storage`. Any other throw in a flush releases it: the entries stay as they are in memory (an entry in hand stays `sending`, so this session never posts it again), each call waiting on the flush resolves `queued`, and the error fails the flush's task, which reports it to `ctx` as an `error` event (k.task). An `events: true` endpoint answers a stream no entry can settle on, so `outbox` throws E2652 for one.
 
 **Rules.** None.
 

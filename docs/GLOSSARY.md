@@ -48,7 +48,7 @@ Canonical names. Changing one requires an RFC.
 - **law check**: with `law` on (the default under `keel test`), each run of `simulate` that passed runs a second time with its `SimRun` and the two traces are compared; traces that differ fail with E1729 (k.drive-law).
 - **type cache**: the results of `keel check`'s type pass kept across processes in `node_modules/.cache/keel/` (or `check()`'s `typeCache` folder), each entry keyed by content and used only when every file system question it recorded gets the same answer; it changes the time a run takes, never its output (k.check-cache).
 - **floating promise**: a promise no code awaits, returns, passes on or stores, or an async function given where its promise is dropped; `keel check` refuses it (E1456, k.errors).
-- **task**: browser work a scope owns, started with `task(ctx, work)`; disposing the scope aborts the work's signal, and its rejection goes where the scope's errors go (k.reactive Tasks).
+- **task**: browser work a scope owns, started with `task(ctx, work)`; disposing the scope aborts the work's signal, drops its result and stops nothing else, so work hands the signal on; its rejection goes where the scope's errors go (k.task).
 - **unhealthy**: a served instance's mark after 100 uncaught rejections; `/__keel/health` answers 503 so an orchestrator replaces it (k.deploy Health).
 
 subject: spec/ packages/*/package.json

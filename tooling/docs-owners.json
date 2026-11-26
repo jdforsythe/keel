@@ -9,6 +9,7 @@
     "k.errors",
     "k.escapes",
     "k.evidence",
+    "k.failures",
     "k.ledger",
     "k.ledger-items",
     "k.library",
@@ -26,7 +27,7 @@
   "@keel/compiler": ["k.bundle", "k.compiler"],
   "@keel/ctx": ["k.ctx", "k.data", "k.owner", "k.persist", "k.sim"],
   "@keel/forms": ["k.forms"],
-  "@keel/reactive": ["k.reactive"],
+  "@keel/reactive": ["k.reactive", "k.task"],
   "@keel/router": [
     "k.api",
     "k.contract",

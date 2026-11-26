@@ -20,6 +20,20 @@
 - The process listeners never throw. `/__keel/health` is a liveness signal.
 - Process and Health live in k.deploy; k.leave keeps what a request leaves.
 
+- One principle (k.failures): a failure is either handled by code that reads it or reaches an owner that reports it; no form discards one. Floating promises live in k.failures and tasks in k.task.
+- A `Handler`'s failed `Result` reaches its Boundary as a throw would. A `Result` returned where the callback's type drops it is E1453. E1452's and E1453's messages name a fix that keeps the failure seen.
+- E1456 also refuses:
+  - a scope's `onError` that does not read its error;
+  - a promise stored where nothing reads it;
+  - literal, `!` and `typeof` operands;
+  - async functions in arrays and on `on…` DOM properties;
+  - a project's type-parameter return;
+  - race losers.
+  Rejection handlers, `allSettled` and `any` are RFC 0242's E1452. This RFC merges with or after RFC 0242.
+- `observe(ctx, kinds, fn)`: only an observer naming `'error'` takes errors, and `'*'` takes none. Off a client ctx, an error no observer takes goes to `console.error`.
+- No task runs outside a page in a browser. Each process that evaluates app code without a page marks itself first, the evaluator of RFC 0251 among them. E1209 there is a record and exit 1, never a stack or a silent rejection.
+- Module evaluation is a call-graph rule at check. Unresolvable calls are left to the run-time refusal.
+- No owner across `await`: E1203 names `owner()` capture. Dispose aborts `signal` and drops the result. E1210 refuses awaiting work that ignores `signal`. Cancellation is `signal.reason`, or a `cause` chain that reaches it.
 **Alternatives.**
 - Exit on every rejection: one request restarts the server.
 - Exit past a cap in a window: the same switch at N requests.
@@ -32,8 +46,14 @@
 - Health only in std-health: an app that does not list it has no probe.
 - A request-owned task on a server: a second way to await, and a failure route no server log shows.
 
+- Refusing a `Handler` that returns a `Result`: an agent would hide the failure with `void` to pass check.
+- Inheriting the owner across `await`: a browser has no async context, so the guess would attach work to the wrong scope.
+- Every error after the abort counts as cancellation: a real failure would be discarded.
+- An untyped catch-all observer that takes errors: one feature watching `net` silenced every error.
 **Consequences.**
 - The A2 library fails the app's `keel check`. What check cannot see (a plain npm package's own code, a promise typed `any`, one stored and never read) costs a log line and counts toward the mark, not the service.
 - An instance can serve on with a library's stranded state until 100 rejections.
 - k.deploy is near its section limit.
 - ADR-0160's supervisor consequence holds for exceptions, and the generated compose file now provides that supervisor.
+- Every app observer names its kinds. std-offline's `drain` names `net`, and a reporter names `error`.
+- The map is at 1,658 of 1,660 tokens.

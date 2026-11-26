@@ -1,6 +1,6 @@
 # RFC 0245: a floating promise is refused at check; an unawaited rejection no longer stops the server
 
-Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be confirmed by the operator. Amends ADR-0160 C5. Amends k.errors (Floating promises, Rules, Conformance), k.deploy (Build, Deploy files, Process, Health, Rules, Conformance), k.leave (Process moves to k.deploy), k.server (Log, Conformance) and the map. New codes E1456 and E1594. Two glossary terms: floating promise, unhealthy. From the A2 end-user review (`tasks/p1/end-user-review.md`).
+Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be confirmed by the operator. Amends ADR-0160 C5. Amends k.errors (Floating promises, Rules, Conformance; floating promises move to the new k.failures), k.reactive (Tasks move to the new k.task), k.ctx (Observers, Reports), k.sim (net), k.deploy (Build, Deploy files, Process, Health, Rules, Conformance), k.leave (Process moves to k.deploy), k.server (Log, Conformance) and the map. New codes E1456, E1594 and E1210; new sections k.failures and k.task. Merges with or after RFC 0242. Two glossary terms: floating promise, unhealthy. From the A2 end-user review (`tasks/p1/end-user-review.md`).
 
 ## Decisions
 - D1: E1456, an error in `keel check`'s type pass: a promise that is an expression statement's value (`void` included), or an async function given where the type it meets drops its promise. It reads app code, `unsafe/` lifted ranges and installed Keel libraries. Fix: `await` in an `async` body.
@@ -16,6 +16,31 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D11: an error with no `onError` or Boundary goes to the ctx's `error` event; when no observer takes it, it also goes to `reportError`, or `console.error` where that is missing. No error the kernel takes in a browser ends unseen.
 - D12: E1456 also covers promise arrays, unread promise bindings, `await` operands' comma operands, method shorthand, listener unions, and a project's `() => unknown` parameter. The fix is offered only where it awaits the promise itself. A rejection handler counts only when it has a function type, and it is E1452's catch to judge.
 
+- D13 (last review): one principle, k.failures' first sentence: a failure is either handled by code that reads it or reaches an owner that reports it; no form discards one. Floating promises leave k.errors for a new section, k.failures, and Tasks leave k.reactive for k.task: both sections were at the 3,100-token section budget. The map takes the two rows, at 1,658 of 1,660.
+- D14: a `Handler` that returns a failed `Result` (or a promise of one) reaches its Boundary as a throw would: `keel.unexpected`, the error's `code` as the message, the handler's `data.at`; `ok` renders nothing. Refusing it with E1453 would teach an A2 author that `() => attempt(save)` is wrong for no reason they can see. It would also send an agent told to make check pass to `() => { void attempt(save) }`, which hides the failure. Reporting it makes the shortest passing form the visible one, with no new concept. Where the type a callback meets drops its return, a returned `Result` is E1453.
+- D15: E1452's message is `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, and E1453's is `Result discarded: narrow on r.ok and handle r.error`. The first fix each names keeps the failure seen.
+- D16: "reads" is defined once (k.failures Reading): the parameter is used as a call's argument or callee, returned, thrown, or assigned somewhere that is itself read. A scope's `onError` that does not read its error is E1456. Rejection handlers, `Promise.allSettled` and `Promise.any` are catches, so they belong to RFC 0242. Its E1452 (D4: no `unsafe` lift; D15: `.then(f, g)`, `allSettled`, `any`) refuses them wherever E1456 reads, so E1456 holds no rule for them.
+- D17: E1456 also covers:
+  - a promise stored in a collection or object that nothing reads (`push`, `unshift`, `splice`, `Map.set`, `Set.add` and `Object.assign` judge their receiver or target as a binding);
+  - array and object literal statements;
+  - the operand of `!`, `typeof` and `void`;
+  - a binding judged by its initializer's type, whatever its declared type;
+  - an async function as an array element;
+  - an async function assigned to an `on…` DOM property;
+  - a project's type-parameter return, which counts as `unknown` does;
+  - `Promise.race` operands that can reject and that nothing else awaits.
+  Nothing on the list is left to run time.
+- D18: `observe(ctx, kinds, fn)`, where `kinds` is a non-empty kind array or `'*'`, and `fn` is typed by the kinds. Only an observer that names `'error'` takes errors. `'*'` receives every event and takes none, so observing one kind never moves another. On any ctx but a client ctx, an error that no error-taking observer receives goes to `console.error` as one line. std-offline's `drain` observes `['net']`; std.sessions' monitor and recorder name `'error'`.
+- D19: no task runs outside a page in a browser. Every process that evaluates app code without a page marks itself before any app module evaluates: the server entries, dev's server entry, and the `keel` CLI before it loads app code. A marked process throws E1209 at `task` and never calls `work`. A command exits 1 with one E1209 record and no stack, and a server's startup prints the record and exits 1. The browser bundle carries the code only, and the message is added where a server, build or check reports it. RFC 0251 (lane-r-boundary, k.machine) moves check's and build's evaluations into a sandboxed evaluator. Its child process marks itself at start and returns the E1209 record as it returns E1179, so the rule names the evaluation, not the process, and holds in both worlds.
+- D20: "runs as the module evaluates" is a call-graph rule (k.task At evaluation): top level, static blocks and fields, top-level `await`, IIFEs, function arguments, same-file declarations called, `new`-ed or read through a getter, default parameters, and imports followed to any depth through static value imports. A call check cannot resolve to one declaration is left to the run-time refusal. E1209 at check covers every deployable's `routes.ts`, a `client` one's included, since a client build evaluates it. Page-life work starts in the client entry.
+- D21: no owner across `await`. A browser has no async context to carry one (RFC 0242 D11), and a guess would attach work to a scope the author did not mean. E1203's message names the fix: `const o = owner()` before the first `await`, then `o.run(() => task(ctx, work))`. RFC 0242 builds the check form, E1203 at a call after an `await`. This RFC builds the message for `task`.
+- D22: on dispose the kernel aborts `signal`, drops the resolved value, reports per D23, and leaves later writes to disposed nodes. It cannot stop running code. E1210 refuses task work that awaits without reading `signal`.
+- D23: cancellation is a rejection, after the abort, whose reason is `signal.reason` or an error whose `cause` chain (8 deep) reaches it. Any other error after the abort is reported. Counting every error after the abort as cancellation would discard real failures, against D13.
+- D24:
+  - The sim net honours a request's `signal`.
+  - A task runs once after `resume` claims its island.
+  - No task test waits real time.
+  - The E1209 and E1456 explain texts name the new forms.
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
 
@@ -271,6 +296,13 @@ Applied in this commit.
 - From the builder: k.ctx Reports names the client ctx as the very ctx given to `mount` or `resume`; the first k.errors Floating promises clause lists a binding that is read (`const p = save(); use(p)`) as not floating; k.reactive Tasks gives every task report `data.at` `""`.
 - std.shells: aborting a `net.fetch` request, before its headers or at any point of its body, read or not, cancels the native request once while it is in flight, and the driver removes each listener it added once.
 - From the review: k.reactive Tasks (browser only, E1209, errors after disposal and from a throwing `onError`, the report form) and four clauses; k.ctx (to `implemented`) a Reports paragraph and one clause; k.errors Floating promises rewritten (promise arrays, unread bindings, `await` operands, method shorthand, listener unions, `unknown` in a project's parameter type, the handler's function type, the fix's limit), E1453 for an unread `Result` binding, Boundaries' late rejection, three clauses; k.deploy the listeners never throw, health is liveness, one clause.
+- From the last review: k.failures (new, `implemented`) holds Principle, Reading, Floating promises (rules 1 to 5), Results given to callbacks, Handlers, Scope, Rules and 19 clauses. Nine of the clauses come from k.errors (#1 to #9, amended), and ten are new (#10 to #19).
+- k.errors: Floating promises becomes the principle and a pointer. Boundaries takes a handler's failed `Result`. Rules gives E1452's and E1453's new messages, and E1453 adds a `Result` returned where it is dropped. Its nine floating-promise clauses move out.
+- k.task (new, `implemented`) holds Task, Failures, Stopping, Owners, Where it runs, At evaluation, Hydration, Simulated time, Rules (E1203, E1210, E1209) and 19 clauses. Eight of the clauses come from k.reactive (#1 to #8, #3 amended), and eleven are new (#9 to #19).
+- k.reactive: Tasks becomes a pointer, the E1209 rule cites k.task, and its eight task clauses move out.
+- k.ctx: Observers takes `kinds`. Reports gains the error-taking rule and the non-client `console.error` line. One clause is amended and three are new, and the `'*'` form is in the first clause.
+- k.sim: net honours `signal`; two clauses.
+- std.outbox: cites k.task. The map gains rows k.task and k.failures, with E120x and E145x naming them. The glossary's task says what dispose guarantees.
 - Glossary: floating promise, task, unhealthy.
 
 ## Conformance diff
@@ -289,13 +321,28 @@ By the `conformance-writer`, from the spec text.
 - **Reversed:** the k.reactive clause "A rejection of a task's work after its scope is disposed reaches no `onError`, no Boundary and no observer" becomes a report to the ctx.
 - `packages/cli/conformance/hosting-peer-binding.test.ts` and `packages/compiler/conformance/e1011-client-service-map.test.ts`: the unread promise binding awaits its call.
 
+- From the last review: the conformance-writer re-cites the moved clauses, which the ledger keys by section and text:
+  - the E1456 tests (`errors-E1456-floating.test.ts`, `errors-E1456-handler.test.ts`, `errors-E1453-unread-binding.test.ts`, `fix-diffs.test.ts`, `fixture-per-code.test.ts`) cite k.failures;
+  - `reactive-task.test.ts` and the server and testing task cases cite k.task.
+- New in `packages/check/conformance/`: k.failures #10 to #15, #17 to #19, and k.task #9, #10, #14 (the check half) and #15. Also new: the `keel explain` text of E1456 and E1209.
+- New in `packages/runtime-dom/conformance/`: k.failures #16, a handler's `Result`.
+- New in `packages/reactive/conformance/`: k.task #3 (amended), #14 (the run half), #16 and #17 (with `resume`). #13 is the bundle text, read from the built browser file.
+- New in `packages/cli/conformance/` or `packages/server/conformance/`: k.task #11 (each build target and `keel dev`, over a fixture) and #12 (startup).
+- New in `packages/testing/conformance/`: k.task #18 and the k.sim `signal` clauses.
+- New in `packages/ctx/conformance/` and `runtime-dom/ctx-reports.test.ts`: the k.ctx clauses. That file's existing `observe(ctx, fn)` calls take `['error']` or `'*'`.
+- **Reversed:** k.failures #6 and #9. `save().catch(() => {})` no longer passes as a catch with no E1456; it must read `e`. `.catch(h)` in an `unsafe` range is E1452.
+- Waiting on RFC 0242 (lane-r-defect) for E1452 in libraries and `unsafe` ranges, `.then(f, g)`, `allSettled` and `any`:
+  - k.failures #9 (the `unsafe` catch) and #10;
+  - k.task #14's check half, E1203 after `await`.
+  This lane merges with or after RFC 0242. Every other clause is this lane's.
 ## Migration
 None. No app is released. The build fixes every E1456 in `apps/*`, `examples/*` and `tooling/fixtures/*`.
 
 ## Token impact
 - k.errors grows by about 1,200 tokens, to about 2,750; k.reactive by about 615, to about 2,100; k.aria, k.roles, std.headless and std.tables by about 130, 10, 110 and 60. k.deploy grows by about 1,130, to about 3,020 of 3,100. Its next growth needs a split, and Process and Health are the part to split off. k.leave shrinks by about 310. k.server grows by about 190.
 - Map: two owners fewer, statuses shorter; `docs.map` stays within 1,690.
-- `keel explain E1456` and `E1594`: one catalog entry each, under 300 tokens.
+- `keel explain E1456` and `E1594`: one catalog entry each, under 300 tokens. E1210: one more.
+- Last review: k.failures about 2,930 and k.task about 2,760 tokens. k.errors falls to about 2,350, k.reactive to about 1,520, k.ctx rises to about 2,730 and k.sim to about 2,130. The map rises to 1,658 of 1,660, so its next row needs a trim. The keel-client skill is at 3,169 of 3,170 and cannot take the signal sentence, so that sentence is in the glossary.
 
 ## Build plan
 1. This commit: RFC, ADR, spec text. 2. `conformance-writer`: the clauses above. 3. Build, by package:
