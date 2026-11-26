@@ -16,6 +16,7 @@ import { isAt } from "./isAt.ts";
 import { jsonResponse } from "./jsonResponse.ts";
 import { nearestErrorElement } from "./nearestErrorElement.ts";
 import { renderChain } from "./renderChain.ts";
+import { renderDiags } from "./renderDiags.ts";
 import { runLoaders } from "./runLoaders.ts";
 import { scrubbedError } from "./scrubbedError.ts";
 import { statusOf } from "./statusOf.ts";
@@ -30,6 +31,7 @@ import { withoutPasswords } from "./withoutPasswords.ts";
  * field summary before the route component, the submitted values and errors in the `<Form>` that posted them, `form` in `#k-state` less the keys the page renders as password
  * inputs, none when an errorElement renders instead or rendering threw) apply. `#k-state` also carries the served `route`
  * (`{ id, path, href, params, search }`, encoded) and, when a loader failed, its `error` (`code`, `data.at` only).
+ * Each throw of a level's component or errorElement adds its `render <id> threw: ` diag (`renderDiags`, k.server Log).
  */
 export async function page(
   r: Req,
@@ -70,6 +72,7 @@ export async function page(
   // The rejected post goes to the `<Form>` that posted it (its `action` and method), so its controls render the
   // submitted values and errors (k.forms Submit); the render is synchronous, the slot cleared after it.
   const posted = submission === null || shown !== null ? null : { ...submission, href: m.url };
+  const throws: { readonly route: string; readonly thrown: unknown }[] = [];
   const rendered = attempted(() =>
     inRequest(r.rq, () =>
       withServedForm(posted, () =>
@@ -83,10 +86,12 @@ export async function page(
           prepend: (html) => (submission === null || shown !== null ? "" : fieldSummary(submission, html)),
           ctx: r.sv.ctx,
           publicize,
+          threw: (route, thrown) => void throws.push({ route, thrown }),
         }),
       ),
     ),
   );
+  diags.push(...renderDiags(r, throws));
   // The served route, for the resume entry to report as the ctx's first `nav` (k.runtime).
   const route = { id, path: def.path ?? "", href: m.url, params, search };
   // A failed loader's error as the resume entry reports it (k.runtime): its code and `data.at`, nothing the page's

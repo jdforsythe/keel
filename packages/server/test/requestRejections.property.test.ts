@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-// k.leave Process, k.server Log: wherever in a request's life a failure lands (its loader, action, guard, API route,
+// k.deploy Process, k.server Log: wherever in a request's life a failure lands (its loader, action, guard, API route,
 // live stream or component's render; before any await, after some microtasks, or after a timer), an awaited one fails only that
 // request and reaches no process listener, and a floating one is exactly one E1577 `unhandledRejection` record naming
-// the route it ran in, with no thrown text, and one call of the drain; either way the request
+// the route it ran in, with no thrown text, counted with no drain; either way the request
 // after it answers 200, no response body holds the failure's text, and no record holds the `.pii()` value an action was posted. Seed 1337.
 import fc from "fast-check";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -48,11 +48,12 @@ describe("a failure at an arbitrary point of a request's life", () => {
               kind: "diag",
               code: "E1577",
               message: `uncaught rejection in work of route ${FLOATING[target]}`,
-              see: "k.server",
+              see: "k.deploy",
               frames: [],
             },
           ]);
-          expect(side.stops()).toBe(1);
+          expect(side.stops()).toBe(0);
+          expect(side.rejections()).toBe(1);
         } else {
           expect(res.status).toBe(target === "live" ? 200 : 500);
           expect(side.seen).toEqual([]);

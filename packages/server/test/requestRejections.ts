@@ -1,8 +1,8 @@
-// The app and process harness of requestRejections.test.ts and requestRejections.property.test.ts (k.leave Process,
+// The app and process harness of requestRejections.test.ts and requestRejections.property.test.ts (k.deploy Process,
 // k.server Log): an app whose loader, action, guard, API route, live stream and component each fail at a chosen point
 // of the request's life, a recorder in place of the process's `uncaughtException` and `unhandledRejection` listeners
 // that hands each event to the production entry's own listeners (`onUncaught`, with a counting `then` in place of the
-// drain), and a contact value posted as `.pii()` input that the failures carry in their thrown text.
+// drain and the rejection count), and a contact value posted as `.pii()` input that the failures carry in their thrown text.
 import { createCtx } from "@keel/ctx";
 import { action, guard, loader, manifest, routeTable } from "@keel/router";
 import { contract } from "@keel/router/contract";
@@ -58,15 +58,19 @@ export function floatAt(when: When): void {
  * The process side: the production entry's listeners (`onUncaught`, json format, not dev) installed once and taken
  * off the process, and `swap()`, which puts a recorder in place of every listener of the two events (the test
  * runner's own too) until `restore()`. Each event the recorder sees goes to the entry's listener; `stops` counts the
- * entry's `then` (in `server.mjs`, the drain and exit 1).
+ * entry's `then` for an exception (in `server.mjs`, the drain and exit 1) and `rejections` its `then` for a rejection
+ * (the count toward the unhealthy mark; the process serves on).
  */
 export function processSide() {
   const records: string[] = [];
   const seen: Event[] = [];
   let stops = 0;
+  let rejections = 0;
   const before = new Map(EVENTS.map((e) => [e, listenersOf(e)]));
-  onUncaught({ format: "json", write: (l) => void records.push(l) }, "/srv/app/artifacts", false, () => {
-    stops++;
+  // The production entry drains on an exception and counts a rejection (k.deploy Process): `stops` and `rejections`.
+  onUncaught({ format: "json", write: (l) => void records.push(l) }, "/srv/app/artifacts", false, (kind) => {
+    if (kind === "exception") stops++;
+    else rejections++;
   });
   const entry = new Map<Event, Fn>();
   for (const event of EVENTS)
@@ -86,6 +90,7 @@ export function processSide() {
     records,
     seen,
     stops: () => stops,
+    rejections: () => rejections,
     installed: () => entry.size,
     swap(): void {
       saved = new Map(EVENTS.map((e) => [e, listenersOf(e)]));
@@ -106,6 +111,7 @@ export function processSide() {
       records.length = 0;
       seen.length = 0;
       stops = 0;
+      rejections = 0;
     },
   };
 }

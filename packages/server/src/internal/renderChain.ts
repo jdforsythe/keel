@@ -8,6 +8,7 @@ import { attempted } from "./attempted.ts";
 import { escapeHtml } from "./escapeHtml.ts";
 import { htmlToNode } from "./htmlToNode.ts";
 import { islandIn } from "./islandIn.ts";
+import { rawThrown } from "./rawThrown.ts";
 import { renderUnit } from "./renderUnit.ts";
 import { toHtml } from "./toHtml.ts";
 
@@ -27,7 +28,7 @@ const defaultError = (e: KeelError<string, unknown>): string =>
  * (`data-k`) element outside nested levels' islands, however it was built (template or base element), is an island: it gets
  * `data-k-island="<routeId>"` and its props go to `islands` (k.runtime resume markup). `eager` is whether a level's
  * render placed an element made before the op placing it (E1257, k.claim Server). `touched` holds the ids of the stores
- * island levels' renders created, looked up or read.
+ * island levels' renders created, looked up or read. `threw` is told of each level's throw with its route id.
  */
 export function renderChain(input: ChainInput): Rendered {
   const { chain, failure, ctx } = input;
@@ -35,13 +36,26 @@ export function renderChain(input: ChainInput): Rendered {
   const touched = new Set<string>();
   let caught: KeelError<string, unknown> | null = null;
   const seen = { eager: false, nothing: false };
+  // A level's throw is told at that level: a child level renders before its parent's unit, outside it.
+  const told = <T>(route: string, render: () => T): T => {
+    try {
+      return render();
+    } catch (thrown) {
+      input.threw?.(
+        route,
+        typeof thrown === "object" && thrown !== null && rawThrown.has(thrown) ? rawThrown.get(thrown) : thrown,
+      );
+      throw thrown;
+    }
+  };
 
   const errorAt = (i: number, error: KeelError<string, unknown>): string => {
     const el = chain[i]?.def;
     const shown = input.publicize(error);
     const make = el?.errorElement;
     // A render unit, as for components: a compiled errorElement's bindings need a mount context.
-    return make === undefined ? defaultError(shown) : toHtml(renderUnit(() => make({ error: shown }, ctx), ctx, seen));
+    if (make === undefined) return defaultError(shown);
+    return toHtml(told(chain[i]?.id ?? "", () => renderUnit(() => make({ error: shown }, ctx), ctx, seen)));
   };
 
   const componentAt = (i: number, lvl: Level): string => {
@@ -65,7 +79,9 @@ export function renderChain(input: ChainInput): Rendered {
     storeReads.note = (id) => used.add(id);
     let out: ReturnType<typeof renderUnit>;
     try {
-      out = renderUnit(() => lvl.def.component?.(last ? base : { ...base, children }, ctx) ?? "", ctx, seen);
+      out = told(lvl.id, () =>
+        renderUnit(() => lvl.def.component?.(last ? base : { ...base, children }, ctx) ?? "", ctx, seen),
+      );
     } finally {
       storeReads.note = null;
     }

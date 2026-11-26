@@ -19,4 +19,6 @@ export type ChainInput = {
   readonly ctx: Ctx;
   /** The error as it may leave the server (production scrubs `keel.unexpected`). */
   readonly publicize: (e: KeelError<string, unknown>) => KeelError<string, unknown>;
+  /** Told of each throw of a level's component or errorElement, with that level's route id, before it propagates. */
+  readonly threw?: (route: string, thrown: unknown) => void;
 };

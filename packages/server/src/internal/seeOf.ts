@@ -25,10 +25,12 @@ const MOVED: ReadonlyMap<string, string> = new Map([
   ["E1406", "k.place"],
   ["E1508", "k.guards"],
   ["E1558", "k.topology"],
+  ["E1577", "k.deploy"],
+  ["E1594", "k.deploy"],
 ]);
 
 /**
- * The spec section owning a kernel diagnostic `code` (`E1508` -> `k.guards`, `E1558` -> `k.topology`); `k.server` for
+ * The spec section owning a kernel diagnostic `code` (`E1508` -> `k.guards`, `E1577` -> `k.deploy`); `k.server` for
  * any other code.
  */
 export function seeOf(code: string): string {

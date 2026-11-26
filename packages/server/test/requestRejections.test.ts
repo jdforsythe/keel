@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-// k.leave Process, k.server Log, k.privacy Server log: a failure the server awaits (a loader, an action, a guard, an
+// k.deploy Process, k.server Log, k.privacy Server log: a failure the server awaits (a loader, an action, a guard, an
 // API route, a live stream in flight, a component's render) fails that request (500, or the stream's error event and
 // its close), reaches neither process listener, logs no `.pii()` input of the request, and the next request answers 200. A floating
 // rejection nobody awaits (a library's component or loader) is the process's `unhandledRejection`: the production
-// entry writes one E1577 json `diag` naming the route it ran in, with no thrown text, and calls its drain (in
-// `server.mjs`, exit 1 after the requests in flight); the request it ran in answers as it would have. Seed 1337.
+// entry writes one E1577 json `diag` naming the route it ran in, with no thrown text, and counts it without a drain
+// (`server.mjs` serves on); the request it ran in answers as it would have. Seed 1337.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CONTACT, SITES, failingApp, processSide, requestTo, settled } from "./requestRejections.ts";
 
@@ -45,15 +45,14 @@ describe("a failure the server awaits", () => {
         if (site === "action") expect(lines.join("\n")).not.toContain(CONTACT);
         for (const r of records) expect(r).toMatchObject({ kind: expect.stringMatching(/^(req|diag)$/) });
         expect(records).toContainEqual(expect.objectContaining({ kind: "req", status: site === "live" ? 200 : 500 }));
-        // A component's throw renders the error page; the others write one `keel.unexpected` diag with their lead.
-        if (site !== "component")
-          expect(records).toContainEqual(
-            expect.objectContaining({
-              kind: "diag",
-              code: "keel.unexpected",
-              message: expect.stringMatching(/^(loader|action|guard) (api|app)\.\w+ threw: /),
-            }),
-          );
+        // Each writes one `keel.unexpected` diag with its lead; a component's is its render's (k.server Log).
+        expect(records).toContainEqual(
+          expect.objectContaining({
+            kind: "diag",
+            code: "keel.unexpected",
+            message: expect.stringMatching(/^(loader|action|guard|render) (api|app)\.\w+ threw: /),
+          }),
+        );
       });
 });
 
@@ -62,7 +61,7 @@ describe("a floating rejection nobody awaits", () => {
     ["floating-page", "app.f"],
     ["floating-api", "api.f"],
   ] as const)
-    it(`${route}: one E1577 naming the route, no thrown text, the drain called once; the request answers 200`, async () => {
+    it(`${route}: one E1577 naming the route, no thrown text, counted and no drain; the request answers 200`, async () => {
       const { app, lines } = await failingApp({ kind: "ticks", n: 2 });
       const res = await app.fetch(requestTo(site));
       expect(res.status).toBe(200);
@@ -75,11 +74,12 @@ describe("a floating rejection nobody awaits", () => {
           kind: "diag",
           code: "E1577",
           message: `uncaught rejection in work of route ${route}`,
-          see: "k.server",
+          see: "k.deploy",
           frames: [],
         },
       ]);
-      expect(side.stops()).toBe(1);
+      expect(side.stops()).toBe(0);
+      expect(side.rejections()).toBe(1);
       expect([...side.records, ...lines].join("\n")).not.toContain(CONTACT);
       expect([...side.records, ...lines].join("\n")).not.toContain("refused");
     });
@@ -88,8 +88,9 @@ describe("a floating rejection nobody awaits", () => {
     void Promise.reject(new Error(`refused ${CONTACT}`));
     await settled();
     expect(parsed(side.records)).toEqual([
-      { kind: "diag", code: "E1577", message: "uncaught rejection in work of route -", see: "k.server", frames: [] },
+      { kind: "diag", code: "E1577", message: "uncaught rejection in work of route -", see: "k.deploy", frames: [] },
     ]);
-    expect(side.stops()).toBe(1);
+    expect(side.stops()).toBe(0);
+    expect(side.rejections()).toBe(1);
   });
 });

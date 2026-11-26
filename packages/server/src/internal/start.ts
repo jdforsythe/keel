@@ -7,7 +7,9 @@ import { createApp } from "@keel/server";
 import { onUncaught } from "@keel/server/internal/onUncaught";
 import type { StartOptions } from "../types/StartOptions.ts";
 import { DeployEnv } from "./DeployEnv.ts";
+import { UNHEALTHY_AFTER } from "./UNHEALTHY_AFTER.ts";
 import { diagLine } from "./diagLine.ts";
+import { health } from "./health.ts";
 
 const line = (text: string): void => {
   process.stdout.write(`${text}\n`);
@@ -22,9 +24,10 @@ const line = (text: string): void => {
  * `KEEL_DATABASE_URL` when given (k.deploy Storage; a std.db E2152 or E2153 prints that diag and exits 1), and on
  * SIGTERM or SIGINT stops listening, awaits `close()`, then the driver's `close()`, and exits 0, or 1 when either rejects (nothing is printed);
  * a second signal during shutdown does nothing. Every `uncaughtException` and `unhandledRejection` prints one E1577
- * `diag` with none of the thrown text (`onUncaught`, k.leave Process); the first then stops listening, lets requests in
- * flight finish for at most 10,000 ms, awaits `close()` and the driver's `close()`, and exits 1; a later one prints its
- * record only.
+ * `diag` with none of the thrown text (`onUncaught`, k.deploy Process). The first exception then stops listening, lets
+ * requests in flight finish for at most 10,000 ms, awaits `close()` and the driver's `close()`, and exits 1; a later
+ * one prints its record only. A rejection is counted and the process serves on; the 100th since start prints one E1594
+ * and marks the instance unhealthy until it exits. `/__keel/health` (`health`) is answered before `app.fetch`.
  */
 export async function start(o: StartOptions, node = process.versions.node): Promise<void> {
   const peers = Object.keys(o.topology).filter((n) => n !== o.deployable && o.topology[n]?.adapter === "node");
@@ -69,7 +72,17 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
       process.exit(fault || !a || !st ? 1 : 0);
     })();
   };
-  onUncaught({ format, write: line }, o.dir, false, () => stop(true));
+  let rejections = 0;
+  let unhealthy = false;
+  onUncaught({ format, write: line }, o.dir, false, (kind) => {
+    if (kind === "exception") stop(true);
+    else if (++rejections === UNHEALTHY_AFTER) {
+      unhealthy = true;
+      line(
+        diagLine(format, { code: "E1594", message: `instance unhealthy after ${UNHEALTHY_AFTER} uncaught rejections` }),
+      );
+    }
+  });
   const fail = (message: string, code = "E1560"): never => {
     line(diagLine(format, { code, message }));
     return process.exit(1);
@@ -116,7 +129,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
   });
   live.app = app;
   const port = env.value.PORT ?? 8080;
-  const srv = serve({ fetch: app.fetch, port }, (a) => {
+  const srv = serve({ fetch: (request) => health(request, unhealthy) ?? app.fetch(request), port }, (a) => {
     line(json ? JSON.stringify({ kind: "summary", name: "listen", port: a.port }) : `ok listening on port ${a.port}`);
   });
   live.server = srv;

@@ -9,11 +9,11 @@ let installed = false;
 const REMOVE = Symbol.for("keel.server.onUncaught.remove");
 
 /**
- * Installs, once per process, the `uncaughtException` and `unhandledRejection` listeners of a served process (k.leave
+ * Installs, once per process, the `uncaughtException` and `unhandledRejection` listeners of a served process (k.deploy
  * Process): each writes one E1577 `diag`, `uncaught <exception|rejection> in work of route <id>`, the route of the
  * request whose async context the failing work ran in (`serving`), else `-`, with the error's app `frames` read against
  * `artifacts`; with `dev` the thrown text follows, scrubbed of that request's values and cut (k.serverlog). Then it
- * calls `then`. The production entry (`start`) and the `keel dev` module call it; `createApp` never does.
+ * calls `then` with the kind. The production entry (`start`) and the `keel dev` module call it; `createApp` never does.
  *
  * `keel dev` can evaluate the server graph again in one process (a dev server restart, a linked package's edit): that
  * copy of this module removes the listeners of the copy before it and installs its own, which read its own `serving`,
@@ -23,7 +23,7 @@ export function onUncaught(
   log: { readonly format: "compact" | "json"; readonly write: (line: string) => void },
   artifacts: string,
   dev: boolean,
-  then: () => void,
+  then: (kind: "exception" | "rejection") => void,
 ): void {
   if (installed) return;
   installed = true;
@@ -36,7 +36,7 @@ export function onUncaught(
     const message = dev ? `${lead}: ${unexpectedOf(e).data.cause}` : lead;
     const d = { code: "E1577", lead, message, frames: frames(e) };
     log.write(diagLine(log.format, scrubbedDiag(d, rq ?? { pii: new Set(), secrets: new Set() })));
-    then();
+    then(kind);
   };
   const [exception, rejection] = [listen("exception"), listen("rejection")];
   process.on("uncaughtException", exception);

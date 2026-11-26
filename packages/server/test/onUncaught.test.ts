@@ -1,4 +1,4 @@
-// onUncaught (k.leave Process): the two process listeners write one E1577 `diag` each, the route of the request the
+// onUncaught (k.deploy Process): the two process listeners write one E1577 `diag` each and call `then` with the kind, the route of the request the
 // failing work ran in, `-` outside one, the thrown text only with `dev`, scrubbed of the request's values; the listeners
 // are installed once per process, and a second copy of the module takes the first copy's place. Each case loads a fresh copy of the module so the once-flag starts unset, and calls
 // the listeners it added directly (emitting the process event would reach the test runner's own handlers).
@@ -23,12 +23,14 @@ async function install(opts: { format?: "compact" | "json"; dev?: boolean } = {}
   const before = new Map(EVENTS.map((e) => [e, listenersOf(e)]));
   const lines: string[] = [];
   let thens = 0;
+  const kinds: string[] = [];
   onUncaught(
     { format: opts.format ?? "compact", write: (l) => lines.push(l) },
     `${ROOT}/artifacts`,
     opts.dev ?? false,
-    () => {
+    (kind) => {
       thens++;
+      kinds.push(kind);
     },
   );
   const fresh = new Map<string, Listener>();
@@ -38,7 +40,7 @@ async function install(opts: { format?: "compact" | "json"; dev?: boolean } = {}
         fresh.set(event, (e) => Reflect.apply(fn, process, [e]));
         drop(event, fn);
       }
-  return { lines, thens: () => thens, fresh, serving };
+  return { lines, thens: () => thens, kinds: () => kinds, fresh, serving };
 }
 
 describe("onUncaught", () => {
@@ -93,18 +95,20 @@ describe("onUncaught", () => {
     }
   });
 
-  it("writes `uncaught exception in work of route -` outside a request, then calls then once", async () => {
-    const { lines, thens, fresh } = await install();
+  it("writes `uncaught exception in work of route -` outside a request, then calls then once with `exception`", async () => {
+    const { lines, thens, kinds, fresh } = await install();
     fresh.get("uncaughtException")?.(new Error("boom"));
     expect(lines).toEqual(["E1577 uncaught exception in work of route -"]);
     expect(thens()).toBe(1);
+    expect(kinds()).toEqual(["exception"]);
   });
 
   it("writes `uncaught rejection ...` for an unhandled rejection", async () => {
-    const { lines, thens, fresh } = await install();
+    const { lines, thens, kinds, fresh } = await install();
     fresh.get("unhandledRejection")?.(new Error("boom"));
     expect(lines).toEqual(["E1577 uncaught rejection in work of route -"]);
     expect(thens()).toBe(1);
+    expect(kinds()).toEqual(["rejection"]);
   });
 
   it("names the route of the request the failing work ran in", async () => {
@@ -147,7 +151,7 @@ describe("onUncaught", () => {
       kind: "diag",
       code: "E1577",
       message: "uncaught exception in work of route -",
-      see: "k.server",
+      see: "k.deploy",
       frames: ["src/app.ts:3:4"],
     });
   });
