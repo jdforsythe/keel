@@ -1,10 +1,11 @@
 import { setImmediate } from "node:timers";
 // @vitest-environment happy-dom
-// k.ctx, Reports "No error the kernel takes in a browser ends with neither an observer nor the platform's report. A `keel.unexpected` `error` event on a client ctx (one `mount`, `resume` or a native shell's entry builds) that no observer receives as it is reported also goes, at once, to `globalThis.reportError` with an `Error` whose message is the event's `message`, or to `console.error` as one line `keel.unexpected <message>` where `reportError` is not a function, so the console and the page's monitoring see it; an observer added later still receives it (Observers). The router's unawaited work, a handler's rejection after its Boundary is gone (k.errors) and a task's error (k.reactive Tasks) are such events. A test asserts the invariant by observing the ctx and replacing `globalThis.reportError`: each error reaches exactly one of them."
+// k.ctx, Reports "No error the kernel takes in a browser ends with neither an observer nor the platform's report. A `keel.unexpected` `error` event on a client ctx (the very ctx given to `mount` or `resume`, a native shell's entry's among them) that no observer receives as it is reported also goes, at once, to `globalThis.reportError` with an `Error` whose message is the event's `message`, or to `console.error` as one line `keel.unexpected <message>` where `reportError` is not a function, so the console and the page's monitoring see it; an observer added later still receives it (Observers). The router's unawaited work, a handler's rejection after its Boundary is gone (k.errors) and a task's error (k.reactive Tasks) are such events. A test asserts the invariant by observing the ctx and replacing `globalThis.reportError`: each error reaches exactly one of them."
 // Spec: k.ctx, clause "On a client ctx with no observer, a task's rejection with `Error('x')` in a scope with no `onError` calls `globalThis.reportError` once with an `Error` whose message is `Error: x`; with an observer, the observer gets the `error` event and `reportError` is not called; where `globalThis.reportError` is not a function, `console.error` gets one line `keel.unexpected Error: x`."
 // k.errors, Boundaries "A handler's promise that rejects after its Boundary is disposed is reported to the ctx as the root Boundary reports (k.ctx Reports), with no fallback."
 // Seed: 1337 (fc.assert below). This file is in runtime-dom because the client ctx is one `mount` builds from the ctx it is given and the invariant ranges over a handler's rejection too; @keel/ctx's own folder cannot import `mount`.
-// ASSUMPTION (spec silent on how a test gets a client ctx): the ctx given to `mount(C, el, { ctx })` is the client ctx the sentence names.
+// The client ctx is the very ctx given to `mount(C, el, { ctx })`. A native shell's entry has no DOM host here: its case is untestable in this folder.
+// A task made in a mounted component has the mount's root Boundary above it, which takes the rejection (k.reactive Tasks: the nearest `onError` from the scope up, a `Boundary`'s among them); the cases reach the ctx's report with a scope made where none runs: `scope` called outside any render, after `mount`.
 // ASSUMPTION (spec silent): `console.error` is replaced by a recorder, and "one line" is one call whose only argument is the line.
 // Time: no timers; a macrotask turn is `setImmediate` of node:timers and rejections are settled by hand.
 import { createCtx, observe } from "@keel/ctx";
@@ -61,6 +62,7 @@ function mounted(ctx: ReturnType<typeof createCtx>, body: () => void) {
 
 describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", () => {
   const rejectX = (ctx: ReturnType<typeof createCtx>) => () => {
+    mounted(ctx, () => {});
     scope(() => {
       task(ctx, async () => {
         throw new Error("x");
@@ -70,7 +72,7 @@ describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", 
 
   test("with no observer calls `globalThis.reportError` once with an `Error` whose message is `Error: x`", async () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
-    mounted(ctx, rejectX(ctx));
+    rejectX(ctx)();
     for (let i = 0; i < 8; i++) await flush();
     await turn();
     expect(reports).toHaveLength(1);
@@ -83,7 +85,7 @@ describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", 
     const ctx = createCtx({ mode: "sim", seed: SEED });
     const events: CtxEvent[] = [];
     observe(ctx, (e) => events.push(e));
-    mounted(ctx, rejectX(ctx));
+    rejectX(ctx)();
     for (let i = 0; i < 8; i++) await flush();
     await turn();
     const errors = errorEvents(events);
@@ -96,7 +98,7 @@ describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", 
   test("where `globalThis.reportError` is not a function, `console.error` gets one line `keel.unexpected Error: x`", async () => {
     withoutReportError();
     const ctx = createCtx({ mode: "sim", seed: SEED });
-    mounted(ctx, rejectX(ctx));
+    rejectX(ctx)();
     for (let i = 0; i < 8; i++) await flush();
     await turn();
     expect(lines).toEqual([["keel.unexpected Error: x"]]);
@@ -105,7 +107,7 @@ describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", 
 
   test("an observer added later still receives the event that went to `reportError`", async () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
-    mounted(ctx, rejectX(ctx));
+    rejectX(ctx)();
     for (let i = 0; i < 8; i++) await flush();
     await turn();
     expect(reports).toHaveLength(1);
@@ -139,7 +141,8 @@ async function arise(origin: Origin, ctx: ReturnType<typeof createCtx>, msg: str
       reject = r;
     });
   if (origin === "task-no-onError") {
-    mounted(ctx, () => {
+    mounted(ctx, () => {});
+    scope(() => {
       task(ctx, async () => {
         throw new Error(msg);
       });
@@ -315,6 +318,24 @@ describe("k.ctx Reports: each error reaches exactly one of an observer or `repor
     const errors = errorEvents(events);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ error: { code: "keel.unexpected", message: "Error: gone" } });
+    expect(reports).toEqual([]);
+  });
+});
+
+describe("k.ctx Reports: the very ctx given to `mount`", () => {
+  test("an observer on the very ctx given to `mount` receives the `keel.unexpected` error a task reports, and the ctx has no copy", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    const events: CtxEvent[] = [];
+    observe(ctx, (e) => events.push(e));
+    mounted(ctx, () => {});
+    scope(() => {
+      task(ctx, async () => {
+        throw new Error("same");
+      });
+    });
+    for (let i = 0; i < 8; i++) await flush();
+    await turn();
+    expect(errorEvents(events)).toHaveLength(1);
     expect(reports).toEqual([]);
   });
 });

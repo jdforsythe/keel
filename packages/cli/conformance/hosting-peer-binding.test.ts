@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Spec: k.hosting, clause "With `KEEL_PEER_API=https://api.test` the built `index.html` has one `keel-peer` tag for `api`, and a `service({ contract })` call from the client entry under a sim ctx fetches `https://api.test` plus the path with credentials included; unset, the call goes to the document's origin; `KEEL_PEER_API=nope` fails the build with one E1565 naming the key."
-// The page hands the service call's promise to `Reflect.set` (a component cannot await it): a promise stored in a binding nothing reads is E1456 (k.errors Floating promises).
+// A component cannot await, so the page owns the service call with `task(ctx, async () => { const r = await api.ping({}, ctx); … })` (k.reactive Tasks): a promise left floating is E1456 (k.errors Floating promises).
 // Seed: none (fixed fixtures, no random input).
 // The built client entry runs in happy-dom: the built `index.html`'s `keel-peer` tags are placed in the document, `globalThis.fetch` is a recorder, the entry is
 // run, and its page calls `service({ contract: api })` with the `ctx` it is given (a component's second argument, k.runtime). What the recorder saw is the observation.
@@ -44,12 +44,16 @@ function link(target: string, at: string): void {
 }
 
 const PAGE = `import type { Ctx } from "@keel/ctx";
+import { task } from "@keel/reactive";
 import { service } from "@keel/services";
 import { Box, Text } from "@keel/ui";
 import { api as apiContract } from "../api/api.contract.ts";
 const api = service({ contract: apiContract });
 export default function Page(_props: unknown, ctx: Ctx) {
-  Reflect.set(globalThis, "pending", api.ping({}, ctx));
+  task(ctx, async () => {
+    const r = await api.ping({}, ctx);
+    Reflect.set(globalThis, "pinged", r.ok);
+  });
   return <Box as="main"><Text>web</Text></Box>;
 }
 `;

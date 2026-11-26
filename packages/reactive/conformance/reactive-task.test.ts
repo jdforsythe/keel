@@ -3,7 +3,7 @@ import { setImmediate } from "node:timers";
 // Spec: k.reactive, clause "A task whose work rejects with `Error('x')` inside a `Boundary` renders the Boundary's fallback with `keel.unexpected`; inside `scope(fn, { onError })` calls `onError` once; in a scope made where none runs, with no `onError`, reports one `{ kind: 'error' }` event to the observers of `ctx`; in each case no `unhandledRejection` listener of the process is called."
 // Spec: k.reactive, clause "A rejection of a task's work with `Error('late')` after its scope is disposed reaches no `onError` and no Boundary and is one `error` event to the observers of `ctx`, message `Error: late`; a rejection with the task's `signal.reason` after the abort is none."
 // Spec: k.reactive, clause "A task inside `scope(fn, { onError })` whose `onError` throws `Error('again')` on the work's rejection gives one `error` event to the observers of `ctx`, message `Error: again`, and calls no `unhandledRejection` listener."
-// k.reactive, Tasks "A throw or rejection goes where a throw of an effect the scope owns goes, the nearest `onError` from the scope up, a `Boundary`'s among them (k.errors); with none, or once the scope is disposed, or when that `onError` throws, it is reported to `ctx` as the router reports a rejection: `{ kind: 'error', error }`, `error` `keel.unexpected` with the reason as text (`String(reason)`, `Error: x`) as its message (k.ctx Reports). A rejection with `signal.reason` after the abort is the cancellation and is not reported. Nothing of a task reaches the process."
+// k.reactive, Tasks "A throw or rejection goes where a throw of an effect the scope owns goes, the nearest `onError` from the scope up, a `Boundary`'s among them (k.errors); with none, or once the scope is disposed, or when that `onError` throws, it is reported to `ctx` as the router reports a rejection: `{ kind: 'error', error }`, `error` `keel.unexpected` with the reason as text (`String(reason)`, `Error: x`) as its message (k.ctx Reports). A rejection with `signal.reason` after the abort is the cancellation and is not reported. Every such report has `data.at` `""`, the task having no element of its own. Nothing of a task reaches the process."
 // Spec: k.reactive, clause "`task(ctx, work)` where no scope runs throws E1203 and never calls `work`; `work` calling `owner()` before its first `await` gets the scope `task` was called in."
 // k.reactive, Tasks "Disposing the scope aborts `signal` before its `onDispose` hooks run; its resolved value is dropped."
 // k.reactive, Tasks "`work` runs in a microtask after the call, so a call in a render or an effect writes nothing in that commit, untracked, with that scope as `owner()` until its first `await`."
@@ -427,6 +427,57 @@ describe("k.reactive: task", () => {
         expect(seen).toBe(made);
       }),
       { seed: SEED, numRuns: 10 },
+    );
+  });
+});
+
+describe('k.reactive Tasks: every such report has `data.at` `""`', () => {
+  test('every report of a task\'s error to `ctx` (no `onError`, a disposed scope, an `onError` that throws) has `data.at` `""`, for any generated message', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom("none", "disposed", "throws"),
+        fc.stringMatching(/^[a-z]{1,8}$/),
+        async (how, msg) => {
+          const ctx = simCtx();
+          const events: CtxEvent[] = [];
+          observe(ctx, (e) => events.push(e));
+          let reject: (e: unknown) => void = () => {};
+          const pending = (): Promise<void> =>
+            new Promise<void>((_, r) => {
+              reject = r;
+            });
+          const s = scope(
+            () => {
+              task(
+                ctx,
+                how === "disposed"
+                  ? pending
+                  : async () => {
+                      throw new Error(msg);
+                    },
+              );
+            },
+            how === "throws"
+              ? {
+                  onError: () => {
+                    throw new Error(msg);
+                  },
+                }
+              : {},
+          );
+          await hops();
+          if (how === "disposed") {
+            s.dispose();
+            reject(new Error(msg));
+          }
+          await hops();
+          await turn();
+          const errors = errorEvents(events);
+          expect(errors, how).toHaveLength(1);
+          expect(errors[0], how).toMatchObject({ error: { code: "keel.unexpected", data: { at: "" } } });
+        },
+      ),
+      { seed: SEED, numRuns: 30 },
     );
   });
 });

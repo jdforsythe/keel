@@ -1,5 +1,5 @@
 // k.errors, Rules "E1456 a floating promise (fix: `await`)."
-// Spec: k.errors, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, `const p = save()`, `use(save())` and `save().then(g, h)` are none; `save().then(g)` is one E1456 at `save`."
+// Spec: k.errors, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are none; `save().then(g)` is one E1456 at `save`."
 // Spec: k.errors, clause "In `function g()` (not `async`) of that file, `save()` is one E1456 with no fix; in `modules/m/a.test.ts` it is none."
 // Spec: k.errors, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
 // Spec: k.errors, clause "A function returning a `PromiseLike<void>` or an object with a callable `then`, used as a statement, is one E1456; a value typed `any`, and every promise with `check(files, { types: false })`, is none."
@@ -13,7 +13,6 @@
 // ASSUMPTION (spec silent on position): "at `save`" is the line and column of the `save` token inside the statement; "one with no fix" is `fix` undefined.
 // ASSUMPTION (spec paragraph, not a clause sentence): a statement that is an array of promises (`[save(), save()]`) is one E1456 at its first character, fixed to `await Promise.all(…)`; a comma operand statement `(save(), 1)` is one E1456 at `save` with no fix; `await (1, save())` is none (the last operand is awaited).
 // The spec's `Array.from({ length: 3 }, async () => {})` and `[1].map(async () => {})` are asserted verbatim and, as a property, over generated lengths and elements.
-// Untestable here, one line: "in kernel code they are neither" (RFC 0245) concerns kernel packages, which a check over fixture text does not model.
 import { check } from "@keel/check";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
@@ -107,7 +106,7 @@ describe("k.errors Floating promises: a promise as a statement is one E1456 with
   );
 
   test(
-    "`await save()`, `return save()`, `const p = save()`, `use(save())` and `save().then(g, h)` are no E1456",
+    "`await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456",
     () => {
       for (const stmt of [
         "await save()",
@@ -383,7 +382,7 @@ describe("k.errors Floating promises: the review's forms in `async function f()`
           fc.constantFrom("async () => {}", "async (_, i) => { use(i) }", "() => save()"),
           fc.constantFrom("Array.from({ length: N }, FN)", "Array.from({ length: N }).map(FN)", "[1, 2, 3].map(FN)"),
           (n, fn, shape) => {
-            const stmt = shape.replace("N", String(n)).replace("FN", fn);
+            const stmt = shape.replace(/\bN\b/, String(n)).replace("FN", fn);
             const src = inAsync(stmt);
             const d = of(diags(src), "E1456");
             expect(d, stmt).toHaveLength(1);

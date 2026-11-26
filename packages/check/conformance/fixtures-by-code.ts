@@ -525,14 +525,14 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       manifest("app"),
       f(
         "modules/app/load.server.ts",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const go = (ctx: Ctx) => task(ctx, async () => {})\n",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const load = (ctx: Ctx) => task(ctx, async () => {})\n",
       ),
     ],
     clean: [
       manifest("app"),
       f(
         "modules/app/Work.ts",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const go = (ctx: Ctx) => task(ctx, async () => {})\n",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Work = (ctx: Ctx) => task(ctx, async () => {})\n",
       ),
     ],
   },

@@ -41,19 +41,13 @@ export default function Home() {
     process.stdout.write(text);
   });
 `,
-  "unsafe/drop.ts": `${LIFT}/** Calls \`work\` and drops what it returns, as a package that does not await a promise it was given does. */
-export const drop = (work: () => unknown): void =>
-  unsafe("the fixture leaves a promise unawaited on purpose, inside a package-like helper", () => {
-    work();
-  });
-`,
-  "unsafe/rejectLater.ts": `${LIFT}import { drop } from "./drop.ts";
+  "unsafe/rejectLater.ts": `${LIFT}import { drop } from "drop-it";
 export const rejectLater = (...delays: number[]): void =>
   unsafe("the fixture schedules a rejection nobody awaits on purpose", () => {
     for (const ms of delays) ${TIMER}(() => drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)}))), ms);
   });
 `,
-  "unsafe/rejectWith.ts": `${LIFT}import { drop } from "./drop.ts";
+  "unsafe/rejectWith.ts": `${LIFT}import { drop } from "drop-it";
 export const rejectWith = (kind: string, ms: number): void =>
   unsafe("the fixture rejects with a reason that cannot be read, on purpose", () => {
     const unreadable = (): unknown => {
@@ -89,7 +83,7 @@ export const stack = loader(app, "app.stack", { output: Data }, () => {
   return Promise.resolve(ok({ title: "stack" }));
 });
 `,
-  "unsafe/rejectOnLoad.ts": `${LIFT}import { drop } from "./drop.ts";
+  "unsafe/rejectOnLoad.ts": `${LIFT}import { drop } from "drop-it";
 unsafe("the fixture rejects a promise at module scope on purpose", () => {
   if (process.env.LEAVE_MODE === "reject") drop(() => Promise.reject(new Error(${JSON.stringify(THROWN)})));
 });
@@ -261,6 +255,14 @@ export function buildLeaveFixture(): string {
     "modules/app/module.ts",
     'import { module } from "@keel/compiler";\nexport default module({ id: "app", deps: [], capabilities: [], public: { exports: [] } });\n',
   );
+  // A plain npm package, which `keel check` does not judge: it calls what it is given and drops the result, as a package that leaves a promise unawaited does.
+  write(
+    fixture,
+    "node_modules/drop-it/package.json",
+    `${JSON.stringify({ name: "drop-it", version: "1.0.0", type: "module", main: "index.js", types: "index.d.ts" })}\n`,
+  );
+  write(fixture, "node_modules/drop-it/index.js", "export function drop(work) {\n  work();\n}\n");
+  write(fixture, "node_modules/drop-it/index.d.ts", "export declare function drop(work: () => unknown): void;\n");
   for (const [rel, source] of Object.entries(APP_FILES)) write(fixture, `modules/app/${rel}`, source);
   const r = spawnSync(process.execPath, [path.join(REPO, "packages", "cli", "src", "bin.ts"), "build"], {
     cwd: fixture,

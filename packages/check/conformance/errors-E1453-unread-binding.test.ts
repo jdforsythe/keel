@@ -1,9 +1,10 @@
 // k.errors, Rules "E1453 a `Result` or `Promise<Result>` discarded as an expression statement or bound to a name nothing reads (as Floating promises 2)"
 // Spec: k.errors, clause "`const p = save()` with `p` never read is one E1456 at `p`, and `const r = load()` one E1453 at `r`; with `await p` later, or `export const p = save()`, none."
 // k.errors, Floating promises 2 "a `const`, `let` or `var` binding, not exported, whose initializer is a promise or promise array and whose name nothing in its scope reads (a write is no read; each destructured name alone), at the name, that message;"
+// Spec: k.errors, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are none; `save().then(g)` is one E1456 at `save`."
 // Seed 1337 (the properties). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` of an in-memory project, with `save` and `load` declared as the clauses type them.
 // ASSUMPTION (spec silent): "at `p`" is the line and column of the name in its declaration; "none" is no E1456 and no E1453; the E1456 message is `promise not awaited, returned or passed on`.
-// ASSUMPTION (spec silent): a read is any use of the name that is not an assignment target, e.g. `use(p)` or `void p`.
+// ASSUMPTION (spec silent): a read is any use of the name that is not an assignment target, e.g. `use(p)`. `void p` reads `p`, so the binding is not reported, but the statement `void p` is itself a promise floating (Floating promises 1) and is one E1456.
 import { check } from "@keel/check";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
@@ -60,17 +61,26 @@ describe("k.errors Floating promises 2 and E1453: a stored promise or Result not
   );
 
   test(
-    "with `await p` later, `use(p)` or `void p`, the binding is read and there is none",
+    "with `await p` later or `use(p)`, the binding is read and there is none",
     () => {
       for (const body of [
         "const p = save(); await p",
         "const p = save(); use(p)",
-        "const p = save(); void p",
         "const r = load(); use(r)",
         "const r = load(); if (r.ok) use(r.value)",
       ]) {
         bothNone(inAsync(body));
       }
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "with `void p` later, the binding is read, but `void p` is a floating statement and one E1456",
+    () => {
+      const ds = diags(inAsync("const p = save(); void p"));
+      expect(of(ds, "E1456")).toHaveLength(1);
+      expect(of(ds, "E1453")).toEqual([]);
     },
     CHECK_CASE_BOUND,
   );
