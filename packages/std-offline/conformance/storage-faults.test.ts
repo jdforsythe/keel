@@ -1,7 +1,7 @@
 // Spec: std.outbox, clause "With `storage: ['ok', 'ok', 'fail']` online, once `send` resolves `failed` with `offline.storage`, `ctx.storage` `keel.outbox.<id>` holds the entry with `state: 'failed'`."
 // Spec: std.outbox, clause "With `['ok', 'ok', 'fail', 'fail']` online, storage holds that entry `queued`, and `drain` on a new ctx over that storage posts it once, with its key."
 // Spec: std.outbox, clause "Online, with `send` A's storage `set` never settling, `send` B resolves `sent` once `ctx.clock` passes 10 s, A resolves `failed` with `offline.storage`, and only B is posted."
-// Spec: std.outbox, clause "With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is rethrown unhandled; once the route answers 2xx and `clock.after` behaves, the next `send` posts."
+// Spec: std.outbox, clause "With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is one `error` event of `ctx` and reaches no `unhandledRejection` listener; once the route answers 2xx and `clock.after` behaves, the next `send` posts."
 // Spec: std.outbox, clause "Offline, with every storage write after the load rejecting, `resolve(ctx, o, key, 'theirs')` on a `failed` entry resolves `true` and `o.get('entries')` holds no entry with that key."
 // Spec: std.outbox, clause "With `storage: ['ok', 'ok', 'ok', 'fail']` online and a route answering 2xx, `send` resolves `sent` with the endpoint's output and the route is posted once; with `['ok', 'ok', 'ok', 'fail', 'fail']`, `drain` on a new ctx over that storage posts the entry again with its key and the server store holds one entry for that write; under the first schedule a 409 with `data.transaction` resolves `conflict` with its `head`."
 // Spec: std.outbox, clause "Online, with `send`'s storage `set` settling 11 s after it began, the entry is still `failed` with `offline.storage` in memory after that write settles."
@@ -11,6 +11,8 @@
 // Spec: std.outbox, clause "Online, with a ctx whose `storage.set` throws synchronously on its second call (the flush's `sending` write), `send` resolves `failed` with `offline.storage`."
 // Spec: std.outbox, clause "Offline, with `send`'s storage `set` held past 10 s and then released, `keel.outbox.<id>` holds the entry `failed` once that write settles, and `drain` on a new ctx over that storage, online, posts nothing."
 // Seed 1337
+import { observe } from "@keel/ctx";
+import type { CtxEvent } from "@keel/ctx";
 import { resolve, send } from "@keel/std-offline";
 import fc from "fast-check";
 import { expect, test } from "vitest";
@@ -115,7 +117,7 @@ test("Online, with `send` A's storage `set` never settling, `send` B resolves `s
   );
 });
 
-test("With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is rethrown unhandled; once the route answers 2xx and `clock.after` behaves, the next `send` posts.", async () => {
+test("With a ctx whose `clock.after` throws `RangeError('clock')` and a route answering `api.network`, `send` resolves `queued`, no entry is `failed`, no `offline.storage` err appears, and the `RangeError` is one `error` event of `ctx` and reaches no `unhandledRejection` listener; once the route answers 2xx and `clock.after` behaves, the next `send` posts.", async () => {
   const ctx = simCtx();
   const server = createServer();
   server.attach(ctx);
@@ -131,6 +133,8 @@ test("With a ctx whose `clock.after` throws `RangeError('clock')` and a route an
     configurable: true,
     writable: true,
   });
+  const events: CtxEvent[] = [];
+  observe(ctx, (e) => events.push(e));
   const reasons: unknown[] = [];
   const saved = process.listeners("unhandledRejection");
   process.removeAllListeners("unhandledRejection");
@@ -145,7 +149,10 @@ test("With a ctx whose `clock.after` throws `RangeError('clock')` and a route an
     expect(r).toEqual({ state: "queued" });
     expect(entriesOf(c.o).map((e) => e.state)).not.toContain("failed");
     expect(entriesOf(c.o)).toHaveLength(1);
-    expect(reasons).toEqual([thrown]);
+    expect(reasons).toEqual([]);
+    const errors = events.filter((e) => e.kind === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ kind: "error", error: { code: "keel.unexpected" } });
     expect((await stored(ctx, c.storageKey)).map((e) => e.state)).not.toContain("failed");
   } finally {
     process.removeAllListeners("unhandledRejection");

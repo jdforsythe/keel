@@ -85,6 +85,7 @@ describe("k.reactive: task", () => {
             n.set(1);
           });
         });
+        await hops();
         ctx.clock.advance(by);
         await hops();
         expect(n.get()).toBe(by >= delay ? 1 : 0);
