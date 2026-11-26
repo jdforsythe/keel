@@ -14,6 +14,10 @@
 - In the browser, work that outlives its call is a task: `task(ctx, work)` (`@keel/reactive`), owned by the running scope. Disposal aborts the `AbortSignal` the work receives. A rejection goes to the nearest `onError` or Boundary, else to the ctx's `error` report. A server render does not run it. `resource` stays the owner of a value.
 - `Handler<A>`, `((...a: A) => void) | ((...a: A) => Promise<void>)` from `@keel/runtime-dom`, types every callback whose promise the kernel owns, a slider's `onInput` and a radio's `onChange` among them. `onKey` returns `boolean | Promise<void>`, and a promise counts as handled.
 - A component library types its callback props `Handler` and returns their result. E1456 is at the app's `async` argument to a `=> void` prop, and at a library statement that drops a `Handler`'s result. Nothing is reported at a declaration.
+- A task is browser work: E1209 at a `task` call in server-only code, and thrown on a server outside a document render. Server work is awaited, a job or a runner.
+- An error no `onError` or Boundary takes, a late one, or one a throwing `onError` raises, is a ctx `error` event, in `reportRejection`'s form; unobserved, it also goes to `reportError` (else `console.error`). Only the task's own cancellation is dropped.
+- E1456 also covers promise arrays, unread promise bindings (E1453 for an unread `Result`), comma and `void` operands inside `await`, method shorthand, listener unions, and a project's `() => unknown` parameter. A rejection handler counts only when it has a function type, and E1452 judges it as a catch. The fix is offered only where it awaits the promise itself.
+- The process listeners never throw. `/__keel/health` is a liveness signal.
 - Process and Health live in k.deploy; k.leave keeps what a request leaves.
 
 **Alternatives.**
@@ -26,6 +30,7 @@
 - Loops on `resource`: no signal, it reruns on its reads, and its error is state.
 - Unhealthy on the first rejection: an orchestrator restarts the instance per request.
 - Health only in std-health: an app that does not list it has no probe.
+- A request-owned task on a server: a second way to await, and a failure route no server log shows.
 
 **Consequences.**
 - The A2 library fails the app's `keel check`. What check cannot see (a plain npm package's own code, a promise typed `any`, one stored and never read) costs a log line and counts toward the mark, not the service.

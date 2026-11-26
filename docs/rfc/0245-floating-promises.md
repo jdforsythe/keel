@@ -12,6 +12,9 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D7: in the browser, work that outlives the call that started it is a **task**: `task(ctx, work)` in `@keel/reactive`. The running scope owns it; disposing the scope aborts the `AbortSignal` the work receives; a rejection goes where the scope's errors go (an `onError`, a Boundary, else the ctx's `error` report). `resource` stays the owner of a value.
 - D8: a callback the kernel owns is typed `Handler<A>`, `((...a: A) => void) | ((...a: A) => Promise<void>)`, from `@keel/runtime-dom`. A component library types its callback props `Handler` and returns their result to the kernel handler; `onKey` returns `boolean | Promise<void>`.
 - D9: E1456 for a library's `=> void` callback is at the app's `async` argument; a library dropping a `Handler`'s result is E1456 in the library. No diagnostic at a declaration.
+- D10: a task is browser work. On a server it does not exist: E1209 in `keel check` at a `task` call in server-only code, and E1209 thrown at run time on a server outside a document render.
+- D11: an error with no `onError` or Boundary goes to the ctx's `error` event; when no observer takes it, it also goes to `reportError`, or `console.error` where that is missing. No error the kernel takes in a browser ends unseen.
+- D12: E1456 also covers promise arrays, unread promise bindings, `await` operands' comma operands, method shorthand, listener unions, and a project's `() => unknown` parameter. The fix is offered only where it awaits the promise itself. A rejection handler counts only when it has a function type, and it is E1452's catch to judge.
 
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
@@ -63,8 +66,8 @@ The fix diff inserts `await` only inside an `async` body. Elsewhere `keel explai
 
 **How exact.** It is exact for what the types say. These are its blind spots, stated in the RFC and in `keel explain`:
 - A promise typed `any` or `unknown`, for example from `JSON.parse` or an untyped JavaScript import.
-- A promise stored and never read (`const p = f()`). Unused-binding checks see that; this rule does not follow data.
-- A promise given to a function that drops it inside. The callee owns what it was given.
+- A promise stored in a binding that is read but never awaited, for example `const p = f(); log(p)`. A read counts as passing it on.
+- A promise given to a function outside the files E1456 reads (a kernel package or a plain npm package) that drops it inside. Such a callee owns what it was given. A project's or a library's `() => unknown` parameter counts as dropping it (Closing the ways round).
 - A function cast or widened to a `void` return before it is passed.
 - A rejection made inside a plain npm package (persona L6): check reads only that package's `.d.ts`. The app's own call into it is judged by its types; its inner code is not.
 
@@ -111,7 +114,7 @@ c.root.run(() => task(ctx, (signal) => loop(ctx, c, signal)))
 ```
 3. `std-live/src/live.ts:83` (and `:77`): `sc.run(() => task(ctx, read))` in place of `void read()` after the retry wait. `read` is `() => Promise<void>`, which fits `(signal) => Promise<unknown>`.
 4. `std-live/src/live.ts:87`: the subscriber callback `(e) => { if (…) sc.run(() => task(ctx, read)) }`. The `alive` flag gives way to the task's signal.
-5. `std-channels/src/subscribe.ts:98`: a nested scope per subscription, a child of the caller's or a root where none runs:
+5. `std-channels/src/subscribe.ts:98`: a nested scope per subscription, a child of the caller's. RFC 0242's E1208 refuses a root made after the module's top level, so `subscribe` outside a scope is E1203:
 ```ts
 const own = scope(() => undefined)
 const close = (): void => own.dispose()
@@ -171,6 +174,49 @@ std-headless (`Menu.onSelect`, `Listbox.onChange`, `Tabs.onChange`, `Combobox.on
 <Menu id="recipes.locale" items={items} onSelect={(key) => navigate(recipes.href('recipes.show', { locale: key, recipeId: row.id }))} />
 ```
 
+### Closing the ways round (review)
+A reviewer who set out to break the built rule found eight holes.
+
+**1. A task on a server.** `scope(() => task(ctx, async () => { await charge() }))` in a loader ran its work. Its rejection became a ctx `error` event that nothing on a server observes: no E1577, no count, and a scope that outlives the request. Two designs were open. In the first, the request owns the task and a task that outlives the request is E1577. In the second, a task does not exist on a server. **Chosen: it does not exist on a server.**
+- **A2.** A server already has three owners: the request's own awaited promise, `enqueue` for work that outlives it (durable, retried, a `failed` record), and a runner for work for the process's life. A request-owned task is an awaited promise written another way. A task that outlives its request is the floating promise this RFC removes, with a lifetime nobody can see. One way on each side: the browser has tasks, the server has jobs and runners.
+- **A8.** Every failure on a server ends in a log record: a `diag` for awaited work, E1577 and the health count for unawaited work. A server-side task would add an error route that reaches only ctx observers, which a server has none of, so there would be failures no log shows.
+- **What check reports.** E1209 at a `task` call, found by symbol through aliases and re-exports, in a server-only file (k.boundary), a library's included, or in a file only server-only files import. A component file is client-reachable, so `task` in a component is clean. At run time on a server, outside a document render, `task` throws E1209 before it calls `work`. In a loader that is a 500 with its `diag`; at a module's top level it is a startup throw. During a server render it does nothing, as before. The server marks its process through `@keel/reactive/internal`, which is kernel to kernel.
+
+**2. Silencing with `then`.**
+- A rejection handler counts only when the second argument's type is a function type. `.then(f, undefined)` and `.then(f, null)` pass the rejection on.
+- A statement of promise-array type floats: `xs.map(async …)` and `Array.from({ length: 3 }, async …)`. The fix wraps it in `await Promise.all(…)`.
+- RFC 0242 and this RFC split the work. **E1456 judges whether a promise floats; E1452 judges whether a catch is allowed.** In app code `p.catch(() => {})` and `p.then(f, () => {})` are each one E1452 and no E1456; in kernel code they are neither. RFC 0242's line "`void p.catch(g)` in app code is one E1452 and one E1456" must read "one E1452 and no E1456", and its E1452 gains `.then(f, g)` with `g` a function type.
+
+**3. A fix that silences.** `void (save(), 1)` was "fixed" to `await (save(), 1)`, which awaits `1`. Inside an `await` operand, each comma operand but the last, and each `void` operand, is now judged as a statement's value is. The fix is offered only where `await` reaches the promise itself: the expression, a `?:` or logical whose value it is, or a promise array through `Promise.all`. A comma operand, a binding and a callback get no fix.
+
+**4. Silent errors in the browser.** A dropped promise used to reach the platform's `unhandledrejection`, the console and monitoring tools. A task in a root with no `onError`, and with no observer on its `ctx`, now printed nothing. A handler's rejection after unmount was dropped. Now:
+- An error no `onError` or Boundary takes, or one that settles after its owner is disposed, is a `keel.unexpected` `error` event on the ctx.
+- When no observer receives that event as it is reported, it also goes to `globalThis.reportError` at once, or to `console.error` where `reportError` is missing (k.ctx Reports).
+- A throwing `onError` goes the same way.
+- The one thing dropped is a rejection with the task's own `signal.reason` after the abort, which is the cancellation itself.
+- **The invariant:** no error the kernel takes in a browser ends with neither an observer nor the platform's report. A test asserts it by observing the ctx and replacing `globalThis.reportError`: each error reaches exactly one of them.
+
+**5. A rejection that stops the server.** A reason whose `stack` getter throws, or a revoked `Proxy`, made the listener throw, and Node turned that into an uncaught exception that drained the process. Neither listener throws now. A reason it cannot read is recorded with `frames` `[]`, and a rejection's is still counted.
+
+**6. Missed forms.**
+- An `async` method in object-literal shorthand is a function given as a property.
+- A union whose members with a call signature are all function types (`EventListenerOrEventListenerObject`) is read by those members, so an async listener passed to `addEventListener` floats.
+
+**7. Stored promises.** This is closed, not left as a blind spot. A `const`, `let` or `var` binding is reported at its name (E1456, or E1453 for a `Result`) when:
+- it is not exported;
+- its initializer is a promise, promise array or `Result`;
+- nothing in its scope reads its name. The checker's references are what count: a write is not a read, and each destructured name stands alone.
+
+Two conformance fixtures in this lane pass only through such a binding, `packages/cli/conformance/hosting-peer-binding.test.ts` and `packages/compiler/conformance/e1011-client-service-map.test.ts`, and they await their call. A `drop(f: () => unknown)` helper in a project or a library counts as dropping a promise: `unknown` counts in a parameter type declared in a file E1456 reads. It does not count in a kernel or plain npm package's type, which the app cannot change (`attempt` awaits its `fn`).
+
+**8. Smaller.**
+- A task's error has the form the router's `reportRejection` already uses: `keel.unexpected`, its message `String(reason)`. One kind of event has one form.
+- `/__keel/health` is a liveness signal. Only an exit clears it, so a readiness probe on it would hold the instance out of service for good. k.deploy says so.
+- Builder notes:
+  - `capacitorNet` removes its abort listener when a request ends normally.
+  - `devStart`'s `server.close().then(exit, exit)` keeps the close failure's text: it writes one line before it exits 1.
+  - std-jobs' `const run: Promise<unknown> = attempt(…)` is typed `Promise<Result<unknown, KeelError>>`, `attempt`'s own type, so E1453 sees it.
+
 ### At run time: rejections are counted, exceptions still stop the process
 What check cannot see still happens, so ADR-0160 C5's reasoning has to be weighed per kind of failure.
 
@@ -222,6 +268,7 @@ Applied in this commit.
 - std.headless and std.tables (to `implemented`): callbacks are `Handler`s whose result goes back to the click or key; one Conformance clause each.
 - k.deploy: the fixtures' routes are `app.late` and `app.float`, as a real app's route ids are.
 - std.shells: aborting a `net.fetch` request, before its headers or at any point of its body, read or not, cancels the native request once while it is in flight, and the driver removes each listener it added once.
+- From the review: k.reactive Tasks (browser only, E1209, errors after disposal and from a throwing `onError`, the report form) and four clauses; k.ctx (to `implemented`) a Reports paragraph and one clause; k.errors Floating promises rewritten (promise arrays, unread bindings, `await` operands, method shorthand, listener unions, `unknown` in a project's parameter type, the handler's function type, the fix's limit), E1453 for an unread `Result` binding, Boundaries' late rejection, three clauses; k.deploy the listeners never throw, health is liveness, one clause.
 - Glossary: floating promise, task, unhealthy.
 
 ## Conformance diff
@@ -236,6 +283,9 @@ By the `conformance-writer`, from the spec text.
 - **Reversed:** `packages/ui/conformance/roles-native-controls.test.ts:137-139`, which pins slider `onInput` and radio `onChange` as exactly `=> void`. They become `Handler<[number]> | undefined` and `Handler | undefined`.
 - New: the k.aria `onKey` promise clause in `packages/ui/conformance/`, and one clause each in `packages/std-headless/conformance/` and `packages/std-tables/conformance/`.
 - The deploy-process cases name `app.late` and `app.float`.
+- From the review: the four new k.reactive clauses (`packages/reactive/conformance/`; the server one in `packages/server/conformance/`); the k.ctx Reports clause; the three new k.errors clauses in `errors-E1456-floating.test.ts`; the k.deploy unreadable-reason clause in the deploy-process file.
+- **Reversed:** the k.reactive clause "A rejection of a task's work after its scope is disposed reaches no `onError`, no Boundary and no observer" becomes a report to the ctx.
+- `packages/cli/conformance/hosting-peer-binding.test.ts` and `packages/compiler/conformance/e1011-client-service-map.test.ts`: the unread promise binding awaits its call.
 
 ## Migration
 None. No app is released. The build fixes every E1456 in `apps/*`, `examples/*` and `tooling/fixtures/*`.
@@ -251,6 +301,13 @@ None. No app is released. The build fixes every E1456 in `apps/*`, `examples/*` 
 - `@keel/runtime-dom`: export `Handler`; `Host` `onEvent` takes it. `@keel/ui`: every element handler, `on`, `Part`'s handlers (slider and radio included) take `Handler`; `onKey` returns `boolean | Promise<void>`, and the runtime prevents the default for a promise and routes its rejection to the Boundary.
 - `@keel/reactive`: `task(ctx, work)` and its Tasks behaviour; it reports to `ctx` through `@keel/ctx/internal`'s `report`, which only a kernel package uses. `@keel/testing`: name a task's work `task` in E1728.
 - `@keel/std-offline` (`drain` becomes `void`; `flush` in the outbox's root, settling waiters before a rethrow), `@keel/std-live`, `@keel/std-channels`, `@keel/std-tables`, `@keel/std-capacitor`: the eight sites as above. `@keel/std-headless`, `@keel/std-tables` `DataTable`: `Handler` callbacks returned through `onKey` and `onClick`.
+- From the review:
+  - `@keel/reactive`: E1209 thrown on a server outside a render, with a process mark `@keel/server` sets through `@keel/reactive/internal`. Reports after disposal and from a throwing `onError`, in `reportRejection`'s form.
+  - `@keel/ctx`: the Reports fallback to `reportError` or `console.error`.
+  - `@keel/runtime-dom`: a handler's late rejection reported to the ctx.
+  - `@keel/check`: E1209 (by symbol, server-only reach); the E1456 forms and fix limit above; E1453 for an unread binding.
+  - `@keel/server`: the listeners never throw.
+  - Notes: std-capacitor, `devStart`, std-jobs as in 8.
 - Apps: golden-1 `AppShell`, household `ShoppingList:48,90`, golden-2 `CatalogPage:174,265,298` drop `void`.
 - `@keel/server`: `onUncaught`'s `then` takes the kind. `start` drains on an exception and counts a rejection. At 100 it writes E1594 and sets the mark. `start` answers `/__keel/health` before `app.fetch`, and `page.ts` writes the render `diag`. Update `requestRejections.test.ts` (the floating cases: `stops()` 0, the request answers, health 200), the README's Production entry, and E1577's `see` to `k.deploy`.
 - `@keel/scaffold`: the Dockerfile `HEALTHCHECK` and the compose `restart`; then `keel build` regenerates `deploy/` in every app and example.
@@ -263,5 +320,5 @@ None. No app is released. The build fixes every E1456 in `apps/*`, `examples/*` 
 3. **The render throw's record holds scrubbed thrown text, like a loader's**, not the bare line D194 asked for. Recommended: one record form, and the operator gets the cause.
 4. **A kernel `/__keel/health` beside std-health's `/health`.** Recommended: the probe is the operator's and needs no opt-in; std-health stays an app page. Reverse by folding std-health into it, which removes a stdlib module.
 5. **`task(ctx, work)` in `@keel/reactive` as the one browser owner of work with a lifetime.** Recommended: structured concurrency, public, with an error route a third party also gets. Reverse by widening `resource`, which would give one primitive two lifetimes.
-6. **`.then(f, g)` with two arguments counts as handling a rejection.** E1452 refuses `.catch` in app code but not that form, so it is a catch `attempt` does not see. Recommended as a follow-up for E1452, not in this RFC.
+6. **A task does not exist on a server (E1209).** Recommended: a server has jobs, runners and awaited promises, and each failure there reaches the log. Reverse by making a task request-owned, which gives two ways to await.
 7. **`keel evidence` does not yet list the plain npm packages reachable from server code**, which are the residual E1456 cannot see (A6, L6). Recommended as a follow-up backlog line, not in this RFC.
