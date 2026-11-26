@@ -1,5 +1,5 @@
 import { type Ctx, observe } from "@keel/ctx";
-import { owner, signal } from "@keel/reactive";
+import { owner, signal, task } from "@keel/reactive";
 import { For } from "@keel/runtime-dom";
 import { type Infer, s } from "@keel/schema";
 import { Disclosure } from "@keel/std-headless";
@@ -27,14 +27,15 @@ export default function RecordingNote(props: Infer<typeof Props>, ctx: Ctx) {
   // The recorder's buffer is no signal: `seen` counts the events the ctx reported, so the list reads it again.
   const seen = signal(0);
   let reported = 0;
+  const sc = owner();
   if (recorder !== undefined) {
     const stop = observe(ctx, () => {
       reported += 1;
       const now = reported;
-      // After the report's own commit: an observer writes no signal while one runs.
-      queueMicrotask(() => seen.set(now));
+      // After the report's own commit (an observer writes no signal while one runs): a task of the note's scope.
+      sc?.run(() => task(ctx, async () => seen.set(now)));
     });
-    owner()?.onDispose(stop);
+    sc?.onDispose(stop);
   }
   // Until the first report after the page resumes, the note shows what the server rendered: no event.
   const kept = () => (seen.get() === 0 ? [] : (recorder?.events() ?? []));

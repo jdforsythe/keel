@@ -42,11 +42,7 @@ export default function NearestMarket(props: Infer<typeof Props>, ctx: Ctx) {
   return (
     <Box id="recipes.market" direction="column" gap="2">
       <Box direction="row">
-        <Button
-          id="recipes.market.find"
-          onClick={locate}
-          look="secondary"
-        >
+        <Button id="recipes.market.find" onClick={locate} look="secondary">
           {props.text.findMarket}
         </Button>
       </Box>

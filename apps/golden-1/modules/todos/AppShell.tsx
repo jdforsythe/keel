@@ -38,7 +38,7 @@ export default function AppShell(props: Infer<typeof Props> & { readonly childre
     origin === undefined
       ? (): LiveStatus => "connecting"
       : live(ctx, origin, boardChannel, {}, { read: (c) => todosApi.lists({}, c), hydrate });
-  if (origin !== undefined) void drain(ctx, boardOutbox, { owner: "" });
+  if (origin !== undefined) drain(ctx, boardOutbox, { owner: "" });
   const empty = computed(() => !view.get("canUndo"));
   // Returned to the click, which owns it: a rejection reaches the shell's Boundary.
   const undo = () => todosApi.undo({}, ctx).then(() => refreshView(ctx));

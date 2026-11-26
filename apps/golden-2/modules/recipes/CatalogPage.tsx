@@ -171,7 +171,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
             ]}
             onSelect={(key) => {
               const locale = key === "open" ? props.params.locale : key;
-              void navigate(recipes.href("recipes.show", { locale, recipeId: row.id }));
+              return navigate(recipes.href("recipes.show", { locale, recipeId: row.id }));
             }}
           />
         )}
@@ -262,7 +262,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
           onInput={(t) => typed.set(t)}
           options={() => found.get()}
           onChange={(recipeId) => {
-            void navigate(recipes.href("recipes.show", { locale: props.params.locale, recipeId }));
+            return navigate(recipes.href("recipes.show", { locale: props.params.locale, recipeId }));
           }}
           empty={() => props.data.text.findEmpty}
         />
@@ -295,7 +295,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
               selected={() => [props.search.currency ?? "any"]}
               onChange={(keys) => {
                 const [key] = keys;
-                void navigate(href(refine("favorite", key === undefined || key === "any" ? {} : { currency: key })));
+                return navigate(href(refine("favorite", key === undefined || key === "any" ? {} : { currency: key })));
               }}
             />
           ),

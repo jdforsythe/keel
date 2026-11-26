@@ -45,7 +45,7 @@ export default function ShoppingList(props: Infer<typeof Props>, ctx: Ctx) {
   };
   // A mark goes through the outbox: offline it waits there, kept in the browser's storage, and `drain` sends it once
   // the browser is back, for this member only. A mark the server refused shows in the note under the tabs.
-  if (origin !== undefined) void drain(ctx, listOutbox, { owner: props.member });
+  if (origin !== undefined) drain(ctx, listOutbox, { owner: props.member });
   const mark = async (item: Infer<typeof Item>) => {
     const r = await send(
       ctx,
