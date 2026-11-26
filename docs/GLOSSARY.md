@@ -30,6 +30,10 @@ Canonical names. Changing one requires an RFC.
 - **theme**: a named, partial set of token values under `themes` in `tokens.ts`, turned on by its `when`: `choice` (a visitor's pick through `ThemeSelect`), `contrast` (`prefers-contrast: more`) or `print`; it re-values custom properties and changes no class (k.values, k.schemes).
 - **combination**: one color scheme with the themes on at once, the values a visitor sees and contrast is judged in, named like `dark+slate+hc` (k.a11y-static).
 - **overlay**: a token of the `overlay` group, a color with alpha and the opaque colors it may sit on, judged composited over each (k.values).
+- **reduced motion**: the condition under which every `motion` token takes its `reduced` value and every keyframes token its reduced form or none: `prefers-reduced-motion: reduce`, or a visitor's `appearance(ctx).set({ motion: 'reduce' })` (k.compiler, k.ctx).
+- **exiting element**: a root element of content an op removed whose `exit` is playing: inert, with no ids, its scope already disposed, removed when the animation ends (k.runtime).
+- **page transition**: a navigation's commit run inside the View Transitions API with the `view` tokens, a cut where the API is missing or under reduced motion (k.head).
+- **shared element**: an element whose `share` value matches one on the next page, so the two morph in a page transition (k.head).
 - **host element**: `Host` from `@keel/ui`, the one element whose node outside code owns (a chart library, d3, a standard custom element), given a schema-typed value and run by `hostCode({ mount, update, dispose })`; client only, opaque to the harness and replay, counted in the ledger (k.host-element).
 - **driver**: an object passed as `createCtx({ drivers })` that supplies `storage` or `net` on a `real` or `shell` ctx and keeps that capability's contract.
 - **shell**: a native package of a `client` deployable, `capacitor` (Android, iOS) or `tauri` (desktop), declared in `topology.ts` as `shells`.
