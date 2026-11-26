@@ -185,7 +185,7 @@ A reviewer who set out to break the built rule found eight holes.
 **2. Silencing with `then`.**
 - A rejection handler counts only when the second argument's type is a function type. `.then(f, undefined)` and `.then(f, null)` pass the rejection on.
 - A statement of promise-array type floats: `xs.map(async …)` and `Array.from({ length: 3 }, async …)`. The fix wraps it in `await Promise.all(…)`.
-- RFC 0242 and this RFC split the work. **E1456 judges whether a promise floats; E1452 judges whether a catch is allowed.** In app code `p.catch(() => {})` and `p.then(f, () => {})` are each one E1452 and no E1456; in kernel code they are neither. RFC 0242's line "`void p.catch(g)` in app code is one E1452 and one E1456" must read "one E1452 and no E1456", and its E1452 gains `.then(f, g)` with `g` a function type.
+- RFC 0242 and this RFC split the work. **E1456 judges whether a promise floats; E1452 judges whether a catch is allowed.** In app code `p.catch(() => {})` and `p.then(f, () => {})` are each one E1452 and no E1456. RFC 0242's line "`void p.catch(g)` in app code is one E1452 and one E1456" must read "one E1452 and no E1456", and its E1452 gains `.then(f, g)` with `g` a function type.
 
 **3. A fix that silences.** `void (save(), 1)` was "fixed" to `await (save(), 1)`, which awaits `1`. Inside an `await` operand, each comma operand but the last, and each `void` operand, is now judged as a statement's value is. The fix is offered only where `await` reaches the promise itself: the expression, a `?:` or logical whose value it is, or a promise array through `Promise.all`. A comma operand, a binding and a callback get no fix.
 
@@ -267,6 +267,7 @@ Applied in this commit.
 - k.roles (to `implemented`): a slider's `onInput` is a `Handler<[number]>`, a radio's `onChange` a `Handler`.
 - std.headless and std.tables (to `implemented`): callbacks are `Handler`s whose result goes back to the click or key; one Conformance clause each.
 - k.deploy: the fixtures' routes are `app.late` and `app.float`, as a real app's route ids are.
+- From the builder: k.ctx Reports names the client ctx as the very ctx given to `mount` or `resume`; the first k.errors Floating promises clause lists a binding that is read (`const p = save(); use(p)`) as not floating; k.reactive Tasks gives every task report `data.at` `""`.
 - std.shells: aborting a `net.fetch` request, before its headers or at any point of its body, read or not, cancels the native request once while it is in flight, and the driver removes each listener it added once.
 - From the review: k.reactive Tasks (browser only, E1209, errors after disposal and from a throwing `onError`, the report form) and four clauses; k.ctx (to `implemented`) a Reports paragraph and one clause; k.errors Floating promises rewritten (promise arrays, unread bindings, `await` operands, method shorthand, listener unions, `unknown` in a project's parameter type, the handler's function type, the fix's limit), E1453 for an unread `Result` binding, Boundaries' late rejection, three clauses; k.deploy the listeners never throw, health is liveness, one clause.
 - Glossary: floating promise, task, unhealthy.
