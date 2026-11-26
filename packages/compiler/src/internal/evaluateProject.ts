@@ -59,6 +59,9 @@ function entrySource(
     "let looks = {};",
     "const message = (e) => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e));",
     "const coded = (e) => e && typeof e === 'object' && 'code' in e && /^E[0-9]{4}$/.test(String(e.code));",
+    // E1209 names the module that started the task: the first stack frame outside node_modules (k.task Where it runs).
+    "const where = (e) => { for (const l of String((e && e.stack) || '').split('\\n').slice(1)) { const m = /((?:file:\\/\\/)?\\/[^():]+):(\\d+):(\\d+)\\)?$/.exec(l.trim()); if (m !== null && !m[1].includes('/node_modules/')) return m[1].replace(/^file:\\/\\//, '').replace(process.cwd(), '').replace(/^\\//, '') + ':' + m[2] + ':' + m[3] + ' '; } return ''; };",
+    "const coded2 = (e) => (coded(e) && String(e.code) === 'E1209' ? `E1209 ${where(e)}${message(e)}` : `${e.code} ${message(e)}`);",
     // A diagnostic-shaped error keeps its code; any other throw from the compiler call is an internal failure.
     "const report = (e) => { if (coded(e)) problems.push(`${e.code} ${message(e)}`); else internal.push(message(e)); };",
   );
@@ -87,7 +90,7 @@ function entrySource(
       "  }",
       "  let m;",
       "  try { m = await load(); }",
-      "  catch (e) { problems.push(coded(e) ? `${e.code} ${message(e)}` : `E1006 ${file} failed to evaluate: ${message(e)}`); return {}; }",
+      "  catch (e) { problems.push(coded(e) ? coded2(e) : `E1006 ${file} failed to evaluate: ${message(e)}`); return {}; }",
       "  if (m.routes === undefined) { problems.push(`E1006 ${file} exports no routes`); return {}; }",
       "  try { if (m.routes === null || typeof m.routes !== 'object' || m.routes.kind !== 'keel.routeTable') { problems.push(`E1006 ${file} exports no route table`); return {}; } }",
       "  catch (e) { report(e); return {}; }",

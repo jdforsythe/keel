@@ -59,6 +59,7 @@ export async function viteServer(cwd: string, port: number | undefined): Promise
   const listen = method(server, "listen");
   const close = method(server, "close");
   const printUrls = method(server, "printUrls");
+  const ssrLoad = method(server, "ssrLoadModule");
   const shortcuts =
     typeof field(server, "bindCLIShortcuts") === "function" ? method(server, "bindCLIShortcuts") : undefined;
   return {
@@ -75,5 +76,6 @@ export async function viteServer(cwd: string, port: number | undefined): Promise
     shortcuts: () => {
       shortcuts?.({ print: true });
     },
+    load: (id) => Promise.resolve(ssrLoad(id)),
   };
 }

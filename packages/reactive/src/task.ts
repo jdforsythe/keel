@@ -1,7 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { driven, report } from "@keel/ctx/internal";
 import type { Node } from "./internal/Node.ts";
-import { fail } from "./internal/fail.ts";
 import { rt } from "./internal/rt.ts";
 import { serverProcess } from "./internal/serverProcess.ts";
 import { serverRender } from "./internal/serverRender.ts";
@@ -18,25 +17,46 @@ const handlerFrom = (n: Node): ((error: unknown) => void) | undefined => {
   return undefined;
 };
 
+/** E1203's message for `task` (k.task Owners): the browser carries no owner across an `await`. */
+const OUTSIDE =
+  "task outside a scope: capture const o = owner() before the first await and call o.run(() => task(ctx, work))";
+
+/** A coded refusal; E1209's text is what the process's mark set (`serverProcess.message`): in a page, the bare code. */
+const refused = (code: "E1203" | "E1209", message: string): Error & { code: string; see: string } =>
+  Object.assign(new Error(message === "" ? code : message), {
+    code,
+    see: "k.task",
+  });
+
+/** The cancellation (k.task Failures): `reason` itself, or an error whose `cause` chain, 8 deep, reaches it. */
+const cancelled = (error: unknown, reason: unknown): boolean => {
+  let e = error;
+  for (let i = 0; i <= 8; i++) {
+    if (e === reason) return true;
+    if (typeof e !== "object" || e === null) return false;
+    e = Reflect.get(e, "cause");
+  }
+  return false;
+};
+
 /** One ctx `error` event in the router's form (k.ctx Reports): `keel.unexpected`, the reason as text. */
 const toCtx = (ctx: Ctx, reason: unknown): void =>
   report(ctx, { kind: "error", error: { code: "keel.unexpected", message: String(reason), data: { at: "" } } });
 
 /**
- * Browser work the running scope owns (k.reactive Tasks): `work` starts in a microtask, untracked, with that scope as
+ * Browser work the running scope owns (k.task): `work` starts in a microtask, untracked, with that scope as
  * `owner()` until its first `await`; disposing the scope aborts `signal` before its `onDispose` hooks run. A throw or
  * rejection goes to the nearest `onError` from the scope up (a Boundary's among them); with none, once the scope is
- * disposed, or when that `onError` throws, it is one ctx `error` event; a rejection with `signal.reason` after the
- * abort is the cancellation and is not reported. Nothing reaches the process. While a server renders a document a
+ * disposed, or when that `onError` throws, it is one ctx `error` event; a rejection after the abort with `signal.reason`,
+ * or an error whose `cause` chain reaches it, is the cancellation and is not reported. Nothing reaches the process. While a server renders a document a
  * task does not run; anywhere else on a server it throws E1209 before `work`. E1203 outside a scope. Under
  * `simulate` its work is work in flight, named `task`.
  */
 export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>): void {
   if (serverRender.on) return;
-  if (serverProcess.on || serverProcess.here())
-    throw fail("E1209", "task on a server: await the work, enqueue a job or use a runner");
+  if (serverProcess.on || serverProcess.here()) throw refused("E1209", serverProcess.message);
   const home = scopeNode();
-  if (home === null) throw fail("E1203", "task() outside any scope; call it in a component or scope(fn)");
+  if (home === null) throw refused("E1203", OUTSIDE);
   if (home.gone) return;
   const ac = new AbortController();
   const abort = (): void => ac.abort();
@@ -47,7 +67,7 @@ export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>):
   };
   const failed = (error: unknown): void => {
     done();
-    if (ac.signal.aborted && error === ac.signal.reason) return;
+    if (ac.signal.aborted && cancelled(error, ac.signal.reason)) return;
     const to = home.gone ? undefined : handlerFrom(home);
     if (to === undefined) toCtx(ctx, error);
     else

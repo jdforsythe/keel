@@ -1,10 +1,31 @@
-import { serverProcess } from "@keel/reactive/internal";
+import { markNoPage, TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
+import { diagLine } from "./diagLine.ts";
+
+/** Whether `e`, or an error its `cause` chain holds, is the E1209 refusal. */
+const refusal = (e: unknown): boolean => {
+  let x = e;
+  for (let i = 0; i <= 8 && typeof x === "object" && x !== null; i++) {
+    if (Reflect.get(x, "code") === "E1209") return true;
+    x = Reflect.get(x, "cause");
+  }
+  return false;
+};
 
 /**
- * Marks this process a server (k.reactive Tasks) before the generated entry evaluates any app module: the production
- * entry and `keel dev`'s server module call it first, ahead of their dynamic imports of `topology.ts`, the routes and
- * the runners, so a `task` started while those modules evaluate throws E1209.
+ * Marks this process a server (k.task Where it runs) before the generated entry evaluates any app module: the
+ * production entry and `keel dev`'s server module call it first, ahead of their dynamic imports of `topology.ts`, the
+ * routes and the runners, so a `task` started while those modules evaluate throws E1209. Returns the entry's startup
+ * catch: an E1209 refusal is one `diag` record through the log (k.deploy, docs/OUTPUT.md Server log), never a stack or
+ * the thrown text, and the process exits 1; any other throw is rethrown.
  */
-export function markServer(): void {
-  serverProcess.on = true;
+export function markServer(): (e: unknown) => void {
+  markNoPage();
+  return (e) => {
+    if (!refusal(e)) throw e;
+    const format = process.env.KEEL_FORMAT === "json" ? "json" : "compact";
+    process.stdout.write(`${diagLine(format, { code: "E1209", message: TASK_WHERE_NO_PAGE })}\n`, () =>
+      process.exit(1),
+    );
+    process.exitCode = 1;
+  };
 }

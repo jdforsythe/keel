@@ -46,9 +46,16 @@ export async function hostBuild(
     const surface = await surfaceRun(cwd);
     failing.push(...surface.notes);
     const reported = surface.notes.flatMap((n) => /^E1006 (\S+) /.exec(n)?.[1] ?? []);
-    sort(routes.notes.filter((n) => !reported.some((f) => n.startsWith(`E1006 ${f} `))));
+    // A task the evaluation started is one E1209, the surface step's, which names the module (k.task Where it runs);
+    // no Vite build follows, since each would evaluate the same module again.
+    const refused = surface.notes.some((n) => n.startsWith("E1209 "));
+    sort(
+      routes.notes.filter(
+        (n) => !reported.some((f) => n.startsWith(`E1006 ${f} `)) && !(refused && n.startsWith("E1209 ")),
+      ),
+    );
     code = Math.max(code, surface.code);
-    for (const target of refresh ? [] : viteTargets(topology)) {
+    for (const target of refresh || refused ? [] : viteTargets(topology)) {
       const b = viteRun(cwd, target);
       sort((b?.notes ?? []).filter((n) => !reported.some((f) => n.startsWith(`E1006 ${f} `))));
       if (b !== undefined && b.code !== 0) {

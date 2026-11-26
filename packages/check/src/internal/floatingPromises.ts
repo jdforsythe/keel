@@ -1,9 +1,22 @@
 import ts from "typescript";
 import type { Edit } from "../types/Edit.ts";
+import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
+import { readsParam } from "./readsParam.ts";
 import type { Floating } from "./Floating.ts";
 
 const STATEMENT = "promise not awaited, returned or passed on";
 const DROPPED = "async function given where its promise is dropped";
+const RACE = "the losers of a race are dropped";
+const ON_ERROR = "onError does not read the error";
+const RESULT_DROPPED = "Result returned where it is dropped";
+/** The storing calls whose argument a promise is kept in: method name -> index of the first stored argument. */
+const STORES: ReadonlyMap<string, number> = new Map([
+  ["push", 0],
+  ["unshift", 0],
+  ["splice", 2],
+  ["set", 1],
+  ["add", 0],
+]);
 
 const OPAQUE = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
 const NOTHING = ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void;
@@ -76,6 +89,8 @@ function leaves(e: ts.Expression, out: Leaf[], reached: boolean, top: boolean): 
   } else if (ts.isConditionalExpression(e)) {
     leaves(e.whenTrue, out, reached, false);
     leaves(e.whenFalse, out, reached, false);
+  } else if (ts.isObjectLiteralExpression(e)) {
+    for (const p of e.properties) if (ts.isPropertyAssignment(p)) leaves(p.initializer, out, false, false);
   } else out.push({ e, reached });
 }
 
@@ -141,12 +156,12 @@ function awaitEdits(e: ts.Expression, sf: ts.SourceFile, checker: ts.TypeChecker
 }
 
 /**
- * Whether a return type holds a promise, or is one nothing can judge (`any`, a type parameter, and `unknown` but in a
+ * Whether a return type holds a promise, or is one nothing can judge (`any`; a type parameter and `unknown` but in a
  * type `owned` says is declared in a file E1456 reads).
  */
 function keepsPromise(t: ts.Type, checker: ts.TypeChecker, unknownDrops: boolean): boolean {
-  if ((t.flags & ts.TypeFlags.Unknown) !== 0) return !unknownDrops;
-  if ((t.flags & (ts.TypeFlags.Any | ts.TypeFlags.TypeParameter)) !== 0) return true;
+  if ((t.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.TypeParameter)) !== 0) return !unknownDrops;
+  if ((t.flags & ts.TypeFlags.Any) !== 0) return true;
   if (t.isUnion()) return t.types.some((m) => keepsPromise(m, checker, unknownDrops));
   return isThenable(t, checker);
 }
@@ -175,6 +190,24 @@ function dropsType(met: ts.Type, checker: ts.TypeChecker, owned: (fileName: stri
   return sigs.every((s) => {
     const at = s.getDeclaration()?.getSourceFile().fileName;
     return !keepsPromise(checker.getReturnTypeOfSignature(s), checker, at !== undefined && owned(at));
+  });
+}
+
+/**
+ * Whether `met` drops a returned value (a `Result`, k.failures Results given to callbacks): every call signature of it,
+ * or of its callable union members, returns `void` or `undefined`, or `unknown` or a type parameter where `owned` says
+ * the signature is declared in a file E1456 reads.
+ */
+function dropsValue(met: ts.Type, owned: (fileName: string) => boolean): boolean {
+  const target = met.getNonNullableType();
+  if ((target.flags & (OPAQUE | ts.TypeFlags.TypeParameter)) !== 0) return false;
+  const sigs = (target.isUnion() ? target.types : [target]).flatMap((m) => m.getCallSignatures());
+  if (sigs.length === 0) return false;
+  return sigs.every((sig) => {
+    const r = sig.getReturnType();
+    if ((r.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) !== 0) return true;
+    const at = sig.getDeclaration()?.getSourceFile().fileName;
+    return (r.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.TypeParameter)) !== 0 && at !== undefined && owned(at);
   });
 }
 
@@ -228,6 +261,39 @@ function isResult(t: ts.Type, checker: ts.TypeChecker): boolean {
   return hasOk && hasValue && hasError;
 }
 
+/** Whether a function-valued expression returns a `Result` or a promise of one (as E1453 reads a `Result`). */
+function returnsResult(e: ts.Expression, checker: ts.TypeChecker): boolean {
+  const sigs = checker.getTypeAtLocation(e).getCallSignatures();
+  return (
+    sigs.length > 0 &&
+    sigs.every((sig) => {
+      const r = checker.getReturnTypeOfSignature(sig);
+      return isResult(r, checker) || (isThenable(r, checker) && isResult(checker.getAwaitedType(r) ?? r, checker));
+    })
+  );
+}
+
+/** Whether `id` is the name a declaration gives (a variable, parameter, function or class), not a reference. */
+function declares(id: ts.Identifier): boolean {
+  const p = id.parent;
+  return (
+    (ts.isVariableDeclaration(p) ||
+      ts.isParameter(p) ||
+      ts.isBindingElement(p) ||
+      ts.isFunctionDeclaration(p) ||
+      ts.isClassDeclaration(p)) &&
+    p.name === id
+  );
+}
+
+/** Whether the callee of `call` is `@keel/reactive`'s `scope`, through aliases. */
+function isScopeCall(call: ts.CallExpression, checker: ts.TypeChecker): boolean {
+  const sym = checker.getSymbolAtLocation(call.expression);
+  const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+  const file = target?.valueDeclaration?.getSourceFile().fileName ?? target?.declarations?.[0]?.getSourceFile().fileName;
+  return target?.getName() === "scope" && file !== undefined && /[\\/]reactive[\\/]/.test(file);
+}
+
 /** Whether `d`'s statement is exported (`export const`). */
 const exported = (d: ts.VariableDeclaration): boolean => {
   const list = d.parent;
@@ -269,17 +335,119 @@ export function floatingPromises(
   owned: (fileName: string) => boolean = () => false,
 ): Floating[] {
   const out: Floating[] = [];
+  /** The type a call's parameter `index` is declared with, where the callee is declared in a file E1456 reads. */
+  const declaredAt = (call: ts.CallExpression | ts.NewExpression, index: number): ts.Type | undefined => {
+    const decl = checker.getResolvedSignature(call)?.getDeclaration();
+    if (decl === undefined || !owned(decl.getSourceFile().fileName)) return undefined;
+    const param = decl.parameters[index];
+    return param?.type === undefined ? undefined : checker.getTypeFromTypeNode(param.type);
+  };
   const judgeCallback = (
     e: ts.Expression | undefined,
     call?: ts.CallExpression | ts.NewExpression,
     index = -1,
   ): void => {
     if (e === undefined || !callbackShaped(e)) return;
+    const promise = returnsPromise(e, checker);
+    const result = returnsResult(e, checker);
+    if (!promise && !result) return;
     const met = checker.getContextualType(e);
-    if (!returnsPromise(e, checker)) return;
+    const declared = call === undefined ? undefined : declaredAt(call, index);
+    const drops = (t: ts.Type, own: (fileName: string) => boolean): boolean =>
+      result ? dropsValue(t, own) : dropsType(t, checker, own);
     const dropped =
-      (met !== undefined && dropsType(met, checker, owned)) || (call !== undefined && listenerAt(call, index, checker));
-    if (dropped) out.push({ at: e.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
+      (met !== undefined && drops(met, owned)) ||
+      (declared !== undefined && drops(declared, () => true)) ||
+      (call !== undefined && listenerAt(call, index, checker));
+    if (!dropped) return;
+    if (result) out.push({ at: e.getStart(sf), message: RESULT_DROPPED, fix: null, code: "E1453" });
+    else out.push({ at: e.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
+  };
+  /** An `async` function assigned to an `on…` property a DOM declaration types `((ev) => any) | null` (`el.onclick`). */
+  const judgeAssigned = (left: ts.Expression, right: ts.Expression): void => {
+    if (!ts.isPropertyAccessExpression(left) && !ts.isElementAccessExpression(left)) return;
+    if (!callbackShaped(right) || !returnsPromise(right, checker)) return judgeCallback(right);
+    const prop = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(left) ? left.name : left.argumentExpression);
+    const dom =
+      prop !== undefined &&
+      prop.name.startsWith("on") &&
+      (prop.declarations ?? []).some((d) => /lib\.dom(\.[\w.]+)?\.d\.ts$/.test(d.getSourceFile().fileName));
+    if (dom) out.push({ at: right.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
+    else judgeCallback(right);
+  };
+  /** A scope's `onError` that does not read its error (k.failures Reading): at the function. */
+  const judgeOnError = (value: ts.Expression): void => {
+    let fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration | undefined;
+    if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) fn = value;
+    else if (ts.isIdentifier(value)) {
+      const sym = checker.getSymbolAtLocation(value);
+      const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+      const decl = target?.valueDeclaration;
+      if (decl === undefined || !owned(decl.getSourceFile().fileName)) return;
+      if (ts.isFunctionDeclaration(decl)) fn = decl;
+      else if (ts.isVariableDeclaration(decl) && decl.initializer !== undefined) {
+        const init = decl.initializer;
+        if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) fn = init;
+      }
+    }
+    if (fn === undefined || fn.body === undefined) return;
+    if (!readsParam(fn, fn.getSourceFile(), checker))
+      out.push({ at: value.getStart(sf), message: ON_ERROR, fix: null, code: "E1456" });
+  };
+  /** Each element of `Promise.race`'s array that can reject and that nothing else reads: a dropped loser. */
+  const judgeRace = (call: ts.CallExpression): void => {
+    const arr = call.arguments[0];
+    if (arr === undefined || !ts.isArrayLiteralExpression(arr)) return;
+    for (const el of arr.elements) {
+      let x: ts.Expression = el;
+      while (ts.isParenthesizedExpression(x)) x = x.expression;
+      const t = checker.getTypeAtLocation(x);
+      if (!isThenable(t, checker) || isResult(checker.getAwaitedType(t) ?? t, checker)) continue;
+      if (ts.isIdentifier(x) && readsBeyond(x)) continue;
+      out.push({ at: el.getStart(sf), message: RACE, fix: null, code: "E1456" });
+    }
+  };
+  /** Whether the binding `id` names is read anywhere but at `id`. */
+  const readsBeyond = (id: ts.Identifier): boolean => {
+    const sym = checker.getSymbolAtLocation(id);
+    let found = false;
+    const scan = (n: ts.Node): void => {
+      if (found) return;
+      if (ts.isIdentifier(n) && n !== id && n.text === id.text && !written(n) && !declares(n)) {
+        if (checker.getSymbolAtLocation(n) === sym) found = true;
+      }
+      ts.forEachChild(n, scan);
+    };
+    scan(sf);
+    return found;
+  };
+  /** A storing call (`ps.push(p)`, `m.set(k, p)`, `s.add(p)`, `Object.assign(o, { a: p })`): its target binding. */
+  const storeTarget = (call: ts.CallExpression): ts.Identifier | undefined => {
+    const callee = call.expression;
+    if (!ts.isPropertyAccessExpression(callee)) return undefined;
+    const name = callee.name.text;
+    let target: ts.Expression | undefined;
+    let stored: readonly ts.Expression[] = [];
+    if (ts.isIdentifier(callee.expression) && callee.expression.text === "Object" && name === "assign") {
+      target = call.arguments[0];
+      stored = call.arguments.slice(1).flatMap((a) =>
+        ts.isObjectLiteralExpression(a)
+          ? a.properties.filter(ts.isPropertyAssignment).map((p) => p.initializer)
+          : [a],
+      );
+    } else {
+      const from = STORES.get(name);
+      if (from === undefined) return undefined;
+      target = callee.expression;
+      const t = checker.getNonNullableType(checker.getTypeAtLocation(target));
+      const kind = t.getSymbol()?.getName();
+      const fits =
+        name === "set" ? kind === "Map" : name === "add" ? kind === "Set" : checker.isArrayType(t);
+      if (!fits) return undefined;
+      stored = call.arguments.slice(from);
+    }
+    if (target === undefined || !ts.isIdentifier(target)) return undefined;
+    return stored.some((v) => isThenable(checker.getTypeAtLocation(v), checker)) ? target : undefined;
   };
   const judgeMethod = (m: ts.MethodDeclaration): void => {
     if (!ts.isObjectLiteralExpression(m.parent) || !returnsPromise(m, checker)) return;
@@ -304,6 +472,7 @@ export function floatingPromises(
       if (floats(l.e, checker)) out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
   };
   const candidates: { readonly id: ts.Identifier; readonly code: "E1456" | "E1453" }[] = [];
+  const stores: ts.Identifier[] = [];
   const visit = (n: ts.Node): void => {
     if (ts.isExpressionStatement(n) && !skip.has(n.getStart(sf))) {
       const found: Leaf[] = [];
@@ -319,22 +488,53 @@ export function floatingPromises(
       );
     } else if (ts.isAwaitExpression(n)) {
       judgeAwaited(n.expression);
-    } else if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+    } else if (
+      (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.ExclamationToken) ||
+      ts.isTypeOfExpression(n) ||
+      ts.isVoidExpression(n)
+    ) {
+      // The operand of `!`, `typeof` and `void` anywhere: its promise is only tested or discarded.
+      let x: ts.Expression = ts.isPrefixUnaryExpression(n) ? n.operand : n.expression;
+      while (ts.isParenthesizedExpression(x)) x = x.expression;
+      if (!skip.has(x.getStart(sf)) && floats(x, checker))
+        out.push({ at: x.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
+    }
+    if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
       (n.arguments ?? []).forEach((a, i) => judgeCallback(a, n, i));
+      if (ts.isCallExpression(n)) {
+        const callee = n.expression;
+        if (
+          ts.isPropertyAccessExpression(callee) &&
+          callee.name.text === "race" &&
+          ts.isIdentifier(callee.expression) &&
+          callee.expression.text === "Promise"
+        )
+          judgeRace(n);
+        const target = storeTarget(n);
+        if (target !== undefined) stores.push(target);
+      }
     } else if (ts.isJsxAttribute(n)) {
       const init = n.initializer;
       if (init !== undefined && ts.isJsxExpression(init)) judgeCallback(init.expression);
     } else if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.parent)) {
-      judgeCallback(n.initializer);
+      const call = n.parent.parent;
+      if (n.name.getText(sf) === "onError" && ts.isCallExpression(call) && isScopeCall(call, checker))
+        judgeOnError(n.initializer);
+      else judgeCallback(n.initializer);
     } else if (ts.isShorthandPropertyAssignment(n)) {
       judgeCallback(n.name);
     } else if (ts.isMethodDeclaration(n)) {
       judgeMethod(n);
+    } else if (ts.isArrayLiteralExpression(n)) {
+      for (const el of n.elements) judgeCallback(el);
+    } else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      judgeAssigned(n.left, n.right);
     } else if (ts.isVariableDeclaration(n) && n.initializer !== undefined && !exported(n)) {
       const ids: ts.Identifier[] = [];
       names(n.name, ids);
       for (const id of ids) {
-        const t = checker.getTypeAtLocation(id);
+        // A plain name is judged by its initializer's type, whatever the binding's declared type says.
+        const t = checker.getTypeAtLocation(ts.isIdentifier(n.name) ? n.initializer : id);
         if (isThenable(t, checker) || isPromiseArray(t, checker)) {
           const awaited = checker.getAwaitedType(t) ?? t;
           candidates.push({ id, code: isResult(awaited, checker) ? "E1453" : "E1456" });
@@ -365,9 +565,34 @@ export function floatingPromises(
     for (const c of candidates) {
       const s = checker.getSymbolAtLocation(c.id);
       if (s !== undefined && read.has(s)) continue;
-      const message = c.code === "E1456" ? STATEMENT : "Result bound to a name nothing reads; narrow on r.ok";
+      const message = c.code === "E1456" ? STATEMENT : RESULT_DISCARDED;
       out.push({ at: c.id.getStart(sf), message, fix: null, code: c.code });
     }
   }
-  return out;
+  // A collection a promise is stored in, local and not exported, judged as a binding: read only as a store's target.
+  const receivers = new Set<ts.Node>(stores);
+  const judged = new Set<ts.Symbol>();
+  for (const target of stores) {
+    const sym = checker.getSymbolAtLocation(target);
+    const decl = sym?.valueDeclaration;
+    if (sym === undefined || judged.has(sym)) continue;
+    judged.add(sym);
+    if (decl === undefined || !ts.isVariableDeclaration(decl) || exported(decl)) continue;
+    let read = false;
+    const scan = (n: ts.Node): void => {
+      if (read) return;
+      if (ts.isIdentifier(n) && n.text === target.text && !receivers.has(n) && !written(n) && !declares(n))
+        if (checker.getSymbolAtLocation(n) === sym) read = true;
+      ts.forEachChild(n, scan);
+    };
+    scan(sf);
+    if (!read) out.push({ at: target.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
+  }
+  const seen = new Set<string>();
+  return out.filter((f) => {
+    const key = `${f.code} ${String(f.at)} ${f.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

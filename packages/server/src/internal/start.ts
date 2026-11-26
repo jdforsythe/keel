@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { peerKey } from "@keel/compiler/hosting/peerKey";
 import { createCtx } from "@keel/ctx";
-import { serverProcess } from "@keel/reactive/internal";
+import { markNoPage } from "@keel/reactive/internal";
 import { createApp } from "@keel/server";
 import { onUncaught } from "@keel/server/internal/onUncaught";
 import type { StartOptions } from "../types/StartOptions.ts";
@@ -78,8 +78,8 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
       () => process.exit(1),
     );
   };
-  // This process serves for good: a task anywhere in it but a document render is E1209 (k.reactive Tasks).
-  serverProcess.on = true;
+  // This process serves for good: a task anywhere in it but a document render is E1209 (k.task).
+  markNoPage();
   let rejections = 0;
   let unhealthy = false;
   onUncaught({ format, write: line }, o.dir, false, (kind) => {

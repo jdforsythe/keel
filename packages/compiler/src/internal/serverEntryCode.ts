@@ -41,7 +41,7 @@ export function serverEntryCode(
   const has = (rel: string): boolean => fs.existsSync(path.join(root, rel));
   const lines = [
     // The process is a server before any app module evaluates: every app module is a dynamic import below this call.
-    ...(built ? [] : [`import { markServer } from ${MARK};`, "markServer();"]),
+    ...(built ? [] : [`import { markServer } from ${MARK};`, "const refused = markServer();"]),
     `import { installServerDom } from ${DOM};`,
     "installServerDom();",
     // The app folder (k.data Files): this file's own, where the build copied the served modules' `migrations/`.
@@ -79,5 +79,9 @@ export function serverEntryCode(
   lines.push(
     `await start({ topology, origins: ${JSON.stringify(origins)}, deployable: ${JSON.stringify(name)}, routes: routeTable(${routes.join(", ")}), runners: { ${runners.join(", ")} }${open}${id}, dir: import.meta.dirname });`,
   );
-  return `${lines.join("\n")}\n`;
+  // A startup that evaluates a task is one E1209 record and exit 1 (k.task Where it runs); the app's imports go inside.
+  const at = lines.findIndex((l) => l.startsWith("process.env.KEEL_APP_DIR"));
+  const head = lines.slice(0, at + 1);
+  const body = lines.slice(at + 1).map((l) => `  ${l}`);
+  return `${[...head, "try {", ...body, "} catch (e) {", "  refused(e);", "}"].join("\n")}\n`;
 }

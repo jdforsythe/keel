@@ -14,10 +14,7 @@ const inside = (x: Span, y: Span): boolean => x.start >= y.start && x.end <= y.e
 /** E1452 (k.errors): `try`/`catch` or `.catch()` in app code. Fix (`try`/`catch` in a function): `attempt`. */
 export const noTryCatch: RuleDef = {
   code: "E1452",
-  message: (f) =>
-    str(f.data, "kind") === "catch"
-      ? ".catch() in app code; use attempt(fn)"
-      : "try/catch in app code; use attempt(fn)",
+  message: () => "catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok",
   see: "k.errors",
   check: ({ file, ast }) => {
     if (!isAppPath(file.path)) return [];

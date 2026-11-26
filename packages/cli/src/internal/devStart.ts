@@ -1,4 +1,7 @@
 import { setDefaultResultOrder } from "node:dns";
+import { DEV_ENTRY } from "@keel/compiler/internal/entry/DEV_ENTRY";
+import { taskRefusal } from "./taskRefusal.ts";
+import { taskRefusedRun } from "./taskRefusedRun.ts";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { INDEX_HTML_IGNORED } from "@keel/compiler/hosting/INDEX_HTML_IGNORED";
@@ -92,6 +95,17 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
   } catch (e) {
     await server.close();
     return blocked(port, e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : undefined);
+  }
+  // The server side evaluates its app modules at the start: a task one starts is E1209, one record, exit 1 (k.task
+  // Where it runs). Any other failure there is left to the first request, which reports it as it always has.
+  const refused = await server.load(DEV_ENTRY).then(
+    () => undefined,
+    (e: unknown) => taskRefusal(e, cwd),
+  );
+  if (refused !== undefined) {
+    await server.close();
+    const r = taskRefusedRun(refused, ["dev"], hostIo(false));
+    return { code: 1, stdout: r.stdout, stderr: "", serving: false };
   }
   // W1012 (k.head Document source): the project's `index.html` is never read, in dev as in a build.
   if (existsSync(join(cwd, "index.html"))) {

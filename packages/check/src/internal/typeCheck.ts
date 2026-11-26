@@ -31,6 +31,8 @@ import { topologyFor } from "./topologyFor.ts";
 import { tsCode } from "./tsCode.ts";
 import { tsCompilerOptions } from "./tsCompilerOptions.ts";
 import { typeCache } from "./typeCache.ts";
+import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
+import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import { unifiedDiff } from "./unifiedDiff.ts";
 
 /** Fallback global JSX typing when `@keel/runtime-dom/jsx-runtime` does not resolve from `root`. */
@@ -308,7 +310,7 @@ function pass(
       });
     };
     const discarded = resultDiscards(sf, checker);
-    for (const at of discarded) push("E1453", at, "Result discarded as a statement; narrow on r.ok", "k.errors");
+    for (const at of discarded) push("E1453", at, RESULT_DISCARDED, "k.errors");
     // E1456 in app code and a library's files; a library's diagnostic carries no fix (`check`).
     if (isAppPath(file.path) || library.has(file.path))
       for (const f of floatingPromises(sf, checker, new Set(discarded), (name) => {
@@ -332,7 +334,7 @@ function pass(
           path: file.path,
           ...lineCol(file.source, pos),
           message: f.message,
-          see: "k.errors",
+          see: "k.failures",
           ...(fix === "" ? {} : { fix }),
         });
       }
@@ -352,7 +354,7 @@ function pass(
       for (const t of textNodes(sf, checker))
         push("E1406", t.at, "JSX child renders nothing; call the prop", "k.place", t.fix);
   }
-  // E1209 (k.reactive Tasks): a `task` call, by symbol, in app or library code that runs only on a server.
+  // E1209 (k.task): a `task` call, by symbol, in app or library code that runs only on a server.
   const judged = new Map<string, ts.SourceFile>();
   const paths = new Map<string, string>();
   for (const [name, file] of byName) {
@@ -361,13 +363,13 @@ function pass(
     judged.set(sf.fileName, sf);
     paths.set(sf.fileName, file.path);
   }
-  // A `node` or `static` deployable's `routes.ts` is a server entry too: what it reaches, the server evaluates.
+  // A deployable's `routes.ts`, of any target, is evaluated by its build: what it reaches, a build evaluates.
   const routesEntry = (p: string): boolean => {
     const m = /^(.*?)modules\/([^/]+)\/routes\.tsx?$/.exec(p);
     if (m === null) return false;
     const read = topologyFor(p, [...code, ...decls]);
     const id = m[2] ?? "";
-    return Object.values(read?.topology ?? {}).some((d) => d.modules.includes(id) && d.adapter !== "client");
+    return Object.values(read?.topology ?? {}).some((d) => d.modules.includes(id));
   };
   for (const [fileName, offsets] of tasksOnServer(judged, paths, checker, routesEntry)) {
     const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
@@ -381,10 +383,8 @@ function pass(
         code: "E1209",
         path: file.path,
         ...lineCol(file.source, pos),
-        message: site.shared
-          ? "task at a module's top level in a file a server also evaluates: start it in the component or handler whose scope owns it"
-          : "task on a server: await the work, enqueue a job or use a runner",
-        see: "k.reactive",
+        message: TASK_WHERE_NO_PAGE,
+        see: "k.task",
       });
     }
   }

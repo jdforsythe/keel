@@ -469,10 +469,10 @@ const ROWS: readonly Row[] = [
   ],
   [
     "E1209",
-    "task in server code",
-    "A task is browser work. On a server work that outlives a request is a job (enqueue) or a runner, and a request awaits its own work, so each failure reaches the log. keel check reports a task call in a server-only file, a library's included, or a file only server-only files import; at run time task throws it on a server outside a document render.",
-    "task(ctx, () => charge()) in a loader -> await charge(), or enqueue a job",
-    "k.reactive",
+    "task where no page runs",
+    "A task runs only on a page. A build, keel dev's server side, keel check and a server refuse one. Check follows module evaluation: top level, an IIFE, a constructor, a getter, a default parameter, an import. Fix: await the work, enqueue a job, use a runner, or start it in the client entry or a component.",
+    "task(ctx, () => charge()) in a loader -> await charge()",
+    "k.task",
   ],
   [
     "E1251",
@@ -654,15 +654,15 @@ const ROWS: readonly Row[] = [
   ],
   [
     "E1452",
-    "try/catch or .catch() in app code",
-    "attempt(fn) is the only sanctioned catch.",
+    "catch in app code",
+    "Let the failure reach its Boundary, or take it as a Result with attempt(fn) and narrow r.ok.",
     "try { a() } catch { b() } -> const r = attempt(a); if (!r.ok) b()",
     "k.errors",
   ],
   [
     "E1453",
-    "Result or Promise<Result> discarded as an expression statement",
-    "",
+    "Result discarded or returned where it is dropped",
+    "A Result as a statement, an unread binding, or returned to a callback whose type drops it: narrow on r.ok and handle r.error.",
     "save(x) -> const r = save(x); if (!r.ok) show(r.error.code)",
     "k.errors",
   ],
@@ -676,9 +676,9 @@ const ROWS: readonly Row[] = [
   [
     "E1456",
     "a floating promise",
-    "A promise left as a statement (void too), or an async function given where its promise is dropped: its rejection reaches no one. Work that outlives its caller goes to an owner: enqueue (std.jobs) or a runner on the server, a resource in a component, a handler's returned promise. Not seen: a promise typed any or unknown, one stored and never read, one a callee drops inside, a plain npm package's own code.",
+    "Its rejection reaches no one: a promise as a statement (void, !, typeof too), an unread binding or collection, an async callback whose type drops it, an onError that ignores its error, a race loser. Give it an owner: await, a task, a job.",
     "save() -> await save()",
-    "k.errors",
+    "k.failures",
   ],
   [
     "E1501",

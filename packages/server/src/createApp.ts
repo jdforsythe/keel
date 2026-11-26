@@ -4,7 +4,7 @@ import { ENTRY_PATH } from "@keel/compiler/internal/entry/ENTRY_PATH";
 import { STYLES_PATH } from "@keel/compiler/internal/entry/STYLES_PATH";
 import { bindStd } from "@keel/compiler/std/bindStd";
 import { scope } from "@keel/reactive";
-import { serverProcess } from "@keel/reactive/internal";
+import { serverProcess, TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import { routeTable } from "@keel/router";
 import { allowAt, compileRoutes, matchUrl } from "@keel/router/internal";
 import { isolate } from "@keel/store";
@@ -128,8 +128,9 @@ export function createApp(opts: AppOptions): Promise<ServerApp> {
 }
 
 async function startApp(opts: AppOptions): Promise<ServerApp> {
-  // A task in a request's work is server work: E1209 (k.reactive Tasks).
+  // A task in a request's work is server work: E1209 (k.task), with its message.
   serverProcess.here = () => serving.getStore() !== undefined;
+  serverProcess.message = TASK_WHERE_NO_PAGE;
   installServerDom();
   noteRequestSecrets();
   refuseModuleWrites();

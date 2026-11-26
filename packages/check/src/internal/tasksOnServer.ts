@@ -1,5 +1,6 @@
 import { SERVER_ONLY_NAME } from "@keel/compiler/internal";
 import ts from "typescript";
+import { evaluatedCalls } from "./evaluatedCalls.ts";
 
 /** Whether `sym`, through aliases, re-exports and `const t = task` chains, is `@keel/reactive`'s `task`. */
 function isTask(sym: ts.Symbol | undefined, checker: ts.TypeChecker): boolean {
@@ -107,30 +108,13 @@ function serverReach(
   return { only, reached };
 }
 
-/**
- * Whether a call runs as its module evaluates: no enclosing function, or each enclosing function an argument of a call
- * that itself does (`scope(() => task(…))` at a module's top level).
- */
-function atEvaluation(n: ts.Node): boolean {
-  for (let p = n.parent; p !== undefined; p = p.parent) {
-    if (ts.isSourceFile(p)) return true;
-    if (ts.isFunctionLike(p)) {
-      const call = p.parent;
-      if (!(ts.isArrowFunction(p) || ts.isFunctionExpression(p)) || call === undefined || !ts.isCallExpression(call))
-        return false;
-      if (!call.arguments.some((a) => a === p)) return false;
-      p = call;
-    }
-  }
-  return false;
-}
-
 /** One E1209 site: its offset and whether the file is shared (also evaluated in a browser). */
 type Site = { readonly at: number; readonly shared: boolean };
 
 /**
- * E1209 (k.reactive Tasks): each `task` call, by symbol, in a file that runs only on a server, and each one that runs
- * as its module evaluates in a file a server entry reaches (`entry`: a server entry beyond the server-only files).
+ * E1209 (k.task): each `task` call, by symbol, in a file that runs only on a server, and each one that runs as a module
+ * evaluates (`evaluatedCalls`) from a file a build evaluates (`entry`: a deployable's `routes.ts`, beyond the server-only
+ * files), through every import but a type-only one.
  */
 export function tasksOnServer(
   files: ReadonlyMap<string, ts.SourceFile>,
@@ -140,18 +124,19 @@ export function tasksOnServer(
 ): Map<string, Site[]> {
   const out = new Map<string, Site[]>();
   const { only, reached } = serverReach(files, paths, checker, entry);
-  for (const name of reached) {
-    const sf = files.get(name);
-    if (sf === undefined) continue;
-    const shared = !only.has(name);
+  const roots = [...reached].filter((n) => !only.has(n)).flatMap((n) => files.get(n) ?? []);
+  const evaluated = evaluatedCalls(roots, files, checker);
+  for (const [name, sf] of files) {
+    const serverOnly = only.has(name);
+    if (!serverOnly && !reached.has(name) && ![...evaluated].some((c) => c.getSourceFile() === sf)) continue;
     const at: Site[] = [];
     const visit = (n: ts.Node): void => {
       if (
         ts.isCallExpression(n) &&
-        isTask(checker.getSymbolAtLocation(n.expression), checker) &&
-        (!shared || atEvaluation(n))
+        (serverOnly || evaluated.has(n)) &&
+        isTask(checker.getSymbolAtLocation(n.expression), checker)
       )
-        at.push({ at: n.expression.getStart(sf), shared });
+        at.push({ at: n.expression.getStart(sf), shared: !serverOnly });
       ts.forEachChild(n, visit);
     };
     visit(sf);

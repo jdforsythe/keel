@@ -14,6 +14,8 @@ import { hashOf } from "./hashOf.ts";
 import { isRecord } from "./isRecord.ts";
 import { readProject } from "./readProject.ts";
 import { surfaceOf } from "./surfaceOf.ts";
+import { taskRefusal } from "./taskRefusal.ts";
+import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 
 const CONTRACT = /^modules\/([^/]+)\/([^/]+)\.contract\.ts$/;
 const ROUTES = /^modules\/[^/]+\/routes\.tsx?$/;
@@ -31,7 +33,12 @@ const failed = (file: string, e: unknown): string => `E1006 ${file} failed to ev
  * A route file's note, as the routes evaluation words it: its own E code and message when the throw carries one, a
  * syntax error's E1000 line as is, else `failed`.
  */
-const routeFailed = (file: string, e: unknown): string => {
+const routeFailed = (file: string, e: unknown, root: string): string => {
+  const refused = taskRefusal(e, root);
+  if (refused !== undefined) {
+    const where = refused.path === undefined ? file : `${refused.path}:${String(refused.line)}:${String(refused.col)}`;
+    return `E1209 ${where} ${TASK_WHERE_NO_PAGE}\n`;
+  }
   const code = codeOf(e);
   const message: unknown = Reflect.get(Object(e), "message");
   if (code !== undefined) return `${code} ${typeof message === "string" ? message : ""}\n`;
@@ -173,7 +180,7 @@ export async function surfaceRun(cwd: string): Promise<{ code: number; notes: st
       for (const f of routeFiles) {
         if (broken.size > 0) break;
         const m: unknown = await server?.ssrLoadModule(f.load).catch((e: unknown) => {
-          notes.push(routeFailed(f.file, e));
+          notes.push(routeFailed(f.file, e, root));
         });
         if (isRecord(m) && isRecord(m.routes) && m.routes.kind === "keel.routeTable") tables.push(m.routes);
       }

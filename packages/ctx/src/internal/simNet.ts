@@ -13,7 +13,8 @@ const NO_STEP: NetStep = { delay: 0, fault: "none" };
  * a stream the net can error, so going offline errors every body still open. `changed` hears each connectivity change.
  * The n-th fetch takes `steps[n]` when it is made (k.sim): it waits `delay` on `clock`, then `drop` rejects and
  * `unavailable` resolves a 503 without running the route, and `lost` runs the route and rejects. The route calls not yet
- * answered are counted for `netInFlight`.
+ * answered are counted for `netInFlight`. A request's `signal` aborted before or while it waits rejects the fetch with
+ * its reason and runs no route.
  */
 export function simNet(changed: (online: boolean) => void, clock: Clock, steps: readonly NetStep[] = []): SimNet {
   const routes: { readonly pattern: string; readonly handler: RouteHandler }[] = [];
@@ -52,11 +53,17 @@ export function simNet(changed: (online: boolean) => void, clock: Clock, steps: 
     },
     fetch: async (req) => {
       const step = steps[n++] ?? NO_STEP;
+      // The request's signal, as a real fetch honours it: aborted before or while it waits, it rejects with the
+      // reason and runs no route (k.sim net).
+      const signal = req.signal;
+      signal.throwIfAborted();
       if (!up) throw failed();
       if (step.delay > 0) {
-        await clock.after(step.delay);
+        await clock.after(step.delay, signal);
+        signal.throwIfAborted();
         if (!up) throw failed();
       }
+      signal.throwIfAborted();
       if (step.fault === "drop") throw failed("dropped");
       if (step.fault === "unavailable") return new Response(null, { status: 503 });
       const hit = routes.find((r) => matchRoute(r.pattern, req.url));

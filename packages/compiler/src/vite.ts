@@ -4,6 +4,7 @@ import path from "node:path";
 import { type Program, parseSync } from "oxc-parser";
 import { compile } from "./compile.ts";
 import { CLIENT_MANIFEST } from "./entry/CLIENT_MANIFEST.ts";
+import { markNoPage } from "@keel/reactive/internal";
 import { DEV_ENTRY } from "./entry/DEV_ENTRY.ts";
 import { ENTRY_PATH } from "./entry/ENTRY_PATH.ts";
 import { ISLANDS_PATH } from "./entry/ISLANDS_PATH.ts";
@@ -312,6 +313,8 @@ export default function (): {
   transform: (code: string, id: string, options?: HookOptions) => { code: string; map: null } | null;
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
 } {
+  // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task).
+  if (process.env.KEEL_NO_PAGE === "1") markNoPage();
   let root = process.cwd();
   /** The app's libraries (`appLibraries`), compiled as its own files; read again when a manifest changes. */
   let libraries: Library[] = [];
@@ -334,6 +337,8 @@ export default function (): {
   let looks: Readonly<Record<string, unknown>> | undefined;
   let looksKey = "";
   let stale = true;
+  /** Whether no refresh has run yet: `keel dev`'s first reports E1209 through the command (`refresh`). */
+  let firstRefresh = true;
   let usageKeys = "";
   let warn: Warn = () => {};
   /** The latest evaluation's problems: each fails a build at its end (k.compiler Build-time evaluation). */
@@ -840,7 +845,11 @@ export default function (): {
       routesFiles: routesFiles(),
       usages,
     });
-    for (const p of r.problems) warn(`keel: ${p}`);
+    // At `keel dev`'s start a task the routes evaluation started is the command's own E1209 record (k.task Where it
+    // runs); a later edit that starts one warns here.
+    const shown = firstRefresh && command === "serve" ? r.problems.filter((p) => !p.startsWith("E1209 ")) : r.problems;
+    firstRefresh = false;
+    for (const p of shown) warn(`keel: ${p}`);
     problems = r.problems;
     css = r.css;
     looks = r.looks;
