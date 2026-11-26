@@ -1,5 +1,4 @@
 import type { Handler } from "../internal/Handler.ts";
-import type { Handler as KernelHandler } from "../types/Handler.ts";
 import { NON_BUBBLING } from "../internal/NON_BUBBLING.ts";
 import { current } from "../internal/current.ts";
 import { cx } from "../internal/cx.ts";
@@ -7,6 +6,7 @@ import { findById } from "../internal/findById.ts";
 import { guard } from "../internal/guard.ts";
 import { handlers } from "../internal/handlers.ts";
 import { stampOf } from "../internal/stampOf.ts";
+import type { Handler as KernelHandler } from "../types/Handler.ts";
 
 /**
  * Register `handler` for `type` on `target`: the element with that id in the current render, or the
