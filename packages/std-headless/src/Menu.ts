@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
 import { Box, type Child } from "@keel/ui";
 import { type KeyInput, Part, type PartStyle } from "@keel/ui/aria";
@@ -19,7 +20,7 @@ export function Menu<K extends string>(
     readonly id: string;
     readonly trigger: () => Child;
     readonly items: () => readonly (Option<K> & { readonly checked?: boolean })[];
-    readonly onSelect: (key: K) => void;
+    readonly onSelect: Handler<[K]>;
     readonly item?: (o: Option<K>, s: OptionState) => Child;
     readonly styles?: { readonly trigger?: PartStyle; readonly menu?: PartStyle; readonly item?: PartStyle };
   },
@@ -27,10 +28,11 @@ export function Menu<K extends string>(
 ): Node {
   const id = props.id;
   const l = listChart(id, "item", props.items, ctx);
-  const select = (o: Option<K> | undefined) => {
-    if (o === undefined || o.disabled === true) return;
+  // The app's `Handler` result goes back to the click or key that chose: the runtime owns its promise.
+  const select = (o: Option<K> | undefined): void | Promise<void> => {
+    if (o === undefined || o.disabled === true) return undefined;
     l.choose();
-    props.onSelect(o.key);
+    return props.onSelect(o.key);
   };
   const onTrigger = (k: KeyInput): boolean => {
     if (k.key === "Enter" || k.key === " " || k.key === "ArrowDown") l.opened(0);
@@ -38,12 +40,12 @@ export function Menu<K extends string>(
     else return false;
     return true;
   };
-  const onMenu = (k: KeyInput): boolean => {
+  const onMenu = (k: KeyInput): boolean | Promise<void> => {
     if (k.key === "ArrowDown") l.move("next", true);
     else if (k.key === "ArrowUp") l.move("prev", true);
     else if (k.key === "Home") l.move("first", true);
     else if (k.key === "End") l.move("last", true);
-    else if (k.key === "Enter" || k.key === " ") select(l.activeOption());
+    else if (k.key === "Enter" || k.key === " ") return select(l.activeOption()) ?? true;
     else if (k.key === "Escape") l.close(true);
     else if (k.key === "Tab") {
       l.close(false);
@@ -91,7 +93,7 @@ export function Menu<K extends string>(
                 disabled: computed(() => o.get()?.disabled === true),
                 onClick: () => {
                   l.jump(l.indexOf(key));
-                  select(o.get());
+                  return select(o.get());
                 },
                 children: () => content({ id: l.partId(key), current: o, slot: props.item, state: s }),
               };

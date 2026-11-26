@@ -74,11 +74,12 @@ export function DataTable<T extends object, S extends Field<T>, F extends Field<
     const n = keys.filter(isChosen).length;
     return n === 0 ? false : n === keys.length ? true : "mixed";
   });
-  const toggle = (keys: readonly Key[], on: boolean): void => {
+  // The app's `Handler` result goes back to the click: the runtime owns its promise.
+  const toggle = (keys: readonly Key[], on: boolean): void | Promise<void> => {
     const had = chosen.get();
     const drop = new Set(keys.map(String));
     const kept = had.filter((k) => !drop.has(String(k)));
-    props.onSelect?.(on ? [...kept, ...keys] : kept);
+    return props.onSelect?.(on ? [...kept, ...keys] : kept);
   };
   const columnCount = cols.show.length + (select ? 1 : 0) + (props.actions ? 1 : 0);
 

@@ -1,6 +1,8 @@
 import type { Ctx } from "@keel/ctx";
-import { computed, owner } from "@keel/reactive";
+import { computed, owner, task } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
+import { attempt } from "@keel/schema";
 import { instance } from "@keel/std-statecharts";
 import { tx } from "@keel/store";
 import { Box } from "@keel/ui";
@@ -23,7 +25,7 @@ export function Toaster(
   props: {
     readonly id: string;
     readonly items: () => readonly ToastItem[];
-    readonly onDismiss: (id: string) => void;
+    readonly onDismiss: Handler<[string]>;
     readonly dismiss: string;
     readonly duration?: number;
     readonly styles?: {
@@ -53,27 +55,32 @@ export function Toaster(
     let slot = 0;
     while (live.has(slot)) slot += 1;
     live.add(slot);
-    owner()?.onDispose(() => live.delete(slot));
+    const here = owner();
+    here?.onDispose(() => live.delete(slot));
     const c = instance(toastChart, toastKey(id, slot));
     let timer: AbortController | undefined;
     let told = false;
-    const after = () => {
-      if (told || c.store.get("state") !== "gone") return;
+    // The app's `Handler` result goes back to the click, or to the expiry's task: either owns its promise.
+    const after = (): void | Promise<void> => {
+      if (told || c.store.get("state") !== "gone") return undefined;
       told = true;
       timer?.abort();
-      props.onDismiss(key);
+      return props.onDismiss(key);
     };
     const start = () => {
       timer?.abort();
-      if (tone !== "status" || props.duration === undefined) return;
+      const duration = props.duration;
+      if (tone !== "status" || duration === undefined) return;
       const run = new AbortController();
       timer = run;
-      ctx.clock.after(Math.max(LEAST, props.duration), run.signal).then(
-        () => {
+      // The toast's scope owns the expiry: leaving it aborts the wait, and a rejected dismissal reaches its Boundary.
+      here?.run(() =>
+        task(ctx, async (signal) => {
+          signal.addEventListener("abort", () => run.abort());
+          if (!(await attempt(() => ctx.clock.after(Math.max(LEAST, duration), run.signal))).ok) return;
           void tx(c.events.expire, {});
-          after();
-        },
-        () => undefined,
+          await after();
+        }),
       );
     };
     start();
@@ -100,7 +107,7 @@ export function Toaster(
           },
           onClick: () => {
             void tx(c.events.dismiss, {});
-            after();
+            return after();
           },
           children: () => computed(() => props.dismiss),
         }),

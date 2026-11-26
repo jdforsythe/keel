@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
 import type { Child } from "@keel/ui";
 import { type KeyInput, Part, type PartStyle } from "@keel/ui/aria";
@@ -21,7 +22,7 @@ export function Listbox<K extends string>(
     readonly options: () => readonly Option<K>[];
     readonly mode: "single" | "multiple";
     readonly selected: () => readonly K[];
-    readonly onChange: (keys: K[]) => void;
+    readonly onChange: Handler<[K[]]>;
     readonly orientation?: "vertical" | "horizontal";
     readonly option?: (o: Option<K>, s: OptionState) => Child;
     readonly styles?: { readonly list?: PartStyle; readonly option?: PartStyle };
@@ -29,19 +30,20 @@ export function Listbox<K extends string>(
   ctx: Ctx,
 ): Node {
   const l = listChart(props.id, "option", props.options, ctx);
-  const pick = (o: Option<K> | undefined) => {
-    if (o === undefined || o.disabled === true) return;
+  // The app's `Handler` result goes back to the click or key that picked: the runtime owns its promise.
+  const pick = (o: Option<K> | undefined): void | Promise<void> => {
+    if (o === undefined || o.disabled === true) return undefined;
     const now = props.selected();
-    if (props.mode === "single") props.onChange([o.key]);
-    else props.onChange(now.includes(o.key) ? now.filter((k) => k !== o.key) : [...now, o.key]);
+    if (props.mode === "single") return props.onChange([o.key]);
+    return props.onChange(now.includes(o.key) ? now.filter((k) => k !== o.key) : [...now, o.key]);
   };
-  const onKey = (k: KeyInput): boolean => {
+  const onKey = (k: KeyInput): boolean | Promise<void> => {
     const across = props.orientation === "horizontal";
     if (k.key === (across ? "ArrowRight" : "ArrowDown")) l.move("next", false);
     else if (k.key === (across ? "ArrowLeft" : "ArrowUp")) l.move("prev", false);
     else if (k.key === "Home") l.move("first", false);
     else if (k.key === "End") l.move("last", false);
-    else if (k.key === " " || (k.key === "Enter" && props.mode === "single")) pick(l.activeOption());
+    else if (k.key === " " || (k.key === "Enter" && props.mode === "single")) return pick(l.activeOption()) ?? true;
     else return l.typeahead(k);
     return true;
   };
@@ -85,7 +87,7 @@ export function Listbox<K extends string>(
             disabled: computed(() => o.get()?.disabled === true),
             onClick: () => {
               l.jump(l.indexOf(key));
-              pick(o.get());
+              return pick(o.get());
             },
             children: () => content({ id: l.partId(key), current: o, slot: props.option, state: s }),
           });

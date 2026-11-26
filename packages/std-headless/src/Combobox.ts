@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For, If } from "@keel/runtime-dom";
 import { Box, type Child, Text } from "@keel/ui";
 import { type KeyInput, Part, type PartStyle } from "@keel/ui/aria";
@@ -20,9 +21,9 @@ export function Combobox<K extends string>(
   props: Named & {
     readonly id: string;
     readonly text: () => string;
-    readonly onInput: (text: string) => void;
+    readonly onInput: Handler<[string]>;
     readonly options: () => readonly Option<K>[];
-    readonly onChange: (key: K) => void;
+    readonly onChange: Handler<[K]>;
     readonly option?: (o: Option<K>, s: OptionState) => Child;
     readonly empty?: () => Child;
     readonly styles?: {
@@ -37,7 +38,7 @@ export function Combobox<K extends string>(
   const id = props.id;
   const l = listChart(id, "option", props.options, ctx);
   const none = computed(() => l.list.get().length === 0);
-  const onKey = (k: KeyInput): boolean => {
+  const onKey = (k: KeyInput): boolean | Promise<void> => {
     const open = l.open.get();
     if (k.key === "ArrowDown") {
       if (k.alt) l.opened(-1);
@@ -50,10 +51,11 @@ export function Combobox<K extends string>(
       const o = l.activeOption();
       if (!open || o === undefined || o.disabled === true) return false;
       l.choose();
-      props.onChange(o.key);
+      // The app's `Handler` results go back to the key: the runtime owns their promises.
+      return props.onChange(o.key) ?? true;
     } else if (k.key === "Escape") {
       if (open) l.close(false);
-      else props.onInput("");
+      else return props.onInput("") ?? true;
     } else return false;
     return true;
   };
@@ -70,9 +72,10 @@ export function Combobox<K extends string>(
         activeDescendant: l.activeId,
         value: computed(props.text),
         onInput: (text) => {
-          props.onInput(text);
+          const done = props.onInput(text);
           if (l.open.get()) l.jump(-1);
           else l.opened(-1);
+          return done;
         },
         onBlur: () => l.close(false),
         onKey,
@@ -99,10 +102,10 @@ export function Combobox<K extends string>(
                 selected: computed(s.active),
                 disabled: computed(() => o.get()?.disabled === true),
                 onClick: () => {
-                  if (o.get()?.disabled === true) return;
+                  if (o.get()?.disabled === true) return undefined;
                   l.jump(l.indexOf(key));
                   l.choose();
-                  props.onChange(key);
+                  return props.onChange(key);
                 },
                 children: () => content({ id: l.partId(key), current: o, slot: props.option, state: s }),
               });
