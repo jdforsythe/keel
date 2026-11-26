@@ -1,5 +1,5 @@
 {
-  "commit": "7e61480f07d390012680979f0f1e11e7ec2c9625",
+  "commit": "40c6c5b784ac1898d04dbff4386621c9184c06a4",
   "coverage": {
     "packages": {
       "apps/evenly": {
@@ -1178,7 +1178,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T18:43:44.904Z",
+  "generatedAt": "2026-11-26T20:00:52.811Z",
   "ledger": {
     "a11y": {
       "byRung": {
@@ -4170,11 +4170,11 @@
         "fails": 0,
         "otherCases": 0,
         "otherFiles": 0,
-        "propertyCalls": 414,
+        "propertyCalls": 415,
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 592,
+        "unitCases": 594,
         "unitFiles": 93
       },
       "packages/cli": {
@@ -4202,8 +4202,8 @@
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 0,
-        "unitCases": 756,
-        "unitFiles": 101
+        "unitCases": 759,
+        "unitFiles": 102
       },
       "packages/ctx": {
         "conformanceCases": 171,
@@ -4314,8 +4314,8 @@
         "proveFiles": 0,
         "simulateFiles": 1,
         "skipTodo": 0,
-        "unitCases": 641,
-        "unitFiles": 122
+        "unitCases": 642,
+        "unitFiles": 123
       },
       "packages/services": {
         "conformanceCases": 137,
@@ -4745,12 +4745,12 @@
       "fails": 3,
       "otherCases": 0,
       "otherFiles": 0,
-      "propertyCalls": 3085,
+      "propertyCalls": 3086,
       "proveFiles": 24,
       "simulateFiles": 32,
       "skipTodo": 5,
-      "unitCases": 7120,
-      "unitFiles": 1173
+      "unitCases": 7126,
+      "unitFiles": 1175
     }
   },
   "tool": {
