@@ -26,12 +26,10 @@ const waiting = () => (view.get("removals") ?? []).filter((r) => r.state === "hi
  * minutes later unless Undo comes first. Both re-read the board.
  */
 export default function ListsPage(_props: Infer<typeof Props>, ctx: Ctx) {
-  const remove = (listId: TodoList["id"]): void => {
-    void todosApi.removeList({ params: { listId } }, ctx).then(() => refreshView(ctx));
-  };
-  const undo = (flow: string): void => {
-    void todosApi.undoRemoval({ params: { flow } }, ctx).then(() => refreshView(ctx));
-  };
+  // Returned to the click, which owns it: a rejection reaches the page's Boundary.
+  const remove = (listId: TodoList["id"]) =>
+    todosApi.removeList({ params: { listId } }, ctx).then(() => refreshView(ctx));
+  const undo = (flow: string) => todosApi.undoRemoval({ params: { flow } }, ctx).then(() => refreshView(ctx));
   const f = form(ListDraft);
   return (
     <Box as="section" id="todos.lists" direction="column" gap="5">

@@ -40,9 +40,8 @@ export default function AppShell(props: Infer<typeof Props> & { readonly childre
       : live(ctx, origin, boardChannel, {}, { read: (c) => todosApi.lists({}, c), hydrate });
   if (origin !== undefined) void drain(ctx, boardOutbox, { owner: "" });
   const empty = computed(() => !view.get("canUndo"));
-  const undo = (): void => {
-    void todosApi.undo({}, ctx).then(() => refreshView(ctx));
-  };
+  // Returned to the click, which owns it: a rejection reaches the shell's Boundary.
+  const undo = () => todosApi.undo({}, ctx).then(() => refreshView(ctx));
   return (
     <Box id="todos.shell" direction="column">
       <Box

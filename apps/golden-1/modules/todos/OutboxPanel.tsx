@@ -31,9 +31,10 @@ const STATES: { readonly [K in OutboxEntry["state"]]: string } = {
  * Keep mine off once the edit has used its 3 tries.
  */
 export default function OutboxPanel(_props: Infer<typeof Props>, ctx: Ctx) {
-  const choose = (entry: OutboxEntry, resolution: Resolution): void => {
-    if (entry.endpoint === "editTodo") void resolveEdit(ctx, entry.key, resolution);
-    else void resolve(ctx, boardOutbox, entry.key, resolution);
+  // The click owns the choice's work: a failure reaches the panel's Boundary.
+  const choose = async (entry: OutboxEntry, resolution: Resolution): Promise<void> => {
+    if (entry.endpoint === "editTodo") await resolveEdit(ctx, entry.key, resolution);
+    else await resolve(ctx, boardOutbox, entry.key, resolution);
   };
   return (
     <If when={boardOutbox.get("entries").length > 0}>

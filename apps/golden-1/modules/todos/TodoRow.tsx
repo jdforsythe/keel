@@ -16,9 +16,10 @@ export const Props = s.object({ todo: Todo });
  * (`todos.row.<id>` in `ListPage`), so a row renders on its own as well.
  */
 export default function TodoRow(props: Infer<typeof Props>, ctx: Ctx) {
-  const toggle = (): void => {
+  // The change owns the send: a failure reaches the row's Boundary; the outbox keeps the write itself.
+  const toggle = async (): Promise<void> => {
     const call = { params: { todoId: props.todo.id }, body: {} };
-    void send(ctx, boardOutbox, "toggleTodo", call, { base: view.get("head"), owner: "" });
+    await send(ctx, boardOutbox, "toggleTodo", call, { base: view.get("head"), owner: "" });
   };
   return (
     <Box

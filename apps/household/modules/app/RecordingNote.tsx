@@ -31,7 +31,8 @@ export default function RecordingNote(props: Infer<typeof Props>, ctx: Ctx) {
     const stop = observe(ctx, () => {
       reported += 1;
       const now = reported;
-      void Promise.resolve().then(() => seen.set(now));
+      // After the report's own commit: an observer writes no signal while one runs.
+      queueMicrotask(() => seen.set(now));
     });
     owner()?.onDispose(stop);
   }
