@@ -91,11 +91,11 @@ describe("k.reactive Tasks: a task does not exist on a server", () => {
     expect(r.calls.work).toBe(0);
   });
 
-  it("the server's 500 `diag` holds the message `task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component`", async () => {
+  it("the server's 500 `diag` holds the message `task where no page runs: await it, enqueue a job, use a runner, or start it in a page`", async () => {
     const r = await serve("loader", "x");
     expect(r.diags).toHaveLength(1);
     expect(JSON.stringify(r.diags[0])).toContain(
-      "task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component",
+      "task where no page runs: await it, enqueue a job, use a runner, or start it in a page",
     );
   });
 });

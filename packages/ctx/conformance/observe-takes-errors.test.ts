@@ -1,4 +1,4 @@
-// Spec: k.ctx, clause "On a bare `createCtx()` ctx and on a sim ctx, with no observer taking errors, a task's rejection with `Error('x')` writes one line `keel.unexpected Error: x` to `console.error`; with an `['error']` observer, none."
+// Spec: k.ctx, clause "On a bare `createCtx({})` ctx and on a sim ctx, with no observer taking errors, a task's rejection with `Error('x')` writes one line `keel.unexpected Error: x` to `console.error`; with an `['error']` observer, none."
 // Seed 1337 (the property below). A `keel.unexpected` error event is made with `report` of `@keel/ctx/internal`, as observe-kept-errors.test.ts makes events; a task's own rejection on a bare and a sim ctx is asserted in packages/reactive/conformance/task-console-error.test.ts, because @keel/ctx cannot import @keel/reactive.
 // ASSUMPTION (spec silent): `console.error` is replaced by a recorder, and "one line" is one call whose only argument is the line.
 // ASSUMPTION (spec silent): the bare `createCtx({})` is asserted for its mode whatever the environment gives it; where it is real it needs no window for this report.

@@ -1,4 +1,4 @@
-// Spec: k.ctx, clause "On a bare `createCtx()` ctx and on a sim ctx, with no observer taking errors, a task's rejection with `Error('x')` writes one line `keel.unexpected Error: x` to `console.error`; with an `['error']` observer, none."
+// Spec: k.ctx, clause "On a bare `createCtx({})` ctx and on a sim ctx, with no observer taking errors, a task's rejection with `Error('x')` writes one line `keel.unexpected Error: x` to `console.error`; with an `['error']` observer, none."
 // Seed 1337. The bare and sim ctx cases of "a task's rejection with `Error('x')` ... writes one line `keel.unexpected Error: x` to `console.error`"; the same invariant over generated observers on a ctx given to no `mount` is asserted with `report` in packages/ctx/conformance/observe-takes-errors.test.ts.
 // ASSUMPTION (spec silent): `console.error` is replaced by a recorder, and "one line" is one call whose only argument is the line.
 // Time: no real timers; a macrotask turn is `setImmediate` of node:timers.

@@ -29,7 +29,10 @@ describe("k.failures Floating promises, rule 2: a promise given to a collection 
         const where = { line: d[0]?.line, col: d[0]?.col };
         const called = at(source, `  ${stmt}`);
         const nameCol = stmt.startsWith(`${name}.`) ? 0 : stmt.indexOf(`(${name},`) + 1;
-        expect(where, "at the name in the call, not at the declaration").toEqual({ line: called.line, col: called.col + 2 + nameCol });
+        expect(where, "at the name in the call, not at the declaration").toEqual({
+          line: called.line,
+          col: called.col + 2 + nameCol,
+        });
       },
       CHECK_CASE_BOUND,
     );

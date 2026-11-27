@@ -1,10 +1,10 @@
-// Spec: k.task, clause "With `work` a counter of calls whose promise rejects with `Error('sekrit')`, a top-level `task(ctx, work)` reached at run time only through a parameter (no E1209 at check) calls `work` zero times in `keel build` for a `node`, a `static` and a `client` deployable and in `keel dev` before its first request; each command exits 1 with one E1209 record on stderr naming the module, with no stack, and neither `sekrit` nor `Error:` appears in its output."
+// Spec: k.task, clause "With `work` a counter of calls whose promise rejects with `Error('sekrit')`, a top-level `task(ctx, work)` reached at run time only through a parameter (no E1209 at check) calls `work` zero times in `keel build` for a `node`, a `static` and a `client` deployable and in `keel dev` before its first request; each command exits 1 with one E1209 record on stdout naming the module, with no stack, and neither `sekrit` nor `Error:` appears in its output."
 // Seed 1337 (no generated inputs: the clause names its targets). Spawns the real binary over a temp project with `@keel/*` and `vite` linked, as dev-uncaught.test.ts does; every child is waited on to its exit and the `keel dev` child's process group is killed in a `finally`.
 // The module `modules/app/boot.ts` starts a task at its top level through a parameter, so `keel check` follows no call to it (k.task At evaluation): its work prints `work-ran-marker` and rejects with `Error('sekrit')`.
 // ASSUMPTION (spec silent): "one E1209 record" is one output line holding `E1209`, "naming the module" is that line holding `boot.ts`, and "no stack" is no line of the form `    at ...`.
 // ASSUMPTION (spec silent): `keel dev` evaluates the server side's app modules at its start, so the process exits without a request; a dev that waits for a first request fails this case by running past its time bound.
 // ASSUMPTION (spec silent): the clause's `work` counter is the marker on stdout; "calls `work` zero times" is no `work-ran-marker` in either stream.
-// The build's E1209 record holds the message `task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component`; the bundle half and the 500 diag half of the `task where no page runs` clause are asserted in task-bundle-text.test.ts and packages/server/conformance/task-on-server.test.ts.
+// The record is the command's diagnostic in its format on stdout, beside its other records (docs/OUTPUT.md): the compact line `E1209 <path>:<line>:<col> <message>` or, under `--format=json`, a `diag` line. The build's E1209 record holds the message `task where no page runs: await it, enqueue a job, use a runner, or start it in a page`; the bundle half and the 500 diag half of the `task where no page runs` clause are asserted in task-bundle-text.test.ts and packages/server/conformance/task-on-server.test.ts.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -19,8 +19,7 @@ const BIN = join(REPO, "packages", "cli", "src", "bin.ts");
 const SLOW = testTime(240_000);
 const MARKER = "work-ran-marker";
 const SECRET = "sekrit";
-const MESSAGE =
-  "task where no page runs: await the work, enqueue a job, use a runner, or start it in the client entry or a component";
+const MESSAGE = "task where no page runs: await it, enqueue a job, use a runner, or start it in a page";
 
 const BOOT = `import { createCtx } from "@keel/ctx";
 import { task } from "@keel/reactive";
@@ -107,12 +106,16 @@ afterAll(() => rmSync(fixture, { recursive: true, force: true }));
 const lines = (text: string): string[] => text.split("\n").filter((l) => l.trim() !== "");
 const expectRefused = (out: { status: number | null; stdout: string; stderr: string }, label: string): void => {
   expect(out.status, label).toBe(1);
-  const records = lines(out.stderr).filter((l) => l.includes("E1209"));
+  expect(
+    lines(out.stderr).filter((l) => l.includes("E1209")),
+    `${label}: no E1209 record on stderr`,
+  ).toEqual([]);
+  const records = lines(out.stdout).filter((l) => l.includes("E1209"));
   expect(
     records,
-    `${label}: one E1209 record on stderr (status ${String(out.status)}; stdout ${out.stdout.replaceAll("\n", " | ").slice(0, 900)})`,
+    `${label}: one E1209 record on stdout (status ${String(out.status)}; stderr ${out.stderr.replaceAll("\n", " | ").slice(0, 900)})`,
   ).toHaveLength(1);
-  expect(records[0], label).toContain("boot.ts");
+  expect(records[0], label).toMatch(/^E1209 \S*boot\.ts:\d+:\d+ /);
   expect(records[0], label).toContain(MESSAGE);
   const all = `${out.stdout}\n${out.stderr}`;
   expect(
@@ -127,7 +130,7 @@ const expectRefused = (out: { status: number | null; stdout: string; stderr: str
 describe("k.task Where it runs: a top-level task reached through a parameter is refused at run time", () => {
   for (const adapter of ["node", "static", "client"] as const) {
     test(
-      `\`keel build\` for a \`${adapter}\` deployable exits 1 with one E1209 record on stderr naming the module, with no stack, and the work is never called`,
+      `\`keel build\` for a \`${adapter}\` deployable exits 1 with one E1209 record on stdout naming the module, with no stack, and the work is never called`,
       () => {
         topology(adapter);
         const r = spawnSync(process.execPath, [BIN, "build"], { cwd: fixture, encoding: "utf8", env: childEnv() });
@@ -138,7 +141,29 @@ describe("k.task Where it runs: a top-level task reached through a parameter is 
   }
 
   test(
-    "`keel dev` exits 1 with one E1209 record on stderr naming the module, with no stack, before its first request, and the work is never called",
+    "`keel build --format=json` exits 1 with its one E1209 record a `diag` line on stdout with the command's other records, none on stderr",
+    () => {
+      topology("node");
+      const r = spawnSync(process.execPath, [BIN, "build", "--format=json"], {
+        cwd: fixture,
+        encoding: "utf8",
+        env: childEnv(),
+      });
+      expect(r.status).toBe(1);
+      expect(lines(r.stderr).filter((l) => l.includes("E1209"))).toEqual([]);
+      const parsed = lines(r.stdout).map((l): unknown => JSON.parse(l));
+      const diags = parsed.filter((x) => typeof x === "object" && x !== null && Reflect.get(x, "code") === "E1209");
+      expect(diags).toHaveLength(1);
+      expect(Reflect.get(diags[0] ?? {}, "kind")).toBe("diag");
+      expect(JSON.stringify(diags[0]), "the record names the module").toContain("boot.ts");
+      expect(String(Reflect.get(diags[0] ?? {}, "message")), "the message, whole").toContain(MESSAGE);
+      expect(JSON.stringify(parsed)).not.toContain(SECRET);
+    },
+    SLOW,
+  );
+
+  test(
+    "`keel dev` exits 1 with one E1209 record on stdout naming the module, with no stack, before its first request, and the work is never called",
     async () => {
       topology("node");
       const port = await new Promise<number>((res, rej) => {

@@ -1,6 +1,5 @@
-// Spec: k.sim, clause "A task whose work awaits `ctx.net.fetch(url, { signal })` on a sim ctx, its component disposed while the fetch waits, ends with the fetch rejected with `signal.reason`, the route not run and nothing reported."
+// Spec: k.sim, clause "A task whose work awaits `ctx.net.fetch(new Request(url, { signal }))` on a sim ctx, its component disposed while the fetch waits, ends with the fetch rejected with `signal.reason`, the route not run and nothing reported."
 // Seed 1337. A component here is a `scope(fn)` that owns the task; the route and the net delay are the sim ctx's own.
-// ASSUMPTION (spec silent): the clause's `ctx.net.fetch(url, { signal })` is `ctx.net.fetch(new Request(url, { signal }))`, `fetch` taking a request.
 // Time: no real timers; a macrotask turn is `setImmediate` of node:timers, and the sim clock only moves through `advance`.
 import { setImmediate } from "node:timers";
 import { createCtx, observe } from "@keel/ctx";
@@ -27,7 +26,7 @@ afterEach(() => {
 });
 
 describe("k.sim net: a task's fetch ends with its component", () => {
-  test("a task whose work awaits `ctx.net.fetch(url, { signal })` on a sim ctx, its component disposed while the fetch waits, ends with the fetch rejected with `signal.reason`, the route not run and nothing reported", async () => {
+  test("a task whose work awaits `ctx.net.fetch(new Request(url, { signal }))` on a sim ctx, its component disposed while the fetch waits, ends with the fetch rejected with `signal.reason`, the route not run and nothing reported", async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 500 }), fc.integer({ min: 0, max: 600 }), async (delay, later) => {
         const ctx = createCtx({
