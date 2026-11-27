@@ -60,7 +60,6 @@ export function simNet(changed: (online: boolean) => void, clock: Clock, steps: 
       if (!up) throw failed();
       if (step.delay > 0) {
         await clock.after(step.delay, signal);
-        signal.throwIfAborted();
         if (!up) throw failed();
       }
       signal.throwIfAborted();

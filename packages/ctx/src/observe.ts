@@ -3,7 +3,6 @@ import type { CtxEvent } from "./CtxEvent.ts";
 import type { ObservedEvent } from "./ObservedEvent.ts";
 import type { Observer } from "./internal/Observer.ts";
 import { hubOf } from "./internal/hubOf.ts";
-import { takes } from "./internal/takes.ts";
 
 /**
  * Subscribe `fn` to the events of `kinds` kernel code reports on `ctx` (k.ctx Observers), synchronously and in order;
@@ -19,21 +18,20 @@ export function observe<K extends CtxEvent["kind"] = never>(
   fn: (event: ObservedEvent<K>) => void,
 ): () => void {
   const own = hubOf(ctx);
-  const set: ReadonlySet<CtxEvent["kind"]> | "*" = kinds === "*" ? "*" : new Set<CtxEvent["kind"]>(kinds);
+  // The function filters by kind itself, so a hub calls every observer's and only `takesErrors` reads `kinds`.
   const me: Observer = {
-    kinds: set,
+    kinds,
     fn: (event) => {
       if (isOf(kinds, event)) fn(event);
     },
   };
   own.fns.push(me);
   for (const kept of [...(own.nav === undefined ? [] : [own.nav]), ...own.errors])
-    if (takes(me, kept))
-      try {
-        me.fn(kept);
-      } catch {
-        // Same isolation as report.
-      }
+    try {
+      me.fn(kept);
+    } catch {
+      // Same isolation as report.
+    }
   return () => {
     const i = own.fns.indexOf(me);
     if (i >= 0) own.fns.splice(i, 1);

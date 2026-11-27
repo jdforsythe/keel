@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { DevServer } from "./DevServer.ts";
 import { devPoll } from "./devPoll.ts";
 import { isRecord } from "./isRecord.ts";
+import { taskRefusal } from "./taskRefusal.ts";
 
 const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined);
 
@@ -46,8 +47,18 @@ export async function viteServer(cwd: string, port: number | undefined): Promise
   const version = field(mod, "version");
   const poll = devPoll(process.env.KEEL_DEV_POLL);
   if (poll === undefined) throw new Error("KEEL_DEV_POLL must be 1, 0 or unset");
+  // `keel dev` reports a task its start load refuses as one E1209 record (k.task Where it runs): Vite's own log of
+  // that evaluation error, a raw stack, is left out; every other line goes through as Vite writes it.
+  const logger = typeof field(mod, "createLogger") === "function" ? method(mod, "createLogger")() : undefined;
+  if (isRecord(logger)) {
+    const error = method(logger, "error");
+    Reflect.set(logger, "error", (msg: unknown, opts: unknown): void => {
+      if (taskRefusal(field(opts, "error"), cwd) === undefined) error(msg, opts);
+    });
+  }
   const server: unknown = await create({
     root: cwd,
+    ...(logger === undefined ? {} : { customLogger: logger }),
     server: {
       strictPort: true,
       ...(port === undefined ? {} : { port }),

@@ -6,7 +6,6 @@ import { hubOf } from "./hubOf.ts";
 import { hubs } from "./hubs.ts";
 import { platformReport } from "./platformReport.ts";
 import { quietDepth } from "./quietDepth.ts";
-import { takes } from "./takes.ts";
 import { takesErrors } from "./takesErrors.ts";
 
 /**
@@ -34,10 +33,9 @@ export function report(ctx: Ctx | undefined, event: CtxEvent): void {
   if (event.kind === "error" && event.error.code === "keel.unexpected" && !fns.some(takesErrors))
     platformReport(event.error.message, clientCtxs.has(ctx));
   for (const o of [...fns])
-    if (takes(o, event))
-      try {
-        o.fn(event);
-      } catch {
-        // Observing never changes app behavior (k.ctx Observers).
-      }
+    try {
+      o.fn(event);
+    } catch {
+      // Observing never changes app behavior (k.ctx Observers).
+    }
 }
