@@ -165,6 +165,17 @@ import { Data } from "./Data.schema.ts";
 import "./unsafe/rejectOnLoad.ts";
 export const quiet = loader(app, "app.home", { output: Data }, () => Promise.resolve(ok({ title: "quiet" })));
 `,
+  "laundered.server.ts": `import { loader } from "@keel/router";
+import { app } from "./app.contract.ts";
+import { ok } from "@keel/schema";
+import { Data } from "./Data.schema.ts";
+function drop(_x: unknown): void {}
+const save = (): Promise<void> => Promise.reject(new Error(${JSON.stringify(THROWN)}));
+export const laundered = loader(app, "app.laundered", { output: Data }, () => {
+  drop(save());
+  return Promise.resolve(ok({ title: "laundered" }));
+});
+`,
   "app.contract.ts": `import { contract } from "@keel/router/contract";
 export const app = contract("app", {
   "app.home": { path: "/" },
@@ -176,6 +187,7 @@ export const app = contract("app", {
   "app.hang": { path: "/hang" },
   "app.revoked": { path: "/revoked" },
   "app.stack": { path: "/stack" },
+  "app.laundered": { path: "/laundered" },
 });
 `,
   "routes.ts": `import { manifest } from "@keel/router";
@@ -188,6 +200,7 @@ import { mixed } from "./mixed.server.ts";
 import { quiet } from "./quiet.server.ts";
 import { revoked } from "./revoked.server.ts";
 import { slow } from "./slow.server.ts";
+import { laundered } from "./laundered.server.ts";
 import { stack } from "./stack.server.ts";
 import { twice } from "./twice.server.ts";
 export const routes = manifest(app, {
@@ -200,6 +213,7 @@ export const routes = manifest(app, {
   "app.hang": { component: Home, loader: hang },
   "app.revoked": { component: Home, loader: revoked },
   "app.stack": { component: Home, loader: stack },
+  "app.laundered": { component: Home, loader: laundered },
 });
 `,
 };

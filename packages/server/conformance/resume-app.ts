@@ -2,11 +2,13 @@
 // Every case serves a real document through `createApp`, puts its body into the happy-dom document and resumes it
 // with `resume` from `@keel/runtime-dom/ops`, using components compiled from the same TSX the server rendered.
 // Property seed for every property: 1337.
+import "@keel/ctx/sim";
 import type { Ctx } from "@keel/ctx";
 import { compile } from "@keel/compiler";
 import { evaluate } from "@keel/compiler/testing";
 import { createCtx } from "@keel/ctx";
 import * as router from "@keel/router";
+import * as ui from "@keel/ui";
 import * as contracts from "@keel/router/contract";
 import type { RouteProps } from "@keel/router";
 import { resume } from "@keel/runtime-dom/ops";
@@ -24,7 +26,7 @@ export function compileComponent(name: string, source: string): Component {
   expect(r.diagnostics).toEqual([]);
   const out = r.outputs[0];
   if (out === undefined) throw new Error("fixture: no compiler output");
-  const fn = evaluate(out.code);
+  const fn = evaluate(out.code, { "@keel/ui": ui });
   if (typeof fn !== "function") throw new Error("fixture: default export is not a component");
   return (props, ctx) => {
     const node: unknown = fn(props, ctx);

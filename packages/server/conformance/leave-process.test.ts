@@ -127,6 +127,21 @@ describe("k.deploy Process: server.mjs handles an unhandled rejection with one E
   );
 
   test(
+    "`drop(save())` in a loader, with `save` rejecting and `function drop(_x: unknown): void {}` (which `keel build` passes: a promise given to other code is a sink), is still reported at run time: one E1577 json diag `uncaught rejection in work of route app.laundered`, no thrown text, and the process keeps serving",
+    async () => {
+      const server = await up();
+      expect(await GET(server, "/laundered")).toBe(200);
+      expect(await server.until(() => server.e1577().length > 0)).toBe(true);
+      expect(await GET(server, "/laundered")).toBe(200);
+      expect(server.child.exitCode).toBeNull();
+      const records = server.e1577();
+      expect(records[0]?.message).toBe("uncaught rejection in work of route app.laundered");
+      expect(server.text()).not.toContain(THROWN);
+    },
+    SLOW,
+  );
+
+  test(
     "a promise rejected at module scope and never awaited writes one E1577 naming route `-`, and the process keeps serving",
     async () => {
       const server = await startServer(fixture, { LEAVE_MODE: "reject" });
