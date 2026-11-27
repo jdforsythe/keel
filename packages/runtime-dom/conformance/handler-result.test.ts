@@ -62,7 +62,7 @@ function setup(handler: () => unknown) {
   };
 }
 
-describe("k.failures Results given to callbacks: a `Handler`'s failed `Result` reaches its Boundary", () => {
+describe("k.errors Handlers: a `Handler`'s failed `Result` reaches its Boundary", () => {
   test("`() => attempt(save)` clicked with `save` rejecting renders the nearest Boundary's fallback with `keel.unexpected` whose message is `keel.unexpected`", async () => {
     const save = (): Promise<void> => Promise.reject(new Error("no"));
     const s = setup(() => attempt(save));

@@ -58,7 +58,7 @@ function setup(onClick: () => unknown) {
   };
 }
 
-describe("k.failures Results given to callbacks: a `Button`'s `onClick` result", () => {
+describe("k.errors Handlers: a `Button`'s `onClick` result", () => {
   test("`onClick: () => attempt(save)` on a k.ui `Button`, clicked with `save` rejecting, renders the nearest Boundary's fallback with `keel.unexpected` whose message is `keel.unexpected`", async () => {
     const save = (): Promise<void> => Promise.reject(new Error("no"));
     const s = setup(() => attempt(save));

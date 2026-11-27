@@ -1,94 +1,230 @@
-// k.failures, Floating promises 1 "a promise or promise array that is an expression statement's value, through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere and of `!` and `typeof` anywhere when every member of its type is a promise (`typeof m === 'boolean'` on a `boolean | Promise<boolean>` tests it), in a statement E1453 does not report; inside an `await` operand, each comma operand but the last and each `void` operand: `promise not awaited, returned or passed on`;"
-// k.failures, Floating promises 3 "a function returning a promise, an object literal's method among them, given as a call's argument, a JSX attribute's value, an object literal's property or method, an array literal's element, or assigned to a property, where the type it meets is a function type, a union whose members with a call signature are function types (`EventListenerOrEventListenerObject`), or a property named `on…` of a DOM object typed `((ev) => any) | null` (`el.onclick`), with no return type holding a promise or being `any`, nor a type parameter the callee does not also return, or `unknown`, but in a type declared in a file E1456 reads (a project's `run<T>(f: () => T): void` or `drop(f: () => unknown)`, not `wrap<T>(f: () => T): T`); an overload of the callee that declares a listener type at the argument counts as meeting it: `async function given where its promise is dropped`;"
-// Seed 1337 (the properties below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts`, declared with `HEAD` of failures-support.ts plus the declarations each case names.
-// Boundary 1: `!` and `typeof` are judged only on a value that is only a promise. A value typed `Promise<T>` is refused; a union `Promise<T> | undefined` (the optional-promise shape, `if (!maybeSave())`) is not judged by this sentence, and `void` is judged on it. The union cases assert what the sentence says; that a promise reaching `if (!maybeSave())` and dropped is then not refused is reported to the caller, not asserted away.
-// Boundary 2: a type parameter the callee also returns counts as passed on, so the callback is not refused at the callback; the ignored call is refused as the promise it returns (rule 1).
-// ASSUMPTION (spec silent): a call with an explicit type argument, `wrap<void>(async () => {})` and `wrap<unknown>(async () => {})`, is asserted to be one E1456 (Principle: no form discards a failure); the sentence judges the declared `() => T`, which `wrap<void>` instantiates to a function that drops its promise and returns nothing.
-// ASSUMPTION (spec silent on the position): the count of E1456 is asserted for the forms below, and the position only where the clause names it.
+// k.failures, Floating promises 1 "a promise or promise array that is an expression statement's value, or a call there whose result holds one as a property, element or tuple member to two levels (`box(f)` typed `{ value: Promise<void> }`), through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere, in a statement E1453 does not report; inside an `await` operand, each comma operand but the last and each `void` operand: `promise not awaited, returned or passed on`;"
+// k.failures, Floating promises 3 "a function returning a promise, an object literal's method among them, given as a call's argument, a JSX attribute's value, an object literal's property or method, an array literal's element, or assigned to a property, where the type it meets is a function type, a union whose members with a call signature are function types (`EventListenerOrEventListenerObject`), or a property named `on…` of a DOM object typed `((ev) => any) | null` (`el.onclick`), with no return type holding a promise or being `any`, nor a type parameter or `unknown`, but in a type declared in a file E1456 reads (a project's `run<T>(f: () => T): void` or `drop(f: () => unknown)`); the promise is passed on only where the call's own result carries it and that result is read, so a call whose result type holds a promise, itself or as a property, element or tuple member to two levels, is as a statement a floating promise (rule 1); an overload of the callee that declares a listener type at the argument counts as meeting it: `async function given where its promise is dropped`;"
+// k.failures, Floating promises 6 "a call whose type is or includes a promise (a union member, an optional) used as the operand of `!` or `typeof`, the condition of `if`, `while`, `for` or `?:`, an operand of a comparison, or an operand of `&&`, `||` or `??` itself so used, and a binding of one whose every use is such a test: `promise tested, not awaited: const p = f(); if (p) await p`; a promise is read when it is awaited, returned, given to a call's argument, or stored in a binding read so."
+// Spec: k.failures, clause "With `maybeSave` typed `() => Promise<void> | undefined`, `if (!maybeSave()) use(1)`, `if (maybeSave()) use(1)`, `maybeSave() === undefined && use(1)` and `typeof maybeSave()` are one E1456 each, message `promise tested, not awaited: const p = f(); if (p) await p`, and `const p = maybeSave(); if (p) await p` is none."
+// Spec: k.failures, clause "With `function box<T>(f: () => T): R` declared in `modules/m/box.ts`, `box(async () => {})` as a statement is one E1456 for each `R` of `T`, `{ value: T }`, `T[]`, `[T, number]`, `Promise<T>` and `{ inner: { value: T } }`, and `use(box(async () => {}))` none."
+// Seed 1337 (the properties below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` with `HEAD` of failures-support.ts plus the declarations each case names; `box` is declared in `modules/m/box.ts`.
+// Edges beyond the clauses: a result type the spec's "two levels" limit leaves out (three levels, a `Map`/`Set`/`Record` type argument, a function returning a promise) is asserted as the Principle states it (no form discards a failure: one E1456) where the spec is silent, and as the stated limit where rule 3 states one; each case says which.
+// ASSUMPTION (spec silent on the position): the count of E1456 is asserted, and the position only where a clause names it.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { DROPPED, HEAD, MSG, PATH, SEED, at, diagsOf, file, manifest, of } from "./failures-support.ts";
 
+const TESTED = "promise tested, not awaited: const p = f(); if (p) await p";
 const DECLS = `declare const maybeSave: () => Promise<void> | undefined
 declare const m: boolean | Promise<boolean>
+declare const x: boolean
 declare function wrap<T>(f: () => T): T
 declare function wrapOpt<T>(f: () => T): T | undefined
 declare function wrapAll<T>(f: () => T): T[]
-declare function box<T>(f: () => T): { value: T }
 declare function runT<T>(f: () => T): void
 `;
 const inFn = (body: string, async = true): string =>
   `${HEAD}${DECLS}export ${async ? "async " : ""}function f() {\n  ${body.split("\n").join("\n  ")}\n}\n`;
 const e1456 = (body: string, async = true) => of(diagsOf([manifest(), file(PATH, inFn(body, async))]), "E1456");
+const TYPES = `export type Box<U> = { value: U }
+export type Dflt<U = Promise<void>> = { value: U }
+`;
+/** `box(async () => {})` as a statement, or `use(box(async () => {}))`, with `box<T>(f: () => T): R` in `modules/m/box.ts`. */
+const boxed = (r: string, call = "box(async () => {})") =>
+  of(
+    diagsOf([
+      manifest(),
+      file("modules/m/box.ts", `${TYPES}export declare function box<T>(f: () => T): ${r}\n`),
+      file(PATH, `${HEAD}import { box } from './box.ts'\nexport async function f() {\n  ${call}\n}\n`),
+    ]),
+    "E1456",
+  );
 
-describe("k.failures Floating promises 1: `!` and `typeof` are judged only on a value that is only a promise", () => {
+describe("k.failures Floating promises 6: a promise tested and not awaited", () => {
+  test(
+    "with `maybeSave` typed `() => Promise<void> | undefined`, `if (!maybeSave()) use(1)`, `if (maybeSave()) use(1)`, `maybeSave() === undefined && use(1)` and `typeof maybeSave()` are one E1456 each, message `promise tested, not awaited: const p = f(); if (p) await p`, and `const p = maybeSave(); if (p) await p` is none",
+    () => {
+      for (const body of [
+        "if (!maybeSave()) use(1)",
+        "if (maybeSave()) use(1)",
+        "maybeSave() === undefined && use(1)",
+        "typeof maybeSave()",
+      ]) {
+        const d = e1456(body);
+        expect(d, body).toHaveLength(1);
+        expect(d[0]?.message, body).toBe(TESTED);
+      }
+      expect(e1456("const p = maybeSave()\nif (p) await p")).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
   const ONLY_PROMISE: readonly string[] = [
     "if (!save()) { use(1) }",
-    "const flag = !save()\nuse(flag)",
-    "use(typeof save() === 'string')",
     "use(!save())",
+    "use(typeof save() === 'string')",
     "while (typeof save() === 'string') { use(1) }",
+    "use(save() ? 1 : 2)",
   ];
   for (const body of ONLY_PROMISE) {
     test(
-      `\`${body.split("\n")[0]}\` tests a value typed \`Promise<void>\`: one E1456, message \`${MSG}\``,
+      `\`${body}\` tests a value typed \`Promise<void>\`: one E1456, message \`${TESTED}\``,
       () => {
         const d = e1456(body);
         expect(d, body).toHaveLength(1);
-        expect(d[0]?.message).toBe(MSG);
+        expect(d[0]?.message).toBe(TESTED);
         expect(d[0]?.line).toBe(at(inFn(body), "save()").line);
       },
       CHECK_CASE_BOUND,
     );
   }
 
-  const UNION: readonly string[] = [
-    "if (!maybeSave()) { use(1) }",
-    "use(!maybeSave())",
-    "use(typeof maybeSave() === 'undefined')",
-    "use(typeof m === 'boolean')",
-    "!maybeSave()",
+  const CHAINS: readonly string[] = [
+    "if (maybeSave() && x) use(1)",
+    "if (x || maybeSave()) use(1)",
+    "if ((maybeSave() || x) && x) use(1)",
+    "if (((maybeSave() ?? x) || x) && x) use(1)",
+    "if (x && (x || (maybeSave() ?? x))) use(1)",
   ];
-  for (const body of UNION) {
+  for (const body of CHAINS) {
     test(
-      `\`${body}\` tests a value typed \`Promise<void> | undefined\` or \`boolean | Promise<boolean>\`, not only a promise: none`,
+      `\`${body}\` tests the promise through \`&&\`, \`||\` or \`??\` chains up to three deep: one E1456, message \`${TESTED}\``,
       () => {
-        expect(e1456(body), body).toEqual([]);
+        const d = e1456(body);
+        expect(d, body).toHaveLength(1);
+        expect(d[0]?.message).toBe(TESTED);
       },
       CHECK_CASE_BOUND,
     );
   }
 
   test(
-    "a union holding a promise is still a promise where the sentence does not narrow it: `maybeSave()` as a statement and `void maybeSave()` are one E1456 each, and `await maybeSave()` none",
+    "a promise tested and then awaited later in the same scope is none, in either order of the test and the `await`",
     () => {
-      expect(e1456("maybeSave()")).toHaveLength(1);
-      expect(e1456("void maybeSave()")).toHaveLength(1);
+      for (const body of [
+        "const p = maybeSave()\nif (p) use(1)\nawait p",
+        "const p = maybeSave()\nawait p\nif (p) use(1)",
+        "const p = save()\nif (!p) use(1)\nawait p",
+        "const p = maybeSave()\nif (p) use(1)\nreturn p",
+        "const p = maybeSave()\nif (p) use(1)\nuse(p)",
+      ]) {
+        expect(e1456(body), body).toEqual([]);
+      }
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "a promise tested and then never read is one E1456: `const p = maybeSave(); if (p) use(1)` and `const p = save(); if (!p) use(1)`",
+    () => {
+      for (const body of [
+        "const p = maybeSave()\nif (p) use(1)",
+        "const p = save()\nif (!p) use(1)",
+        "const p = maybeSave()\nuse(typeof p)",
+      ]) {
+        expect(e1456(body), body).toHaveLength(1);
+      }
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "a union with `boolean` is not a promise value tested: `typeof m === 'boolean'` on `boolean | Promise<boolean>` is judged as a call's type only, and `use(m)` is none",
+    () => {
+      expect(e1456("use(m)")).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "a union holding a promise as a statement and under `void` is one E1456 each with the message `promise not awaited, returned or passed on`, and `await maybeSave()` none",
+    () => {
+      for (const body of ["maybeSave()", "void maybeSave()"]) {
+        const d = e1456(body);
+        expect(d, body).toHaveLength(1);
+        expect(d[0]?.message, body).toBe(MSG);
+      }
       expect(e1456("await maybeSave()")).toEqual([]);
     },
     CHECK_CASE_BOUND,
   );
 
   test(
-    "for any generated operator and operand, `!`/`typeof` of a value that is only a promise is one E1456 and of one that is a union with `undefined` or `boolean` none",
+    "for any generated operator, chain depth and operand, a tested promise-holding call is one E1456 and a tested `boolean` none",
     () => {
       fc.assert(
         fc.property(
-          fc.constantFrom("!", "typeof "),
-          fc.constantFrom(["save()", 1], ["load()", 1], ["later()", 1], ["maybeSave()", 0], ["m", 0]),
-          (op, [operand, expected]) => {
-            expect(e1456(`use(${op}${operand})`).length, `${op}${operand}`).toBe(expected);
+          fc.constantFrom("!", "typeof ", ""),
+          fc.integer({ min: 0, max: 3 }),
+          fc.constantFrom(["save()", 1], ["maybeSave()", 1], ["x", 0]),
+          (op, depth, [operand, expected]) => {
+            let cond = `${op}${operand}`;
+            for (let i = 0; i < depth; i++) cond = `(${cond} ${["&&", "||", "??"][i % 3]} x)`;
+            const d = e1456(`if (${cond}) use(1)`);
+            expect(d.length, cond).toBe(expected);
           },
         ),
-        { seed: SEED, numRuns: 20 },
+        { seed: SEED, numRuns: 30 },
       );
     },
     CHECK_CASE_BOUND,
   );
 });
 
-describe("k.failures Floating promises 3: a type parameter the callee also returns counts as passed on, and the promise cannot vanish through it", () => {
+describe("k.failures Floating promises 3: a call whose result holds a promise is, as a statement, a floating promise", () => {
+  test(
+    "with `function box<T>(f: () => T): R` declared in `modules/m/box.ts`, `box(async () => {})` as a statement is one E1456 for each `R` of `T`, `{ value: T }`, `T[]`, `[T, number]`, `Promise<T>` and `{ inner: { value: T } }`, and `use(box(async () => {}))` none",
+    () => {
+      for (const r of ["T", "{ value: T }", "T[]", "[T, number]", "Promise<T>", "{ inner: { value: T } }"]) {
+        const d = boxed(r);
+        expect(d, r).toHaveLength(1);
+        expect(d[0]?.message, r).toBe(MSG);
+        expect(boxed(r, "use(box(async () => {}))"), `${r} passed on`).toEqual([]);
+      }
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  const SAME_TYPE: readonly string[] = [
+    "Box<T>",
+    "Dflt<T>",
+    "Dflt",
+    "Array<{ value: T }>",
+    "readonly T[]",
+    "{ a: T[] }",
+    "[[T]]",
+    "Promise<{ value: T }>",
+    "T | undefined",
+    "{ value: T } | undefined",
+  ];
+  for (const r of SAME_TYPE) {
+    test(
+      `\`R\` of \`${r}\` (a promise behind a type alias, a generic default or a variation of the clause's forms, two levels or fewer) is one E1456 for \`box(async () => {})\` as a statement`,
+      () => {
+        expect(boxed(r), r).toHaveLength(1);
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
+
+  const BEYOND: readonly string[] = ["{ a: { b: { value: T } } }", "[[[T]]]", "{ a: { b: T[] } }"];
+  for (const r of BEYOND) {
+    test(
+      `\`R\` of \`${r}\`, three levels deep, is past rule 3's stated limit of two levels: none (the limit is the spec's)`,
+      () => {
+        expect(boxed(r), r).toEqual([]);
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
+
+  for (const r of ["Map<string, T>", "Set<T>", "Record<string, T>", "() => T"]) {
+    test(
+      `\`R\` of \`${r}\` holds the promise as a type argument or a returned function, where the spec is silent: one E1456 as the Principle states it`,
+      () => {
+        expect(boxed(r), r).toHaveLength(1);
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
+
   test(
     "`wrap(async () => {})` with `wrap<T>(f: () => T): T` is no E1456 at the callback, and the ignored call is one E1456 at its first character, message `promise not awaited, returned or passed on`",
     () => {
@@ -115,20 +251,19 @@ describe("k.failures Floating promises 3: a type parameter the callee also retur
     CHECK_CASE_BOUND,
   );
 
-  const IGNORED: readonly (readonly [string, string])[] = [
-    ["`void wrap(async () => {})`", "void wrap(async () => {})"],
-    ["`(wrap(async () => {}))`", "(wrap(async () => {}))"],
-    ["`x && wrap(async () => {})`", "if (use) { use && wrap(async () => {}) }"],
-    ["`wrapOpt(async () => {})` returning `T | undefined`", "wrapOpt(async () => {})"],
-    ["`wrapAll(async () => {})` returning `T[]`", "wrapAll(async () => {})"],
-    ["an unread binding `const p = wrap(async () => {})`", "const p = wrap(async () => {})"],
-    ["a call in a function that is not `async`", "wrap(async () => {})"],
+  const IGNORED: readonly (readonly [string, string, boolean])[] = [
+    ["`void wrap(async () => {})`", "void wrap(async () => {})", true],
+    ["`(wrap(async () => {}))`", "(wrap(async () => {}))", true],
+    ["`wrapOpt(async () => {})` returning `T | undefined`", "wrapOpt(async () => {})", true],
+    ["`wrapAll(async () => {})` returning `T[]`", "wrapAll(async () => {})", true],
+    ["an unread binding `const p = wrap(async () => {})`", "const p = wrap(async () => {})", true],
+    ["a call in a function that is not `async`", "wrap(async () => {})", false],
   ];
-  for (const [name, body] of IGNORED) {
+  for (const [name, body, isAsync] of IGNORED) {
     test(
       `${name}: the ignored result is one E1456 whose message is not the callback's`,
       () => {
-        const d = e1456(body, name !== "a call in a function that is not `async`");
+        const d = e1456(body, isAsync);
         expect(
           d.filter((x) => x.message === DROPPED),
           body,
@@ -161,25 +296,14 @@ describe("k.failures Floating promises 3: a type parameter the callee also retur
     test(
       `\`wrap<${arg}>(async () => {})\` instantiates the type parameter so that the result is no promise: the promise still does not vanish, one E1456`,
       () => {
-        const d = e1456(`wrap<${arg}>(async () => {})`);
-        expect(d, arg).toHaveLength(1);
+        expect(e1456(`wrap<${arg}>(async () => {})`), arg).toHaveLength(1);
       },
       CHECK_CASE_BOUND,
     );
   }
 
   test(
-    "`box(async () => {})` with `box<T>(f: () => T): { value: T }` returns the promise inside an object the statement drops: one E1456, the promise does not vanish through a type parameter the callee returns",
-    () => {
-      // ASSUMPTION (spec silent): "a type parameter the callee also returns" is read as the callee's result holding T, and the Principle (no form discards a failure) is asserted for it; the sentence names no rule that judges the dropped object.
-      const d = e1456("box(async () => {})");
-      expect(d).toHaveLength(1);
-    },
-    CHECK_CASE_BOUND,
-  );
-
-  test(
-    "for any generated async callback body, `wrap(…)` as a statement is one E1456 (the promise is the call's value) and never none",
+    "for any generated async callback body and callee form, `wrap(…)` as a statement is one E1456 with the message `promise not awaited, returned or passed on`",
     () => {
       fc.assert(
         fc.property(
@@ -187,12 +311,10 @@ describe("k.failures Floating promises 3: a type parameter the callee also retur
           fc.constantFrom("wrap", "(wrap)", "void wrap"),
           (cb, callee) => {
             const body = `${callee}(async () => ${cb})`;
-            const d = e1456(body);
-            expect(d.length, body).toBeGreaterThanOrEqual(1);
             expect(
-              d.some((x) => x.message === MSG),
+              e1456(body).filter((x) => x.message === MSG),
               body,
-            ).toBe(true);
+            ).toHaveLength(1);
           },
         ),
         { seed: SEED, numRuns: 12 },
