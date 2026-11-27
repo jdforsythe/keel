@@ -1,4 +1,4 @@
-// Spec: k.failures, clause "The messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`."
+// Spec: k.failures, clause "The messages of E1452, of E1453 at an expression statement or an unread binding, and of E1453 at a `Result` whose failure nothing reads are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, `Result discarded: narrow on r.ok and handle r.error` and `Result's failure not read: return r, or use r.error`."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.ts`.
 // The returned form (`Result returned where it is dropped`, a callback returning a `Result` where the type drops it) is asserted in failures-E1453-result-dropped.test.ts.
 import fc from "fast-check";
@@ -8,9 +8,10 @@ import { SEED, diagsOf, file, inAsync, manifest, of } from "./failures-support.t
 
 const E1452 = "catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok";
 const E1453 = "Result discarded: narrow on r.ok and handle r.error";
+const E1453_UNREAD = "Result's failure not read: return r, or use r.error";
 const run = (source: string) => diagsOf([manifest(), file("modules/m/a.ts", source)]);
 
-describe("k.failures Scope: the messages of E1452 and of E1453 at a statement or an unread binding", () => {
+describe("k.failures: the messages of E1452 and of E1453 at a statement, an unread binding or a failure nothing reads", () => {
   test(
     "the messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`",
     () => {
@@ -23,6 +24,9 @@ describe("k.failures Scope: the messages of E1452 and of E1453 at a statement or
       const unread = of(run(inAsync("const r = load()")), "E1453");
       expect(unread).toHaveLength(1);
       expect(unread[0]?.message).toBe(E1453);
+      const notRead = of(run(inAsync("const r = await load(); if (!r.ok) return")), "E1453");
+      expect(notRead).toHaveLength(1);
+      expect(notRead[0]?.message).toBe(E1453_UNREAD);
     },
     CHECK_CASE_BOUND,
   );

@@ -6,7 +6,7 @@
 // RFC 0231: E1016 carries one (k.boundary Ambient types; its fix deletes the reference line); E1015 carries none.
 // RFC 0225: E1013 carries one (k.bundle Aliases); its exact diff is asserted in bundle-E1013-aliased-import.test.ts.
 // RFC 0245: E1209 carries none (a `task` on a server has three remedies, which is the author's choice).
-// RFC 0245: E1456 carries one (k.failures Floating promises; its fix puts `await` in an `async` body); E1453 carries none.
+// RFC 0245: E1456 carries one (k.floating Forms; its fix puts `await` in an `async` body); E1453 carries none.
 // RFC 0204: E1165 carries one (its fix removes the `deps` entry).
 // RFC 0243: E1810 carries one (k.looks Fix; its exact result is asserted in library-looks-e1810.test.ts; the re-check is given the tokens the patched `tokens.ts` evaluates to, k.looks In an app); E1811, E1812, E1813, E1814 and E1815 carry none.
 // Invariant (not a sentence of k.module now): no fix edits a file under `node_modules/`.
@@ -391,6 +391,7 @@ const NO_FIX = [
   "E1251", // the JSX that replaces an op is the author's
   "E1252", // the JSX or ctx replacement is the author's
   "E1302", // moving the effect out of the transaction is a design change
+  "E1259", // what the component renders is the author's choice
   "E1303", // removing the field or the reveal call is a design change
   "E1304", // k.store Rules: the fix is a hint (create the store with the data as `initial`, or move the call to a handler), a design change
   "E1402", // the content of the missing Case is the author's

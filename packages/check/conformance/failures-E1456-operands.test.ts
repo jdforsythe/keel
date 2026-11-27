@@ -1,4 +1,4 @@
-// Spec: k.failures, clause "`!save()` and `typeof save()` as statements, and `let p: unknown = save()` with `p` never read, are one E1456 each."
+// Spec: k.floating, clause "`!save()` and `typeof save()` as statements, and `let p: unknown = save()` with `p` never read, are one E1456 each."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts`; `save` is declared as the clause types it.
 // ASSUMPTION (spec silent): `use(!save())` and `use(typeof save())` are read from Floating promises rule 6, "a call whose type is or includes a promise ... used as the operand of `!` or `typeof`", and are one E1456 each with its message.
 import fc from "fast-check";

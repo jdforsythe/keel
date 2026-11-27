@@ -699,6 +699,44 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
+  E1259: {
+    bad: [
+      f(
+        "modules/m/module.ts",
+        "import { module } from '@keel/compiler'\nexport default module({ id: 'm', deps: [], capabilities: [], public: { exports: [] } })\n",
+      ),
+      f(
+        "topology.ts",
+        "import { topology } from '@keel/server'\nexport default topology({ web: { modules: ['m'], adapter: 'node' } })\n",
+      ),
+      f(
+        "modules/m/routes.ts",
+        "import { manifest } from '@keel/router'\nimport { contract } from '@keel/router/contract'\nimport Clock from './Clock.tsx'\nconst c = contract('m', { 'm.page': { path: '/' } })\nexport const routes = manifest(c, { 'm.page': { component: Clock } })\n",
+      ),
+      f(
+        "modules/m/Clock.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport default function Clock(props: object, ctx: Ctx) {\n  task(ctx, async () => {})\n  return null\n}\n",
+      ),
+    ],
+    clean: [
+      f(
+        "modules/m/module.ts",
+        "import { module } from '@keel/compiler'\nexport default module({ id: 'm', deps: [], capabilities: [], public: { exports: [] } })\n",
+      ),
+      f(
+        "topology.ts",
+        "import { topology } from '@keel/server'\nexport default topology({ web: { modules: ['m'], adapter: 'node' } })\n",
+      ),
+      f(
+        "modules/m/routes.ts",
+        "import { manifest } from '@keel/router'\nimport { contract } from '@keel/router/contract'\nimport Clock from './Clock.tsx'\nconst c = contract('m', { 'm.page': { path: '/' } })\nexport const routes = manifest(c, { 'm.page': { component: Clock } })\n",
+      ),
+      f(
+        "modules/m/Clock.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nimport { Text } from '@keel/ui'\nexport default function Clock(props: object, ctx: Ctx) {\n  task(ctx, async () => {})\n  return <Text>tick</Text>\n}\n",
+      ),
+    ],
+  },
   E1456: {
     bad: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  save()\n}\n")],
     clean: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  await save()\n}\n")],

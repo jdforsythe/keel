@@ -1,4 +1,4 @@
-// Spec: k.failures, clause "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`; `el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456; `run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456, and with `run` from a plain npm package's `.d.ts`, none."
+// Spec: k.floating, clause "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`; `el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456; `run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456, and with `run` from a plain npm package's `.d.ts`, none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text; `run` and the npm package's types are declared as the clause gives them.
 // ASSUMPTION (spec silent on the position): each E1456 is at the line and column of `async`.
 import { check } from "@keel/check";

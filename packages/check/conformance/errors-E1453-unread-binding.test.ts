@@ -1,5 +1,5 @@
-// Spec: k.failures, clause "`const p = save()` with `p` never read is one E1456 at `p`, and `const r = load()` one E1453 at `r`; with `await p` later, or `export const p = save()`, none."
-// Spec: k.failures, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456; `save().then(g)` is one E1456 at `save`."
+// Spec: k.floating, clause "`const p = save()` with `p` never read is one E1456 at `p`, and `const r = load()` one E1453 at `r`; with `await p` later, or `export const p = save()`, none."
+// Spec: k.floating, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456; `save().then(g)` is one E1456 at `save`."
 // Seed 1337 (the properties). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` of an in-memory project, with `save` and `load` declared as the clauses type them.
 // ASSUMPTION (spec silent): "at `p`" is the line and column of the name in its declaration; "none" is no E1456 and no E1453; the E1456 message is `promise not awaited, returned or passed on`.
 // ASSUMPTION (spec silent): a read is any use of the name that is not an assignment target, e.g. `use(p)`. `void p` reads `p`, so the binding is not reported, but the statement `void p` is itself a promise floating (Floating promises 1) and is one E1456.
@@ -65,7 +65,7 @@ describe("k.errors Floating promises 2 and E1453: a stored promise or Result not
         "const p = save(); await p",
         "const p = save(); use(p)",
         "const r = load(); use(r)",
-        "const r = load(); if (r.ok) use(r.value)",
+        "const r = load(); if (!r.ok) use(r.error)",
       ]) {
         bothNone(inAsync(body));
       }

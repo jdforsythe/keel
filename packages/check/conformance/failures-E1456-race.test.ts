@@ -1,4 +1,4 @@
-// Spec: k.failures, clause "`await Promise.race([save(), later()])` is one E1456 at each of `save()` and `later()` (both `() => Promise<void>`), message `the losers of a race are dropped`; with both operands `Promise<Result<…>>`, or each operand a binding awaited again later, none."
+// Spec: k.floating, clause "`await Promise.race([save(), later()])` is one E1456 at each of `save()` and `later()` (both `() => Promise<void>`), message `the losers of a race are dropped`; with both operands `Promise<Result<…>>`, or each operand a binding awaited again later, none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts`; `save` and `later` are `() => Promise<void>`.
 // ASSUMPTION (spec silent on the position): "at each of `save()` and `later()`" is the line and column of that call's first character; no fix is offered for a race loser ("none for ... a race").
 import fc from "fast-check";
