@@ -4,11 +4,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tempDir } from "@keel/tooling/test-tmp";
 import { afterAll, describe, expect, it } from "vitest";
 import { devEntryCode } from "../src/internal/devEntryCode.ts";
 import { serverEntryCode } from "../src/internal/serverEntryCode.ts";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "keel-mark-"));
+const root = tempDir("keel-mark-");
 fs.mkdirSync(path.join(root, "modules", "app"), { recursive: true });
 fs.writeFileSync(path.join(root, "modules", "app", "routes.ts"), "export const routes = {}\n");
 fs.writeFileSync(path.join(root, "modules", "app", "runners.server.ts"), "export const runners = []\n");

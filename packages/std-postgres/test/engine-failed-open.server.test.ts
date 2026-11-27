@@ -4,10 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testTime } from "@keel/tooling/test-time";
+import { tempDir } from "@keel/tooling/test-tmp";
 import { afterAll, expect, test } from "vitest";
 import { engineFor } from "../src/server/internal/engineFor.server.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "keel-failed-open-"));
+const dir = tempDir("keel-failed-open-");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test(

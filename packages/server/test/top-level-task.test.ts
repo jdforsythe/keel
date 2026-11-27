@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fixedTime } from "@keel/tooling/test-time";
+import { tempDir } from "@keel/tooling/test-tmp";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { freePort } from "../conformance/leave-process-fixture.ts";
 import { REPO, deployEnv } from "../conformance/topology-build-fixture.ts";
@@ -25,7 +26,7 @@ const link = (target: string, at: string): void => {
 };
 
 beforeAll(() => {
-  fixture = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-top-task-")));
+  fixture = fs.realpathSync(tempDir("keel-top-task-"));
   for (const p of ["compiler", "ctx", "reactive", "router", "runtime-dom", "schema", "store", "server", "ui"])
     link(path.join(REPO, "packages", p), path.join(fixture, "node_modules", "@keel", p));
   link(
