@@ -119,7 +119,9 @@ function floats(e: ts.Expression, checker: ts.TypeChecker): boolean {
   }
   const t = checker.getTypeAtLocation(e);
   return (
-    isThenable(t, checker) || isPromiseArray(t, checker) || (ts.isCallExpression(e) && !assigns(e) && holds(t, checker))
+    isThenable(t, checker) ||
+    isPromiseArray(t, checker) ||
+    (ts.isCallExpression(e) && !assigns(e) && !returnsThis(e, checker) && holds(t, checker))
   );
 }
 
@@ -335,6 +337,12 @@ function tested(e: ts.Expression): boolean {
   if (ts.isConditionalExpression(p) && p.condition === n) return true;
   return ts.isBinaryExpression(p) && COMPARISONS.has(p.operatorToken.kind);
 }
+
+/** A method declared to return `this` (`sort`, `reverse`, `fill`): its result is its receiver, judged where it is. */
+const returnsThis = (e: ts.CallExpression, checker: ts.TypeChecker): boolean => {
+  const decl = checker.getResolvedSignature(e)?.getDeclaration();
+  return decl !== undefined && decl.type !== undefined && decl.type.kind === ts.SyntaxKind.ThisType;
+};
 
 /** A storing call (`Object.assign(o, …)`, `m.set`, `s.add`, `ps.push`): its target is judged as a collection (rule 2). */
 const assigns = (e: ts.CallExpression): boolean =>

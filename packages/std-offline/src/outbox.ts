@@ -86,7 +86,7 @@ export function outbox<const C extends Contract>(
   sc?.onDispose(() => {
     if (c) c.live = false;
   });
-  if (sc) make();
+  if (sc) c = make();
   // Declared outside a scope (module level): the store lives as long as the module, as a module-level `store` does.
   const cfg = (): Config => c ?? detached(make);
   const st = () => cfg().store;
