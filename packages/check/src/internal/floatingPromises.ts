@@ -119,9 +119,7 @@ function floats(e: ts.Expression, checker: ts.TypeChecker): boolean {
   }
   const t = checker.getTypeAtLocation(e);
   return (
-    isThenable(t, checker) ||
-    isPromiseArray(t, checker) ||
-    (ts.isCallExpression(e) && !assigns(e) && holds(t, checker, 2))
+    isThenable(t, checker) || isPromiseArray(t, checker) || (ts.isCallExpression(e) && !assigns(e) && holds(t, checker))
   );
 }
 
@@ -338,34 +336,40 @@ function tested(e: ts.Expression): boolean {
   return ts.isBinaryExpression(p) && COMPARISONS.has(p.operatorToken.kind);
 }
 
-/** `Object.assign(…)`: its target is judged as a collection (rule 2), not its result. */
+/** A storing call (`Object.assign(o, …)`, `m.set`, `s.add`, `ps.push`): its target is judged as a collection (rule 2). */
 const assigns = (e: ts.CallExpression): boolean =>
   ts.isPropertyAccessExpression(e.expression) &&
-  e.expression.name.text === "assign" &&
-  ts.isIdentifier(e.expression.expression) &&
-  e.expression.expression.text === "Object";
+  (STORES.has(e.expression.name.text) ||
+    (e.expression.name.text === "assign" &&
+      ts.isIdentifier(e.expression.expression) &&
+      e.expression.expression.text === "Object"));
+
+/** A generic type instance (`Map<string, T>`), whose type arguments `getTypeArguments` reads. */
+function isReference(t: ts.Type): t is ts.TypeReference {
+  const flags: unknown = Reflect.get(t, "objectFlags");
+  return (t.flags & ts.TypeFlags.Object) !== 0 && typeof flags === "number" && (flags & ts.ObjectFlags.Reference) !== 0;
+}
 
 /**
- * Whether a call's result holds a promise as a property, an element or a tuple member, to `depth` levels (k.failures
- * rule 1): `{ value: Promise<void> }`, `Promise<void>[]`, `[Promise<void>, number]`. A function-valued member holds
- * none; a type a default library declares (the DOM's) is not looked into.
+ * Whether a call's result holds a promise anywhere reading it reaches (k.failures rule 1): a property, an element, a
+ * tuple member, an index signature, a union or intersection member, or a type argument of a generic instance
+ * (`Map`, `Set`, `Record`, `Array`, `ReadonlyArray`), at any depth, each type visited once. A function type holds
+ * none, since nothing ran. A default library's non-generic object type (the DOM's) is not looked into.
  */
-function holds(t: ts.Type, checker: ts.TypeChecker, depth: number): boolean {
+function holds(t: ts.Type, checker: ts.TypeChecker, seen: Set<ts.Type> = new Set()): boolean {
+  if (seen.has(t)) return false;
+  seen.add(t);
   if (isThenable(t, checker)) return true;
-  if (depth === 0 || (t.flags & OPAQUE) !== 0) return false;
-  if (t.isUnion()) return t.types.some((m) => holds(m, checker, depth));
-  if (checker.isArrayType(t) || checker.isTupleType(t)) {
-    const el = checker.getIndexTypeOfType(t, ts.IndexKind.Number);
-    return el !== undefined && holds(el, checker, depth - 1);
-  }
+  if ((t.flags & OPAQUE) !== 0) return false;
+  if (t.isUnionOrIntersection()) return t.types.some((m) => holds(m, checker, seen));
   if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0) return false;
+  if (isReference(t) && checker.getTypeArguments(t).some((a) => holds(a, checker, seen))) return true;
+  if (checker.getIndexInfosOfType(t).some((info) => holds(info.type, checker, seen))) return true;
   const lib = t.getSymbol()?.declarations?.some((d) => /[\\/]typescript[\\/]lib[\\/]/.test(d.getSourceFile().fileName));
   if (lib === true) return false;
-  const props = checker.getPropertiesOfType(t);
-  if (props.length > 64) return false;
-  return props.some((p) => {
+  return checker.getPropertiesOfType(t).some((p) => {
     const pt = checker.getTypeOfSymbol(p);
-    return pt.getCallSignatures().length === 0 && holds(pt, checker, depth - 1);
+    return pt.getCallSignatures().length === 0 && holds(pt, checker, seen);
   });
 }
 
@@ -410,6 +414,7 @@ export function floatingPromises(
   owned: (fileName: string) => boolean = () => false,
 ): Floating[] {
   const out: Floating[] = [];
+  const reported = new Set<ts.Node>();
   /** The type a call's parameter `index` is declared with, where the callee is declared in a file E1456 reads. */
   const declaredAt = (call: ts.CallExpression | ts.NewExpression, index: number): ts.Type | undefined => {
     const decl = checker.getResolvedSignature(call)?.getDeclaration();
@@ -431,6 +436,8 @@ export function floatingPromises(
     index = -1,
   ): void => {
     if (e === undefined || !callbackShaped(e)) return;
+    // A call that floats as a statement is that site's one diagnostic: its callbacks are not reported again.
+    if (call !== undefined && reported.has(call)) return;
     const promise = returnsPromise(e, checker);
     const result = returnsResult(e, checker);
     if (!promise && !result) return;
@@ -575,6 +582,7 @@ export function floatingPromises(
         })
           ? awaitEdits(n.expression, sf, checker)
           : null;
+      for (const l of floating) reported.add(l.e);
       floating.forEach((l, i) =>
         out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: i === 0 ? fix : null, code: "E1456" }),
       );
