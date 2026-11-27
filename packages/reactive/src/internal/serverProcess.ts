@@ -4,7 +4,10 @@ type Mark = { on: boolean; here: () => boolean; message: string };
 const KEY = Symbol.for("keel.serverProcess");
 
 const isMark = (v: unknown): v is Mark =>
-  typeof v === "object" && v !== null && typeof Reflect.get(v, "on") === "boolean" && typeof Reflect.get(v, "here") === "function";
+  typeof v === "object" &&
+  v !== null &&
+  typeof Reflect.get(v, "on") === "boolean" &&
+  typeof Reflect.get(v, "here") === "function";
 
 /** The realm's one mark under `Symbol.for("keel.serverProcess")`, made on first use. */
 const shared = (): Mark => {

@@ -1,8 +1,8 @@
 import ts from "typescript";
 import type { Edit } from "../types/Edit.ts";
+import type { Floating } from "./Floating.ts";
 import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
 import { readsParam } from "./readsParam.ts";
-import type { Floating } from "./Floating.ts";
 
 const STATEMENT = "promise not awaited, returned or passed on";
 const DROPPED = "async function given where its promise is dropped";
@@ -290,7 +290,8 @@ function declares(id: ts.Identifier): boolean {
 function isScopeCall(call: ts.CallExpression, checker: ts.TypeChecker): boolean {
   const sym = checker.getSymbolAtLocation(call.expression);
   const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
-  const file = target?.valueDeclaration?.getSourceFile().fileName ?? target?.declarations?.[0]?.getSourceFile().fileName;
+  const file =
+    target?.valueDeclaration?.getSourceFile().fileName ?? target?.declarations?.[0]?.getSourceFile().fileName;
   return target?.getName() === "scope" && file !== undefined && /[\\/]reactive[\\/]/.test(file);
 }
 
@@ -344,12 +345,10 @@ export function floatingPromises(
     const declared = checker.getTypeFromTypeNode(param.type);
     // A type parameter the callee returns is passed on (`unsafe<T>(reason, f: () => T): T`): only one it drops counts.
     const returned = decl.type?.getText() ?? "";
-    const passedOn = declared
-      .getCallSignatures()
-      .some((sig) => {
-        const r = sig.getReturnType();
-        return (r.flags & ts.TypeFlags.TypeParameter) !== 0 && new RegExp(`\\b${r.symbol.name}\\b`).test(returned);
-      });
+    const passedOn = declared.getCallSignatures().some((sig) => {
+      const r = sig.getReturnType();
+      return (r.flags & ts.TypeFlags.TypeParameter) !== 0 && new RegExp(`\\b${r.symbol.name}\\b`).test(returned);
+    });
     return passedOn ? undefined : declared;
   };
   const judgeCallback = (
@@ -376,11 +375,13 @@ export function floatingPromises(
   /** An `async` function assigned to an `on…` property a DOM declaration types `((ev) => any) | null` (`el.onclick`). */
   const judgeAssigned = (left: ts.Expression, right: ts.Expression): void => {
     if (!ts.isPropertyAccessExpression(left) && !ts.isElementAccessExpression(left)) return;
-    if (!callbackShaped(right) || !returnsPromise(right, checker)) return judgeCallback(right);
+    if (!callbackShaped(right) || !returnsPromise(right, checker)) {
+      judgeCallback(right);
+      return;
+    }
     const prop = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(left) ? left.name : left.argumentExpression);
     const dom =
-      prop !== undefined &&
-      prop.name.startsWith("on") &&
+      prop?.name.startsWith("on") === true &&
       (prop.declarations ?? []).some((d) => /lib\.dom(\.[\w.]+)?\.d\.ts$/.test(d.getSourceFile().fileName));
     if (dom) out.push({ at: right.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
     else judgeCallback(right);
@@ -391,7 +392,8 @@ export function floatingPromises(
     if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) fn = value;
     else if (ts.isIdentifier(value)) {
       const sym = checker.getSymbolAtLocation(value);
-      const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+      const target =
+        sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
       const decl = target?.valueDeclaration;
       if (decl === undefined || !owned(decl.getSourceFile().fileName)) return;
       if (ts.isFunctionDeclaration(decl)) fn = decl;
@@ -440,19 +442,20 @@ export function floatingPromises(
     let stored: readonly ts.Expression[] = [];
     if (ts.isIdentifier(callee.expression) && callee.expression.text === "Object" && name === "assign") {
       target = call.arguments[0];
-      stored = call.arguments.slice(1).flatMap((a) =>
-        ts.isObjectLiteralExpression(a)
-          ? a.properties.filter(ts.isPropertyAssignment).map((p) => p.initializer)
-          : [a],
-      );
+      stored = call.arguments
+        .slice(1)
+        .flatMap((a) =>
+          ts.isObjectLiteralExpression(a)
+            ? a.properties.filter(ts.isPropertyAssignment).map((p) => p.initializer)
+            : [a],
+        );
     } else {
       const from = STORES.get(name);
       if (from === undefined) return undefined;
       target = callee.expression;
       const t = checker.getNonNullableType(checker.getTypeAtLocation(target));
       const kind = t.getSymbol()?.getName();
-      const fits =
-        name === "set" ? kind === "Map" : name === "add" ? kind === "Set" : checker.isArrayType(t);
+      const fits = name === "set" ? kind === "Map" : name === "add" ? kind === "Set" : checker.isArrayType(t);
       if (!fits) return undefined;
       stored = call.arguments.slice(from);
     }

@@ -7,6 +7,7 @@ import { appLibraries } from "@keel/compiler/std/appLibraries";
 import { libraryRel } from "@keel/compiler/std/libraryRel";
 import { stdContract } from "@keel/compiler/std/stdContract";
 import { stdRoutes } from "@keel/compiler/std/stdRoutes";
+import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import { createViteServer } from "vitest/node";
 import { applyWrites } from "./applyWrites.ts";
 import { canonicalJson } from "./canonicalJson.ts";
@@ -15,7 +16,6 @@ import { isRecord } from "./isRecord.ts";
 import { readProject } from "./readProject.ts";
 import { surfaceOf } from "./surfaceOf.ts";
 import { taskRefusal } from "./taskRefusal.ts";
-import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 
 const CONTRACT = /^modules\/([^/]+)\/([^/]+)\.contract\.ts$/;
 const ROUTES = /^modules\/[^/]+\/routes\.tsx?$/;

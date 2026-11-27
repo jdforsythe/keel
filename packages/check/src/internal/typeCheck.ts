@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import ts from "typescript";
 import type { Diagnostic } from "../types/Diagnostic.ts";
 import type { SourceFile } from "../types/SourceFile.ts";
 import type { Annotated } from "./Annotated.ts";
 import { CACHE_FORMAT } from "./CACHE_FORMAT.ts";
 import type { FormatSite } from "./FormatSite.ts";
+import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
 import type { TypeEntry } from "./TypeEntry.ts";
 import type { Typed } from "./Typed.ts";
 import { annotateProps } from "./annotateProps.ts";
@@ -31,8 +33,6 @@ import { topologyFor } from "./topologyFor.ts";
 import { tsCode } from "./tsCode.ts";
 import { tsCompilerOptions } from "./tsCompilerOptions.ts";
 import { typeCache } from "./typeCache.ts";
-import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
-import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import { unifiedDiff } from "./unifiedDiff.ts";
 
 /** Fallback global JSX typing when `@keel/runtime-dom/jsx-runtime` does not resolve from `root`. */

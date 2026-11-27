@@ -1,8 +1,8 @@
 import type { Ctx } from "./Ctx.ts";
 import type { CtxEvent } from "./CtxEvent.ts";
 import type { ObservedEvent } from "./ObservedEvent.ts";
-import { hubOf } from "./internal/hubOf.ts";
 import type { Observer } from "./internal/Observer.ts";
+import { hubOf } from "./internal/hubOf.ts";
 import { takes } from "./internal/takes.ts";
 
 /**

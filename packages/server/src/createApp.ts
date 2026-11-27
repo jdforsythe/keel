@@ -4,7 +4,7 @@ import { ENTRY_PATH } from "@keel/compiler/internal/entry/ENTRY_PATH";
 import { STYLES_PATH } from "@keel/compiler/internal/entry/STYLES_PATH";
 import { bindStd } from "@keel/compiler/std/bindStd";
 import { scope } from "@keel/reactive";
-import { serverProcess, TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
+import { TASK_WHERE_NO_PAGE, serverProcess } from "@keel/reactive/internal";
 import { routeTable } from "@keel/router";
 import { allowAt, compileRoutes, matchUrl } from "@keel/router/internal";
 import { isolate } from "@keel/store";

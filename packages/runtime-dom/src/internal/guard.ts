@@ -1,6 +1,6 @@
 import type { Handler as KernelHandler } from "../types/Handler.ts";
-import { failedCode } from "./failedCode.ts";
 import type { Owner } from "./Owner.ts";
+import { failedCode } from "./failedCode.ts";
 import { isPromiseLike } from "./isPromiseLike.ts";
 import { report } from "./report.ts";
 

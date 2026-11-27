@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { markNoPage } from "@keel/reactive/internal";
 import { type Program, parseSync } from "oxc-parser";
 import { compile } from "./compile.ts";
 import { CLIENT_MANIFEST } from "./entry/CLIENT_MANIFEST.ts";
-import { markNoPage } from "@keel/reactive/internal";
 import { DEV_ENTRY } from "./entry/DEV_ENTRY.ts";
 import { ENTRY_PATH } from "./entry/ENTRY_PATH.ts";
 import { ISLANDS_PATH } from "./entry/ISLANDS_PATH.ts";

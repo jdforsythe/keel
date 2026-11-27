@@ -59,7 +59,8 @@ export async function viteServer(cwd: string, port: number | undefined): Promise
   const listen = method(server, "listen");
   const close = method(server, "close");
   const printUrls = method(server, "printUrls");
-  const ssrLoad = method(server, "ssrLoadModule");
+  const ssrLoad =
+    typeof field(server, "ssrLoadModule") === "function" ? method(server, "ssrLoadModule") : () => undefined;
   const shortcuts =
     typeof field(server, "bindCLIShortcuts") === "function" ? method(server, "bindCLIShortcuts") : undefined;
   return {

@@ -1,11 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 // The `keel` binary, loaded by its entry (`bin.ts`): the only surface that touches the process. Everything goes
 // through `run` with a host `Io`: the engine loads the files each operation needs and applies its effects; `mcp` and
 // `lsp` stream over stdio.
 // `dev` hands serving to Vite when `vite.config.ts` exists, running the project's Vite in this process (`devStart`);
 // `build` runs its disk half (`routes.json`, `surface.json`, the Vite builds) through the host `Io.build`, as MCP does.
 import { markNoPage } from "@keel/reactive/internal";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { WriteRefused } from "./internal/WriteRefused.ts";
 import { hostIo } from "./internal/hostIo.ts";
 import { refusedRun } from "./internal/refusedRun.ts";

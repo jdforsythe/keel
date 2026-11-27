@@ -12,7 +12,11 @@ function isWrite(id: ts.Node): boolean {
 function named(id: ts.Identifier): boolean {
   const p = id.parent;
   return (
-    (ts.isVariableDeclaration(p) || ts.isParameter(p) || ts.isBindingElement(p) || ts.isFunctionDeclaration(p) || ts.isClassDeclaration(p)) &&
+    (ts.isVariableDeclaration(p) ||
+      ts.isParameter(p) ||
+      ts.isBindingElement(p) ||
+      ts.isFunctionDeclaration(p) ||
+      ts.isClassDeclaration(p)) &&
     p.name === id
   );
 }
@@ -22,7 +26,8 @@ function readElsewhere(s: ts.Symbol, sf: ts.SourceFile, checker: ts.TypeChecker,
   let found = false;
   const scan = (n: ts.Node): void => {
     if (found) return;
-    if (ts.isIdentifier(n) && n !== decl && !isWrite(n) && !named(n) && checker.getSymbolAtLocation(n) === s) found = true;
+    if (ts.isIdentifier(n) && n !== decl && !isWrite(n) && !named(n) && checker.getSymbolAtLocation(n) === s)
+      found = true;
     else ts.forEachChild(n, scan);
   };
   scan(sf);

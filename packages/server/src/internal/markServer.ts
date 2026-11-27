@@ -1,4 +1,4 @@
-import { markNoPage, TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
+import { TASK_WHERE_NO_PAGE, markNoPage } from "@keel/reactive/internal";
 import { diagLine } from "./diagLine.ts";
 
 /** Whether `e`, or an error its `cause` chain holds, is the E1209 refusal. */
