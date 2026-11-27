@@ -1,5 +1,5 @@
 {
-  "commit": "1bc76c4317c218b2f92465e069e7d75933a39fcc",
+  "commit": "5592f56e951378fabb8b6607e68c11d5737b7240",
   "coverage": {
     "packages": {
       "apps/evenly": {
@@ -1178,7 +1178,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T02:58:57.644Z",
+  "generatedAt": "2026-11-27T03:53:53.366Z",
   "ledger": {
     "a11y": {
       "byRung": {
@@ -4242,7 +4242,7 @@
         "unitFiles": 8
       },
       "packages/check": {
-        "conformanceCases": 1533,
+        "conformanceCases": 1540,
         "conformanceFiles": 189,
         "exploreFiles": 0,
         "fails": 0,
@@ -4817,7 +4817,7 @@
       }
     },
     "totals": {
-      "conformanceCases": 7364,
+      "conformanceCases": 7371,
       "conformanceFiles": 1584,
       "exploreFiles": 21,
       "fails": 3,
