@@ -5,7 +5,7 @@ description: "Keel server state: loaders and actions over server stores, guards 
 
 # Server state and API
 
-A `node` deployable owns the data; `client` ones call it. Signatures: `keel docs k.server`, `k.store`, `k.guards`, `k.contract`, `k.api`, `k.services`, `k.openapi`, `k.user`, `k.mount`. `keel docs --for <code>` finds a code's section; `keel explain <code>` explains it.
+A `node` deployable owns the data; `client` ones call it. Signatures: `keel docs server` lists them: `k.server`, `k.store`, `k.guards`, `k.contract`, `k.api`, `k.services`, `k.openapi`, `k.user`, `k.mount`. `keel docs --for <code>` finds a code; `keel explain <code>` explains it.
 
 ## Loaders, actions, stores
 
@@ -125,4 +125,4 @@ export async function addOne(ctx: Ctx, token: Secret<string>) {
 
 ## Runners and tests
 
-`modules/<id>/runners.server.ts` exports `runners = [{ run(ctx, signal) }]`. Await each promise (E1456); work outliving a request is a job (`enqueue`) or a runner. Tests import `createApp` from `@keel/server` (apps import only `topology` and `commitStores` elsewhere): `await createApp({ topology, routes: routeTable(...), ctx, deployable: 'web' })` (also `mode`, `guards`, `peers`, `secret`, `origin`, `std: '.keel/std.json'`, else std config is empty; package README) over a sim ctx (no runner runs without `runners: { <module>: runners }`), then `app.fetch(new Request(url, init))`; `renderRoute(id, { user })` runs `stores`. A service call on the `createApp` ctx runs in process, never through its `ctx.net`; route `/api/*` of another ctx (a client test's) to `app.fetch`. A GET answers `{ id, results: { [id]: { ok, value } } }`; a write, the `Result` itself, `{ ok: true, value }`. See keel-testing, keel-data, keel-compliance, keel-deploy.
+`modules/<id>/runners.server.ts` exports `runners = [{ run(ctx, signal) }]`. Await each promise (E1456); outliving work is a job or a runner. Tests import `createApp` from `@keel/server` (apps import only `topology` and `commitStores` elsewhere): `await createApp({ topology, routes: routeTable(...), ctx, deployable: 'web' })` (also `mode`, `guards`, `peers`, `secret`, `origin`, `std: '.keel/std.json'`, else std config is empty; package README) over a sim ctx (no runner runs without `runners: { <module>: runners }`), then `app.fetch(new Request(url, init))`; `renderRoute(id, { user })` runs `stores`. A service call on the `createApp` ctx runs in process, never through its `ctx.net`; route `/api/*` of another ctx (a client test's) to `app.fetch`. A GET answers `{ id, results: { [id]: { ok, value } } }`; a write, the `Result` itself, `{ ok: true, value }`. See keel-testing, keel-data, keel-compliance, keel-deploy.

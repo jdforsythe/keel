@@ -20,6 +20,7 @@ import { renderDiags } from "./renderDiags.ts";
 import { runLoaders } from "./runLoaders.ts";
 import { scrubbedError } from "./scrubbedError.ts";
 import { statusOf } from "./statusOf.ts";
+import { withScheme } from "./withScheme.ts";
 import { withServedForm } from "./withServedForm.ts";
 import { withoutPasswords } from "./withoutPasswords.ts";
 
@@ -75,19 +76,21 @@ export async function page(
   const throws: { readonly route: string; readonly thrown: unknown }[] = [];
   const rendered = attempted(() =>
     inRequest(r.rq, () =>
-      withServedForm(posted, () =>
-        renderChain({
-          chain,
-          params: m.params,
-          search: m.search,
-          data: outcomes.map((o) => (o.result.ok ? o.result.value.value : undefined)),
-          props,
-          failure: shown,
-          prepend: (html) => (submission === null || shown !== null ? "" : fieldSummary(submission, html)),
-          ctx: r.sv.ctx,
-          publicize,
-          threw: (route, thrown) => void throws.push({ route, thrown }),
-        }),
+      withScheme(r, () =>
+        withServedForm(posted, () =>
+          renderChain({
+            chain,
+            params: m.params,
+            search: m.search,
+            data: outcomes.map((o) => (o.result.ok ? o.result.value.value : undefined)),
+            props,
+            failure: shown,
+            prepend: (html) => (submission === null || shown !== null ? "" : fieldSummary(submission, html)),
+            ctx: r.sv.ctx,
+            publicize,
+            threw: (route, thrown) => void throws.push({ route, thrown }),
+          }),
+        ),
       ),
     ),
   );
