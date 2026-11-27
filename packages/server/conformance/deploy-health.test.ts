@@ -30,7 +30,7 @@ let fixture = "";
 const started: Server[] = [];
 beforeAll(() => {
   fixture = buildLeaveFixture();
-}, 120_000);
+}, testTime(120_000));
 afterAll(() => fs.rmSync(fixture, { recursive: true, force: true }));
 afterEach(() => {
   for (const server of started.splice(0)) server.stop();
@@ -43,9 +43,9 @@ async function up(): Promise<Server> {
   return server;
 }
 
-const SLOW = 20_000;
+const SLOW = testTime(20_000);
 /** A request count that takes many rejections: sent in batches so a case ends within its bound. */
-const MANY = 60_000;
+const MANY = testTime(60_000);
 const DRAIN = 10_000;
 const UNHEALTHY = '{"status":"unhealthy"}';
 const OK = '{"status":"ok"}';
@@ -143,7 +143,7 @@ describe("k.deploy Process and Health: 100 rejections mark the instance unhealth
       expect(await statusOf(server.port, "/late")).toBe(200);
       expect(await server.exited).toBe(1);
     },
-    fixedTime(DRAIN) + testTime(SLOW) + MANY,
+    fixedTime(DRAIN) + SLOW + MANY,
   );
 });
 
