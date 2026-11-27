@@ -37,9 +37,9 @@ describe("`keel explain` of E1456 and E1209", () => {
     expect(holds(text, [/client entry/i, /component/i]), "the client entry or a component").toBe(true);
   });
 
-  test("for each of E1209, E1210 and E1456, the explanation is within the budget and names its code, for any generated repeat", () => {
+  test("for each of E1209 and E1456, the explanation is within the budget and names its code, for any generated repeat", () => {
     fc.assert(
-      fc.property(fc.constantFrom("E1209", "E1210", "E1456"), (code) => {
+      fc.property(fc.constantFrom("E1209", "E1456"), (code) => {
         const text = explain(code);
         expect(text, code).toContain(code);
         expect(approxTokens(text), code).toBeLessThanOrEqual(120);

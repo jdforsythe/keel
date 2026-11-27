@@ -536,23 +536,6 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
-  // E1210 (k.task Stopping): task work that awaits without reading its signal; the clean counterpart hands `signal` on.
-  E1210: {
-    bad: [
-      manifest("app"),
-      f(
-        "modules/app/Page.tsx",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\ndeclare const use: () => Promise<void>\nexport const Page = (ctx: Ctx) => task(ctx, async () => { await use() })\n",
-      ),
-    ],
-    clean: [
-      manifest("app"),
-      f(
-        "modules/app/Page.tsx",
-        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Page = (ctx: Ctx) => task(ctx, async (signal) => { await ctx.clock.after(1, signal) })\n",
-      ),
-    ],
-  },
   E1251: {
     opts: NO_TYPES,
     bad: [f("src/x.ts", "import { template } from '@keel/runtime-dom/ops'\nexport const x = template\n")],

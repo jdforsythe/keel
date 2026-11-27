@@ -1,7 +1,7 @@
 // Spec: k.failures, clause "`[1].forEach(() => load())` and `run(() => load())` with `run` typed `(f: () => void) => void` are one E1453 each at the function, message `Result returned where it is dropped`; `onClick: () => load()` on a `Button` is none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text; `load` is `() => Promise<Result<number, KeelError>>` (HEAD) or its synchronous form where a case says.
 // ASSUMPTION (spec silent on the position): "at the function" is the line and column of the function's first character (`(` of an arrow's parameter list).
-// ASSUMPTION (spec silent): E1453's message for a `Result` returned where it is dropped is the one the clause names, `Result returned where it is dropped`; k.failures's message clause names `Result discarded: ...` for the codes' other forms (see failures-messages.test.ts).
+// The messages of E1453 at a statement or an unread binding are asserted in failures-messages.test.ts.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";

@@ -1,6 +1,6 @@
-// Spec: k.failures, clause "The messages of E1452 and E1453 are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`."
+// Spec: k.failures, clause "The messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.ts`.
-// Contradiction reported: k.failures's `Results given to callbacks` clause names E1453's message for a `Result` returned where it is dropped as `Result returned where it is dropped`, and this clause gives E1453 one message; this file asserts the message for each form E1453 reports as a discard (a statement and an unread binding) and leaves the returned form to failures-E1453-result-dropped.test.ts.
+// The returned form (`Result returned where it is dropped`, a callback returning a `Result` where the type drops it) is asserted in failures-E1453-result-dropped.test.ts.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
@@ -10,9 +10,9 @@ const E1452 = "catch in app code: let it reach the Boundary, or attempt(fn) and 
 const E1453 = "Result discarded: narrow on r.ok and handle r.error";
 const run = (source: string) => diagsOf([manifest(), file("modules/m/a.ts", source)]);
 
-describe("k.failures Scope: the messages of E1452 and E1453", () => {
+describe("k.failures Scope: the messages of E1452 and of E1453 at a statement or an unread binding", () => {
   test(
-    "the messages of E1452 and E1453 are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`",
+    "the messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`",
     () => {
       const e1452 = of(run(inAsync("try { await save() } catch (e) { use(e) }")), "E1452");
       expect(e1452).toHaveLength(1);
@@ -20,6 +20,9 @@ describe("k.failures Scope: the messages of E1452 and E1453", () => {
       const e1453 = of(run(inAsync("await load()")), "E1453");
       expect(e1453).toHaveLength(1);
       expect(e1453[0]?.message).toBe(E1453);
+      const unread = of(run(inAsync("const r = load()")), "E1453");
+      expect(unread).toHaveLength(1);
+      expect(unread[0]?.message).toBe(E1453);
     },
     CHECK_CASE_BOUND,
   );
@@ -35,7 +38,7 @@ describe("k.failures Scope: the messages of E1452 and E1453", () => {
             "save().catch((e) => use(e))",
             "try { await save() } catch (e) { report(e) } finally { use(1) }",
           ),
-          fc.constantFrom("await load()", "const r = await load()", "load()"),
+          fc.constantFrom("await load()", "const r = await load()", "load()", "const r = load()"),
           (caught, dropped) => {
             const a = of(run(inAsync(caught)), "E1452");
             expect(a.length, caught).toBeGreaterThanOrEqual(1);
