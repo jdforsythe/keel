@@ -131,13 +131,13 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
   }
   // The server side evaluates its app modules at the start: a task one starts is E1209, one record, exit 1 (k.task
   // Where it runs). Any other failure there is left to the first request, which reports it as it always has.
-  const refused = await server.load(DEV_ENTRY).then(
+  const startRefused = await server.load(DEV_ENTRY).then(
     () => undefined,
     (e: unknown) => taskRefusal(e, cwd),
   );
-  if (refused !== undefined) {
+  if (startRefused !== undefined) {
     await server.close();
-    const r = taskRefusedRun(refused, ["dev"], hostIo(false));
+    const r = taskRefusedRun(startRefused, ["dev"], hostIo(false));
     return { code: 1, stdout: r.stdout, stderr: "", serving: false };
   }
   for (const [signal, n] of STOPS) {
