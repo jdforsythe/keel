@@ -3,7 +3,7 @@
 status key: proposed | implemented | conformance-covered | frozen.
 
 ## Code ranges
-Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); owner: keel docs --for <code>.
+Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review R1xxx (k.escapes); owner: keel docs --for <code>.
 | block | owner | block | owner |
 |-|-|-|-|
 | E100x | k.compiler, k.boundary, k.bundle, k.head, k.server-deps | E105x | k.cli, k.evidence, k.docs, k.review |
@@ -51,7 +51,7 @@ Kernel E1xxx, stdlib E2xxx, tooling E0xxx; review findings R1xxx (k.escapes); ow
 | k.ctx | Capabilities | implemented | clock |
 | k.owner | Ctx owner | conformance-covered | dispose |
 | k.errors | Results, boundaries | implemented | Result |
-| k.failures | Failure ownership | implemented | E1456 |
+| k.failures | Failures | implemented | E1456 |
 | k.check | Checker, diagnostics | conformance-covered | codes |
 | k.check-cache | Type cache | conformance-covered | reuse |
 | k.explain | Explanations | conformance-covered | text |

@@ -1,4 +1,4 @@
-# k.failures: Failure ownership
+# k.failures: Failures
 status: implemented
 
 **Principle.** A failure is either handled by code that reads it or reaches an owner that reports it; no form discards one. Check refuses each form it can see that discards one (below); the run time gives every other failure an owner (k.task, k.ctx Reports, k.deploy Process), so none ends unseen in a browser, a server, a build or a test.
