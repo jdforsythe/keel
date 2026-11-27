@@ -118,7 +118,11 @@ function floats(e: ts.Expression, checker: ts.TypeChecker): boolean {
     }
   }
   const t = checker.getTypeAtLocation(e);
-  return isThenable(t, checker) || isPromiseArray(t, checker) || (ts.isCallExpression(e) && !assigns(e) && holds(t, checker, 2));
+  return (
+    isThenable(t, checker) ||
+    isPromiseArray(t, checker) ||
+    (ts.isCallExpression(e) && !assigns(e) && holds(t, checker, 2))
+  );
 }
 
 /** The `async` function whose body block holds `n` directly, if any. */
