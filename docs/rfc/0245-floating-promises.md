@@ -1,6 +1,6 @@
 # RFC 0245: a floating promise is refused at check; an unawaited rejection no longer stops the server
 
-Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be confirmed by the operator. Amends ADR-0160 C5. Amends k.errors (Floating promises, Rules, Conformance; floating promises move to the new k.failures), k.reactive (Tasks move to the new k.task), k.ctx (Observers, Reports), k.sim (net), k.deploy (Build, Deploy files, Process, Health, Rules, Conformance), k.leave (Process moves to k.deploy), k.server (Log, Conformance) and the map. New codes E1456 and E1594; new sections k.failures and k.task. Merges with or after RFC 0242. Two glossary terms: floating promise, unhealthy. From the A2 end-user review (`tasks/p1/end-user-review.md`).
+Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be confirmed by the operator. Amends ADR-0160 C5. Amends k.errors (Floating promises, Rules, Conformance; floating promises move to the new k.failures), k.reactive (Tasks move to the new k.task), k.ctx (Observers, Reports), k.sim (net), k.deploy (Build, Deploy files, Process, Health, Rules, Conformance), k.leave (Process moves to k.deploy), k.server (Log, Conformance) and the map. New codes E1456, E1594, E1259 and E1609; new sections k.failures, k.task and k.floating; the root restated in layers (D25 to D36), which also amends k.runtime, k.cli and k.sim. Merges with or after RFC 0242. Two glossary terms: floating promise, unhealthy. From the A2 end-user review (`tasks/p1/end-user-review.md`).
 
 ## Decisions
 - D1: E1456, an error in `keel check`'s type pass: a promise that is an expression statement's value (`void` included), or an async function given where the type it meets drops its promise. It reads app code, `unsafe/` lifted ranges and installed Keel libraries. Fix: `await` in an `async` body.
@@ -41,6 +41,18 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
   - A task runs once after `resume` claims its island.
   - No task test waits real time.
   - The E1209 and E1456 explain texts name the new forms.
+- D25 (third review; the root restated): the guarantee is three layers, and k.failures is written as them. (a) Check follows each carrier (a promise, a `Result`, an `error` event) to one of four sinks: taken, returned, given to an owner, given to other code. (b) The run time reports every rejection no code handled, on each platform. (c) What neither holds is listed in the spec.
+- D26: a carrier given to other code is a sink, whatever the parameter's type. `drop(save())` passes check on purpose: the rejection still reaches layer (b). No list of allowed callees, and no way for a library to declare that it takes a promise, because none is needed.
+- D27: one rule, k.failures Taking a failure: code that takes a failure out of its carrier reads it or is refused. It covers a `Result`'s failed branch (E1453), a scope's `onError` and an `'error'` observer (E1456). A `catch`, a rejection handler, `allSettled` and `any` are refused whole by RFC 0242's E1452.
+- D28: Reading is defined once, for a failure, not a carrier. It adds one way to read: a `KeelError`'s `code` compared with a literal or switched on.
+- D29: no fix writes an unread failure or code that does not compile. An empty `catch` gets no `attempt` rewrite: its fix removes the `try`. A reading `catch` keeps its binding as `attempted.error`, and a closing `throw e` becomes `return attempted`.
+- D30: an owner reports a failed `Result` it is given: a task's resolved value as a `Handler`'s return (D14).
+- D31: an observer's throw is reported to the platform, never dropped, and never as an event. One that throws on an `error` event has not taken it.
+- D32: island-ness is by construction. During a server render each `effect` and `task` call records page work on its route level, so the level is an island whatever the component's root is. A level with page work and no element is E1259. `keel build`'s summary counts the component files with page work.
+- D33: on a page, `mount` and `resume` hand each `unhandledrejection` to their ctx's observers and leave the browser's own report alone. A `keel` command that evaluates app code turns one into an E1577 record and exit 1.
+- D34: after its signal aborted, a task's rejection named `AbortError` is the cancellation, as `signal.reason` is.
+- D35: the process mark is the realm's one; each `createApp` adds its request context and removes it on `close()`.
+- D36: the simulation is the entry `@keel/ctx/sim`, installed by evaluating it; `@keel/ctx` imports none of it. `createCtx` with mode `sim` and no entry throws E1609. `keel dev` reports a module that does not parse as one E1000 record and prints nothing of the bundler's error.
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
 
@@ -263,7 +275,82 @@ What check cannot see still happens, so ADR-0160 C5's reasoning has to be weighe
 ### The render throw's log
 A component's throw while the server renders a route level writes one `keel.unexpected` `diag`, `render <id> threw: <text>`, with its `frames`. The text is scrubbed and cut as a loader's. A render reads only what the scrub already holds: loader outputs, factory store states and the decoded input. D194 asked for no thrown text. This RFC gives the render throw the loader's form, for two reasons. A loader's production record already holds scrubbed text, and two record forms for one kind of failure would be two ways. And an operator fixing a render throw needs its message as much as a loader's. No `.pii()` value reaches the record, and the conformance case proves it with a `.pii()` loader field.
 
+### The root, restated (third review)
+Three reviews each found forms that discard a failure with check green, and each round added a rule per form. The third found more of the same (a promise given to `drop(_x: unknown)`, `String(p)`, `new Holder(save())`, a promise awaited in one branch) and three larger holes: an `'error'` observer that swallows, a `Result` whose `error` nobody reads, and a component with a `task` that is never an island. A static rule over TypeScript cannot list every way a value is dropped, and "given to a call's argument" was already, in the rule's own words, not floating. So the design is restated as RFC 0251 and RFC 0248 restated theirs: what holds by construction, what a second layer catches, and what is not held.
+
+**Layer (b) first, because it sets the size of (a).** A rejection no code handled always reaches the platform: the browser's `unhandledrejection`, Node's `unhandledRejection`. Keel gives each a report (D33): observers on a page, E1577 and the health count on a server, a record and exit 1 in a command, T0001 in a test. "Handled" at run time means only that a rejection handler was attached. So the run time misses exactly two things: a handler that swallows, and a failure carried as a value (a `Result`, an `error` event), which never rejects. Those two are the whole of what check must hold. Everything else check reports about promises is the same failure told earlier, with a place in the source.
+
+**Layer (a): sinks, and one rule.** Check follows a carrier to a sink (D25). The fourth sink, other code, is where the per-form rules kept growing. It is now stated as allowed (D26), for three personas:
+- A2 writes ordinary async code and hands promises to `Promise.all`, a queue, a cache, a library. A refusal there needs an allowed list, and every list is wrong for some honest call.
+- L3 ships a service library that takes promises. Under a refusal it would need a way to declare that it takes responsibility. Under D26 it declares nothing: check reads its files, so a swallowing handler in it is E1452 there, and a promise it lets go is reported at run time.
+- The agent told to make check pass. A refusal of `unknown` parameters is passed by typing the parameter `Promise<unknown>`, so it would hold nothing. What holds is this: for E1456 the shortest passing edit is the offered fix, `await `, six characters, and it is correct. Laundering takes a new function, is longer, and silences nothing, since the rejection is still reported and still counts toward the health mark.
+A `Result` given to code that ignores it is the one laundering no layer catches. It is listed under Not held, and it takes writing a function whose only job is to discard.
+
+The one rule (D27), as k.failures has it: "Code that takes a failure out of its carrier stands in for an owner, so it reads the failure or is refused." Reading (D28): the failure, a property reached from it or a name destructured from it is given as a call's argument or called, returned, thrown, written to something that is itself read, or, for a `KeelError`'s `code`, compared with a string literal or switched on. The last way is new. An expected failure is handled by saying which one it is: `if (!r.ok && r.error.code === 'keel.notFound') return empty()` names the failure it defaults on. A truth test alone names none, so `if (!r.ok) return` is refused.
+
+Who holds which form:
+- This lane: a `Result`'s failed branch (E1453), a scope's `onError` and an `'error'` observer (E1456), an owner's failed `Result`, and the fixes.
+- RFC 0242 (lane-r-defect, merges first): `catch`, `.catch(g)`, `.then(f, g)`, `Promise.allSettled`, `Promise.any`, control leaving a `finally` (E1452, its D4, D10 and D15), in every file E1456 reads and inside `unsafe` ranges. k.failures cites them and restates none.
+
+**Load-bearing rules and early warnings.** A rule is load-bearing when the form it refuses leaves nothing for the run time to see.
+- Load-bearing: every `Result` rule (E1453 at a statement, an unread binding, a return that is dropped, a failure not read); the `onError` and observer reading rules; RFC 0242's E1452 forms; `Promise.race`'s losers (k.floating 5), since `race` attaches a handler to each operand; a `Handler`'s and a task's failed `Result`.
+- Early warnings, kept because each is built, cheap and exact: k.floating 1 (statements, at any depth of a result's type), 2 for a promise (unread bindings, collections), 3 (an async function where its promise is dropped), 6 (a promise tested); k.task's at-evaluation call graph and E1209 at check, behind which the run-time refusal stands.
+A form a reviewer finds is classified by k.failures A new form before any rule is written.
+
+**The third review's minors, classified.**
+- `drop(save())`, a generic `launder(save())`, `Boolean(p)`, `String(p)`, a template string, `switch (p)`, `instanceof` or a type guard then dropped, awaited in one branch only, `new Holder(save())`, `[save()].length`, a tested property access: sink 4 or a test; reported at run time; no rule.
+- `[1].forEach(go)`, `go.call`, a tagged template, `o.m()`, getter destructuring, an alias of a `const` function, an inherited constructor, `.then(go)`: the run-time E1209 refusal catches each; no further call-graph rule.
+- `keel explain E1456` omits the tested promise: the explain clause now names it.
+- A library's `AbortError` after the abort: D34. `signal.reason` is what the platform throws, and many libraries throw their own `DOMException` named `AbortError`. After the owner has stopped, that name says the work stopped as told. Before the abort it is reported as any error. Rejected: every error after the abort (D23).
+- `serverProcess.here` replaced by each `createApp`: D35.
+- Vite stacks with home paths under `keel dev`: D36, k.cli Dev errors.
+- The simulated net in the browser bundle: D36. Evaluating `@keel/ctx/sim` installs the simulation; `@keel/testing` and `keel test`'s setup import it, so a test's `createCtx({ mode: 'sim' })` from `@keel/ctx` is unchanged. Rejected: a `createSimCtx` export, which rewrites about 700 files for the same bytes; and a real ctx as the fallback, which lets a test reach the network.
+
+**The `Result` branch, worked: an optimistic update with rollback.** The commonest real case. An author writes:
+```tsx
+onClick={async () => {
+  const before = list.get()
+  list.set(next)
+  try { await save(next) } catch (e) { list.set(before); throw e }
+}}
+```
+What check says at each step:
+1. E1452 at `try`, `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, with a fix, since the clause reads `e` and ends in `throw e`:
+```tsx
+onClick={async () => {
+  const before = list.get()
+  list.set(next)
+  const attempted = await attempt(() => save(next))
+  if (!attempted.ok) { list.set(before); return attempted }
+}}
+```
+That is the correct form. The handler returns the failed `Result`, and its Boundary reports it (D14).
+2. Had the agent written `if (!attempted.ok) { list.set(before); return }`: E1453 at `attempted`, `Result's failure not read: return r, or use r.error`. The shortest passing edit is ` attempted` after `return`, which is the correct one.
+3. Had the author written `try { await save(next) } catch {}`: E1452 whose fix leaves `await save(next)`. Check never writes `if (!attempted.ok) {}`.
+4. In a function declared `Promise<void>`, `return attempted` does not compile, so no fix is offered. The form there is cleanup with no catch, which RFC 0242's k.errors names:
+```ts
+let kept = false
+try { await save(next); kept = true } finally { if (!kept) list.set(before) }
+```
+
+**Islands (D32).** The compiler's mark was by position: it bound the root template element of a component calling `effect` or `task`, and app code cannot write a template element, so a leaf with a `task` and a `<Text>` root was served static and its task never ran, with check and build green. Now the kernel's own `effect` and `task` calls record page work on the route level being rendered, so no position is missed. The compiler's `data-k` stays for bindings and handlers. A level with page work that renders no element cannot carry `data-k-island`: E1259, at the render and at check. Cost to an author: a static page with one task ships the runtime and its level's components, as a page with one handler does. The author is told by `counts.pageWork` in `keel build`'s summary. Rejected: a warning per component, which is noise on code that is right; and E1259 for every root the compiler cannot bind, which would make authors wrap a leaf in an element to start a task.
+
+**Builder notes.**
+- `@keel/check`: E1453 for a `Result` whose failure nothing reads (flow-insensitive: no read of `r.error` by Reading and no use of `r` at sink 2, 3 or 4); Reading's `code` comparison in `readsParam.ts`; E1456 for an `'error'` observer, by `observe`'s symbol; the three fixes of D29, each checked to compile before it is offered; E1259 at check; the explain texts of E1453, E1456 and E1259. No new rule for a call's argument. Comments citing "k.failures rule N" cite k.floating.
+- `@keel/reactive`: a task's failed `Result`; `AbortError` after the abort; the mark's set of request contexts.
+- `@keel/ctx`: an observer's throw reported; the sim entry and E1609; the size budget is met again by the split, not re-based.
+- `@keel/runtime-dom`: the `unhandledrejection` listener, removed on dispose.
+- `@keel/server`: page work recorded per level during a render; E1259; `createApp` adds and removes its context.
+- `@keel/cli`: E1577 for a command's stray rejection; E1000 under `keel dev` with the bundler's text held back; `counts.pageWork`.
+- Apps and examples: the sweep for E1453's new form (`if (!r.ok) return`), each fixed by passing the failure on.
+
+**Waits on RFC 0242's merge.** `save().then(() => {}, () => {})`, `await save().then(undefined, () => undefined)`, `Promise.allSettled` and `Promise.any` pass check in this lane until then; k.failures' clause on them (the `unsafe` and library catches) and k.floating's `unsafe` catch clause are red until the merge. E1451's fix limit (D29) is built on RFC 0242's E1451. `defect` as the way a reading branch raises a bug comes with it too.
+
 ## Alternatives
+- **Refuse a promise given to a parameter typed `unknown` or a type parameter.** It needs an allowed list for honest calls, and typing the parameter `Promise<unknown>` passes it. Layer (b) reports the rejection either way (D26).
+- **One more syntactic rule per form found.** Three rounds of it left more forms each time.
+- **A default counts as handling a `Result`** (`r.ok ? r.value : 0`). It is `catch { return 0 }` for a value. Naming the code it defaults on passes (D28).
+- **`preventDefault` on the page's `unhandledrejection` and one report through `reportError`.** An embedded Keel piece (K9) would silence the host page's own console report.
 - **Keep the exit on every rejection.** This is today's rule. It hands any visitor a restart switch, and on one box with no supervisor that switch means downtime.
 - **Exit past a cap in a window (D194).** Rejected above: it is the same switch at N requests.
 - **Serve on after an exception too.** A synchronous throw can stop Node's own objects mid-update. Node and C5 agree that a process is not safe to resume after one.
@@ -309,8 +396,26 @@ Applied in this commit.
 - std.outbox: cites k.task. The map gains rows k.task and k.failures, with E120x and E145x naming them. The glossary's task says what dispose guarantees.
 - Glossary: floating promise, task, unhealthy.
 
+- From the root's restatement (D25 to D36):
+  - k.failures is rewritten: Principle, Sinks, Reading, Taking a failure, Owners' results, Fixes, Run time, Not held, A new form, Rules, and 12 clauses (7 new; the `onError`, `unsafe` catch, handler `Result` and dropped `Result` clauses kept; the messages clause amended).
+  - k.floating (new, `implemented`): the forms 1 to 6, Scope, and the 16 clauses moved from k.failures with their text unchanged but the explain clause, which names the tested promise.
+  - k.errors: the Floating promises paragraph, which still held three superseded rules, becomes Failures, a pointer; Rules gives E1453's third message and cites k.floating.
+  - k.task: Failures (a failed `Result`; `AbortError` after the abort), Stopping, Where it runs (the mark's ownership), Hydration; clause #3 amended, one clause added after #6.
+  - k.runtime (to `implemented`): Page work, Rejections, E1259; four clauses.
+  - k.ctx: Observers and Reports (an observer's throw, a page's unhandled rejection); two clauses.
+  - k.cli (to `implemented`): Stray rejections, Dev errors; two clauses. k.sim (to `implemented`): Entry, E1609; two clauses.
+  - The state area gains the k.floating row; the glossary's floating promise cites k.floating; `tooling/docs-owners.json` gives k.floating to `@keel/check`. `docs/freeze-review.md` still lists k.runtime, k.cli and k.sim as conformance-covered until their new clauses are.
+  - Tokens: k.failures about 2,620, k.floating 2,430, k.task 2,980, k.ctx 3,010, k.runtime 2,150, k.sim 2,440, k.cli 1,860, each within 3,100.
+
 ## Conformance diff
 By the `conformance-writer`, from the spec text.
+- From the root's restatement (D25 to D36):
+  - Re-cite, text unchanged, from k.failures to k.floating: the header clauses of `errors-E1456-floating.test.ts`, `errors-E1456-handler.test.ts`, `errors-E1453-unread-binding.test.ts`, `failures-E1456-boundaries.test.ts`, `failures-E1456-callback-types.test.ts`, `failures-E1456-collections.test.ts`, `failures-E1456-operands.test.ts`, `failures-E1456-race.test.ts` and `fix-diffs.test.ts`; `explain-E1456-E1209.test.ts` re-quotes its amended clause. `failures-E1456-onerror.test.ts`, `failures-E1453-result-dropped.test.ts` and the handler `Result` case stay k.failures; `failures-messages.test.ts` re-quotes its clause, which gains the third message.
+  - New in `packages/check/conformance/`: k.failures' first six clauses (the failed branch not read and read, the `'error'` observer, the four laundering forms that pass, the three fixes, every fix compiles and holds no E1453); the check half of k.runtime's E1259 clause.
+  - New in `packages/reactive/conformance/`: k.failures' task `Result` clause; k.task's amended cancellation clause and its two-apps clause (`packages/server/conformance/`).
+  - Layer (b), each driving a real unhandled rejection through one platform path and observing the report: k.runtime's `drop(save())` clause in a browser (`packages/runtime-dom/conformance/` under the browser runner); k.cli's `keel build` clause (`packages/cli/conformance/`); the server path is k.deploy's existing `app.float` clauses, and the test path k.test-run's T0001 clause.
+  - New in `packages/ctx/conformance/`: k.ctx's two observer-throw clauses. Amended there: the Observers sentence no longer says a throw is dropped, so any case asserting silence is reversed. k.sim's two entry clauses (`packages/ctx/conformance/`, the bundle one beside the size cases).
+  - New in `packages/server/conformance/` or `packages/cli/conformance/`: k.runtime's leaf-island clause, its E1259 clause and `counts.pageWork`; k.cli's dev parse-error clause.
 - **Reversed:** `packages/server/conformance/leave-process.test.ts`. Its case for "`server.mjs` of a fixture whose loader `/late` schedules a throw … A rejection at module scope names route `-`." quotes the k.leave clause, and the paragraph header above it quotes k.leave Process ("the first one then stops the server listening …"). The new k.deploy clauses split it in two: an exception drains and exits (unchanged behaviour); a rejection, at module scope too, keeps serving. The writer re-cites `leave-process.test.ts`, `packages/server/conformance/leave-process-listeners.test.ts` (the `listenerCount` clause, moved unchanged) and `packages/cli/conformance/dev-uncaught.test.ts` (the dev clause, now naming `/late` and `/float`) to k.deploy's text, and rewrites the rejection case to keep serving.
 - New, `packages/server/conformance/deploy-health.test.ts`: the 100-rejection, `HEAD`, headers, 405 and drain-after-mark clauses, over a `keel build` fixture as `leave-process.test.ts` builds one.
 - New, `packages/scaffold/conformance/deploy-health-files.test.ts`: the Dockerfile `HEALTHCHECK` and compose `restart` clause. The writer also confirms that `packages/scaffold` and `packages/cli` conformance comparing whole generated Dockerfiles or `compose.yaml` against expected bytes is updated.
@@ -373,6 +478,13 @@ None. No app is released. The build fixes every E1456 in `apps/*`, `examples/*` 
 - Docs: the keel-deploy skill (no "exits on a rejection"; health; restart), the keel skill's code list, `docs/THREAT-MODEL.md` item 19, a changeset, `tasks/p1/end-user-review.md` A2.
 
 ## For the operator
+0. From the root's restatement, each recommended as written:
+   - **A promise given to any other code is allowed at check (D26).** Reverse by refusing `unknown` and type-parameter parameters, which needs an allowed list and holds nothing against a retyped parameter.
+   - **Comparing a `KeelError`'s `code` counts as reading it (D28).** Reverse by requiring the failure to flow to a call or a return, which refuses `switch (r.error.code)` with a message per case.
+   - **`if (r.ok) use(r.value)` with no failed branch is E1453.** It is the principle applied; the sweep of apps and examples shows its cost.
+   - **A task's failed `Result` is reported (D30)**, and **an `AbortError` after the abort is cancellation (D34).**
+   - **Page work makes its level an island with no warning, and `counts.pageWork` tells the author (D32).**
+   - **The simulation is installed by importing `@keel/ctx/sim` (D36)**, not a new `createSimCtx` call.
 1. **A rejection never stops the process; an exception still does.** Recommended. Reverse by restoring an exit at a cap, which gives the attacker a restart at N requests.
 2. **100 since start, not configurable.** Recommended: one deploy shape and a short environment list. Reverse by adding `KEEL_UNHEALTHY_AFTER` for an operator who must restart on the first rejection.
 3. **The render throw's record holds scrubbed thrown text, like a loader's**, not the bare line D194 asked for. Recommended: one record form, and the operator gets the cause.

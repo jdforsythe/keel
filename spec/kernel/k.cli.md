@@ -1,5 +1,5 @@
 # k.cli: CLI, MCP, LSP
-status: conformance-covered
+status: implemented
 **One engine.** `@keel/cli` defines each command once as an operation `{ name, input: Schema, output: Schema }`, served by the `keel` binary (flags parsed by `input`), `keel mcp` (one MCP tool per operation) and `keel lsp` (check diagnostics, fix diffs as code actions, `explain` as hover).
 
 **Commands.**
@@ -40,6 +40,10 @@ formatter('orders.report', { schema: Report, compact: (r) => `${r.id} ${r.total}
 ```
 Every output record has a `kind`; each kind has exactly one formatter. `json` is never hand-formatted: the record encoded by its schema, one NDJSON line. Kernel kinds: `diag`, `summary`, `req`, `a11y`, `csp`, `evidence`, `review`, and k.ledger's. `@keel/cli/testing` exports `respond(records, { format? })`: renders records as a command does (E1054 included).
 
+**Stray rejections.** A `keel` command that evaluates app code (`build`, `check`, `dev` before it serves) holds the `unhandledRejection` of the process that evaluates it. Each rejection no code handled (k.failures Run time) is one E1577 record, `uncaught rejection in work of route -` (k.deploy Process), on stdout with the command's other records, holding the error's app frames and no thrown text, and the command exits 1. `keel test` reports one as T0001 (k.test-run).
+
+**Dev errors.** `keel dev` reports a module that does not parse as one E1000 record (k.compiler) at its project-relative path, line and column, once per change of the file, and the request that needed it answers 500. Nothing of the bundler's own error is printed: no stack, no code frame and no absolute path, as OUTPUT.md's compact rules say of every line.
+
 **Rules.** I1055 command not available in this build (info) · E1051 unknown command · E1052 unknown flag, or flag value invalid for the input schema · E1053 formatter kind, std command or shell target registered twice · E1054 record emitted with a kind that has no formatter · E1056 inspect target unreachable, not 2xx, or not an inspect document · E1057 inspector id registered twice (throws), or a section that throws or fails its schema.
 
 **Conformance.**
@@ -63,3 +67,5 @@ Every output record has a `kind`; each kind has exactly one formatter. `json` is
 - `respond` of a record of a kind with no formatter yields E1054.
 - After `stdCommand('session', op)`, `keel session` parses argv with `op.input`, runs `op` and emits its records, and the MCP tools include `session`; unfilled, I1055, exit 0; filling it with another `op` throws E1053.
 - `keel inspect` of a document with `deployables` prints one `inspect.section` per deployable and section.
+- A module `keel build` evaluates whose top level runs `drop(save())`, with `save` rejecting `Error('sekrit')` and `function drop(_x: unknown): void {}`, makes `keel build` exit 1 with one E1577 record on stdout, message `uncaught rejection in work of route -`; `sekrit` appears nowhere in its output.
+- With `modules/m/Page.tsx` holding `const = 1`, `keel dev` answers a request for its route with 500 and writes one E1000 record at `modules/m/Page.tsx:1:7`; its stdout and stderr hold no absolute path and no line starting with spaces and `at `; a second request writes no second record, and once the file parses a request answers 200.

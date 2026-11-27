@@ -34,6 +34,14 @@
 - No task runs outside a page in a browser. Each process that evaluates app code without a page marks itself first, the evaluator of RFC 0251 among them. E1209 there is a record and exit 1, never a stack or a silent rejection.
 - Module evaluation is a call-graph rule at check. Unresolvable calls are left to the run-time refusal.
 - No owner across `await`: E1203 names `owner()` capture. Dispose aborts `signal` and drops the result. No code requires reading `signal`; work that should stop early reads it. Cancellation is `signal.reason`, or a `cause` chain that reaches it.
+- The guarantee is three layers (k.failures). Check follows each carrier (a promise, a `Result`, an `error` event) to a sink: taken, returned, given to an owner, given to other code. The run time reports every rejection no code handled: observers on a page, E1577 on a server, a record and exit 1 in a command, T0001 in a test. What neither holds is listed in the spec.
+- A carrier given to other code is a sink whatever the parameter's type. No allowed list, and a library declares nothing.
+- One rule: code that takes a failure out of its carrier reads it or is refused. A `Result`'s failed branch is E1453; an `onError` and an `'error'` observer are E1456; catches are RFC 0242's E1452. Comparing a `KeelError`'s `code` is reading.
+- A rule is load-bearing when its form leaves the run time nothing to see: the `Result` rules, the reading rules, E1452, race losers. The other floating-promise forms (k.floating) and the at-evaluation call graph are early warnings.
+- No fix writes an unread failure or code that does not compile. An empty `catch`'s fix removes the `try`.
+- An owner reports a failed `Result` it is given, a task's resolved value included. An observer's throw goes to the platform's report.
+- A route level whose render starts page work is an island whatever the component's root; with no element it is E1259. `keel build` counts the component files with page work.
+- After the abort, a rejection named `AbortError` is cancellation. Each `createApp` adds its request context to the one process mark. The simulation is the entry `@keel/ctx/sim`; without it a sim `createCtx` throws E1609. `keel dev` reports a parse failure as one E1000 record.
 **Alternatives.**
 - Exit on every rejection: one request restarts the server.
 - Exit past a cap in a window: the same switch at N requests.
@@ -50,7 +58,14 @@
 - Inheriting the owner across `await`: a browser has no async context, so the guess would attach work to the wrong scope.
 - Every error after the abort counts as cancellation: a real failure would be discarded.
 - An untyped catch-all observer that takes errors: one feature watching `net` silenced every error.
+- Refusing a promise given to an `unknown` parameter: it needs an allowed list, and a retyped parameter passes it.
+- A default as handling a `Result`: a catch that returns a constant, for a value.
+- `preventDefault` on a page's unhandled rejection: an embedded piece would silence its host's console.
+- A `createSimCtx` export: about 700 files rewritten for the same bytes.
 **Consequences.**
+- `if (!r.ok) return` and `if (r.ok) use(r.value)` fail check; apps and examples are swept.
+- A static page with one task ships the runtime.
+- Not held, and said so in k.failures: a failure read into something nobody sees, a later rejection of a `Promise.all`, a promise that never settles, a carrier typed `any`, a handler in code check does not read.
 - The A2 library fails the app's `keel check`. What check cannot see (a plain npm package's own code, a promise typed `any`, one stored and never read) costs a log line and counts toward the mark, not the service.
 - An instance can serve on with a library's stranded state until 100 rejections.
 - k.deploy is near its section limit.

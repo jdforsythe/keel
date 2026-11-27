@@ -1,5 +1,5 @@
 # k.sim: Schedules and simulation
-status: conformance-covered
+status: implemented
 Under sim (k.ctx) every capability is deterministic by seed. A schedule fixes what the seed leaves alone: how long each request takes, which requests and storage calls fail, and when the network is offline. `simulate` runs one scenario under many generated schedules, as `properties` (k.testing) runs one property under many inputs.
 
 **Clock.** The sim clock starts at 0 and moves only through `advance(ms)`, which resolves each waiter whose deadline it crosses in deadline order (ties: registration order), with `now()` at that deadline for code that runs synchronously as the waiter resolves. `next()` returns the earliest pending deadline, else `null`.
@@ -32,6 +32,8 @@ await simulate(async ({ ctx, run }) => {
 
 **Failure.** A failing run is shrunk (fewer steps, shorter delays, fewer faults and windows) and reported as E1704 (k.testing) with the seed, the run, and the shrunk `SimRun` as JSON on the next line. `simulate(scenario, { replay: simRun })` runs that one `SimRun` once, and two runs of one `SimRun` take the same steps in the same order.
 
+**Entry.** The simulated clock, net, random, storage and schedule code is the entry `@keel/ctx/sim`; evaluating it installs the simulation for its realm. `@keel/ctx` holds `createCtx`, the real and shell capabilities and the types, and imports none of it, so an app's browser bundle carries no simulation. `@keel/testing` and `keel test`'s setup import `@keel/ctx/sim`, so a test calls `createCtx({ mode: 'sim', … })` from `@keel/ctx` as before; a script that makes a sim ctx with neither writes `import '@keel/ctx/sim'`. Where the mode is `sim` (given, or the default under `KEEL_TEST=1`) and the entry was never evaluated, `createCtx` throws E1609, `sim ctx without its entry: import '@keel/ctx/sim'`, and never falls back to a real ctx.
+
 **Conformance.**
 - `clock.next()` is the earliest pending `after` deadline, and `null` once `advance` has passed every one or each waiter aborted.
 - With `net` `[{ delay: 50, fault: 'none' }, { delay: 10, fault: 'none' }]`, two fetches made at time 0 resolve the second at 10 and the first at 50, and a route that records calls sees the second first.
@@ -49,3 +51,5 @@ await simulate(async ({ ctx, run }) => {
 - With `createApp` A on sim ctx `a` and B on `b = replica(a)`, an action on either app that saves store `s` reports one `save` event to an observer of that app's ctx and none to an observer of the other's, and so for each of repeated saves; overlapping actions on A and B that save `s` from one read leave one saved and the other 409 `keel.conflict`.
 - A fetch with `net` `[{ delay: 50, fault: 'none' }]` whose `signal` aborts at time 10 rejects at 10 with the signal's reason, and the route never runs; one given an aborted `signal` rejects before the clock moves.
 - A task whose work awaits `ctx.net.fetch(new Request(url, { signal }))` on a sim ctx, its component disposed while the fetch waits, ends with the fetch rejected with `signal.reason`, the route not run and nothing reported.
+- In a realm where `@keel/ctx/sim` was never evaluated, `createCtx({ mode: 'sim', seed: 1 })` throws E1609 and makes no request; after `import '@keel/ctx/sim'` the same call returns a sim ctx whose clock starts at 0.
+- A browser bundle of a module that imports `createCtx` from `@keel/ctx` and calls `createCtx({})` is at least 1,000 bytes smaller, minified, than the same module with `import '@keel/ctx/sim'` added, and a built app's client entry does not import `@keel/ctx/sim`.
