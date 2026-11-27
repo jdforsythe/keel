@@ -1,6 +1,6 @@
-// k.failures, Floating promises 1 "a promise or promise array that is an expression statement's value, or a call there whose result holds one as a property, element or tuple member to two levels (`box(f)` typed `{ value: Promise<void> }`), through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere, in a statement E1453 does not report; inside an `await` operand, each comma operand but the last and each `void` operand: `promise not awaited, returned or passed on`;"
-// k.failures, Floating promises 3 "a function returning a promise, an object literal's method among them, given as a call's argument, a JSX attribute's value, an object literal's property or method, an array literal's element, or assigned to a property, where the type it meets is a function type, a union whose members with a call signature are function types (`EventListenerOrEventListenerObject`), or a property named `on…` of a DOM object typed `((ev) => any) | null` (`el.onclick`), with no return type holding a promise or being `any`, nor a type parameter or `unknown`, but in a type declared in a file E1456 reads (a project's `run<T>(f: () => T): void` or `drop(f: () => unknown)`); the promise is passed on only where the call's own result carries it and that result is read, so a call whose result type holds a promise, itself or as a property, element or tuple member to two levels, is as a statement a floating promise (rule 1); an overload of the callee that declares a listener type at the argument counts as meeting it: `async function given where its promise is dropped`;"
-// k.failures, Floating promises 6 "a call whose type is or includes a promise (a union member, an optional) used as the operand of `!` or `typeof`, the condition of `if`, `while`, `for` or `?:`, an operand of a comparison, or an operand of `&&`, `||` or `??` itself so used, and a binding of one whose every use is such a test: `promise tested, not awaited: const p = f(); if (p) await p`; a promise is read when it is awaited, returned, given to a call's argument, or stored in a binding read so."
+// k.failures, Floating promises 1 "a promise or promise array that is an expression statement's value, or a call there whose result holds one anywhere reading it reaches: a property, element, tuple member, index signature, union member or type argument of `Map`, `Set`, `Record`, `Array` or `ReadonlyArray`, at any depth through aliases and defaults, each type visited once; a function type holds none, since nothing ran, through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere, in a statement E1453 does not report; inside an `await` operand, each comma operand but the last and each `void` operand: `promise not awaited, returned or passed on`;"
+// k.failures, Floating promises 3 "a function returning a promise, an object literal's method among them, given as a call's argument, a JSX attribute's value, an object literal's property or method, an array literal's element, or assigned to a property, where the type it meets is a function type, a union whose members with a call signature are function types (`EventListenerOrEventListenerObject`), or a property named `on…` of a DOM object typed `((ev) => any) | null` (`el.onclick`), with no return type holding a promise or being `any`, nor a type parameter or `unknown`, but in a type declared in a file E1456 reads (a project's `run<T>(f: () => T): void` or `drop(f: () => unknown)`); the promise is passed on only where the call's own result carries it and that result is read, so a call whose result holds a promise (rule 1) is as a statement a floating promise; an overload of the callee that declares a listener type at the argument counts as meeting it: `async function given where its promise is dropped`;"
+// k.failures, Floating promises 6 "a call whose type is or includes a promise (a union member, an optional) used as the operand of `!` or `typeof`, the condition of `if`, `while`, `for` or `?:`, an operand of a comparison, or an operand of `&&`, `||` or `??` itself so used, and a binding of one whose every use is such a test: `promise tested, not awaited: const p = f(); if (p) await p`."
 // Spec: k.failures, clause "With `maybeSave` typed `() => Promise<void> | undefined`, `if (!maybeSave()) use(1)`, `if (maybeSave()) use(1)`, `maybeSave() === undefined && use(1)` and `typeof maybeSave()` are one E1456 each, message `promise tested, not awaited: const p = f(); if (p) await p`, and `const p = maybeSave(); if (p) await p` is none."
 // Spec: k.failures, clause "With `function box<T>(f: () => T): R` declared in `modules/m/box.ts`, `box(async () => {})` as a statement is one E1456 for each `R` of `T`, `{ value: T }`, `T[]`, `[T, number]`, `Promise<T>` and `{ inner: { value: T } }`, and `use(box(async () => {}))` none."
 // Seed 1337 (the properties below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` with `HEAD` of failures-support.ts plus the declarations each case names; `box` is declared in `modules/m/box.ts`.
@@ -25,6 +25,8 @@ const inFn = (body: string, async = true): string =>
 const e1456 = (body: string, async = true) => of(diagsOf([manifest(), file(PATH, inFn(body, async))]), "E1456");
 const TYPES = `export type Box<U> = { value: U }
 export type Dflt<U = Promise<void>> = { value: U }
+export type Tree = { kids: Tree[]; job: Promise<void> }
+export type Index<U> = { [k: string]: U }
 `;
 /** `box(async () => {})` as a statement, or `use(box(async () => {}))`, with `box<T>(f: () => T): R` in `modules/m/box.ts`. */
 const boxed = (r: string, call = "box(async () => {})") =>
@@ -204,26 +206,52 @@ describe("k.failures Floating promises 3: a call whose result holds a promise is
     );
   }
 
-  const BEYOND: readonly string[] = ["{ a: { b: { value: T } } }", "[[[T]]]", "{ a: { b: T[] } }"];
-  for (const r of BEYOND) {
+  const DEEP: readonly string[] = [
+    "{ a: { b: { value: T } } }",
+    "[[[T]]]",
+    "{ a: { b: T[] } }",
+    "{ a: { b: { c: { d: [T] } } } }",
+    "Map<string, T>",
+    "Set<T>",
+    "Record<string, T>",
+    "Map<string, Set<T[]>>",
+    "{ [k: string]: T }",
+    "Index<T>",
+    "ReadonlyArray<T>",
+    "Tree",
+  ];
+  for (const r of DEEP) {
     test(
-      `\`R\` of \`${r}\`, three levels deep, is past rule 3's stated limit of two levels: none (the limit is the spec's)`,
-      () => {
-        expect(boxed(r), r).toEqual([]);
-      },
-      CHECK_CASE_BOUND,
-    );
-  }
-
-  for (const r of ["Map<string, T>", "Set<T>", "Record<string, T>", "() => T"]) {
-    test(
-      `\`R\` of \`${r}\` holds the promise as a type argument or a returned function, where the spec is silent: one E1456 as the Principle states it`,
+      `\`R\` of \`${r}\` holds the promise anywhere reading it reaches (any depth, an index signature, a type argument of \`Map\`, \`Set\`, \`Record\`, \`Array\` or \`ReadonlyArray\`, a recursive type visited once): one E1456 for \`box(async () => {})\` as a statement`,
       () => {
         expect(boxed(r), r).toHaveLength(1);
       },
       CHECK_CASE_BOUND,
     );
   }
+
+  test(
+    "`R` of `() => T`: a function type holds no promise, since nothing ran: none",
+    () => {
+      expect(boxed("() => T")).toEqual([]);
+      expect(boxed("{ run: () => T }")).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "a method returning `this` used as a statement is judged by its receiver: `ns.sort(…)` on an array of numbers is none, on an array of promises one E1456",
+    () => {
+      const run = (decl: string) =>
+        of(
+          diagsOf([manifest(), file(PATH, `${HEAD}${decl}\nexport async function f() {\n  xs.sort(() => 0)\n}\n`)]),
+          "E1456",
+        );
+      expect(run("declare const xs: number[]")).toEqual([]);
+      expect(run("declare const xs: Promise<void>[]")).toHaveLength(1);
+    },
+    CHECK_CASE_BOUND,
+  );
 
   test(
     "`wrap(async () => {})` with `wrap<T>(f: () => T): T` is no E1456 at the callback, and the ignored call is one E1456 at its first character, message `promise not awaited, returned or passed on`",
