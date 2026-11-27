@@ -8,6 +8,7 @@ import { setImmediate } from "node:timers";
 // A task made in a mounted component has the mount's root Boundary above it, which takes the rejection (k.task Failures: the nearest `onError` from the scope up, a `Boundary`'s among them); the cases reach the ctx's report with a scope made where none runs: `scope` called outside any render, after `mount`.
 // ASSUMPTION (spec silent): `console.error` is replaced by a recorder, and "one line" is one call whose only argument is the line.
 // Time: no timers; a macrotask turn is `setImmediate` of node:timers and rejections are settled by hand.
+import "@keel/ctx/sim";
 import { createCtx, observe } from "@keel/ctx";
 import type { CtxEvent } from "@keel/ctx";
 import { scope, task } from "@keel/reactive";
