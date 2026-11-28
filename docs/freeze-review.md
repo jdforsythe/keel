@@ -1,6 +1,6 @@
 # Freeze review (G3)
 
-Each section's clauses are the bullets under its **Conformance** paragraph; k.create-manager has none and no row. Every section has at least one `packages/*/conformance` file whose `// Spec:` header quotes it; the rows of k.persist, k.prove, k.hosting, k.shell and std.shells were audited clause by clause; the others, k.topology, std.db and std.workflows among them, were not. `conformance-covered` requires 0 partial, todo, none, and `keel ledger --diff` raises E1707 for a section at that status with a clause at `none`. Every clause but k.parity's 5 and 6, k.create's 18 and std.db's 2 is cited in a conformance header; `conformance-covered` is the status a section's `status:` line states, and a section whose clauses all have a rung stays `implemented` until that line is raised. Three conformance tests are skipped: `std-i18n/conformance/e2301.test.ts` and the two failing-case tests of `testing/conformance/a11y-e1826-status-inserted.test.ts`. Others skip by machine: seven unless a Postgres 17 service is reachable (`skipIf(!hasPg17)`: one in `std-db/conformance/postgres-watch.test.ts`, six in `std-postgres/conformance`); seven with no non-loopback IPv4 address (`cli/conformance/dev-bind.test.ts`, three in `server/conformance/local-routes-remote-address.test.ts`, and through `ctx.skip` after their loopback half two in `cli/conformance/dev-listen-address.test.ts` and one in `cli/conformance/server-listen-address.test.ts`); one with no IPv6 loopback (`server/conformance/local-routes-answered.test.ts`); one under Node 24 or older (the connection half in `create-app/conformance/create-bin.test.ts`); of the k.e2e-run sandbox cases (`cli/conformance/e2e-sandbox-*.test.ts`, `testing/conformance/e2e-run.test.ts`), thirteen skip as root and two run only as root on Linux.
+Each section's clauses are the bullets under its **Conformance** paragraph; k.create-manager has none and no row. Every section has at least one `packages/*/conformance` file whose `// Spec:` header quotes it; the rows of k.persist, k.prove, k.hosting, k.shell and std.shells were audited clause by clause; the others, k.topology, std.db and std.workflows among them, were not. `conformance-covered` requires 0 partial, todo, none, and `keel ledger --diff` raises E1707 for a section at that status with a clause at `none`. Every clause but k.parity's 5 and 6, k.create's 18, std.db's 2 and k.failures' 8 is cited in a conformance header, k.cli's 16 under k.inspect's id and k.process' and k.fallbacks' under the ids they were written in; `conformance-covered` is the status a section's `status:` line states, and a section whose clauses all have a rung stays `implemented` until that line is raised. Three conformance tests are skipped: `std-i18n/conformance/e2301.test.ts` and the two failing-case tests of `testing/conformance/a11y-e1826-status-inserted.test.ts`. Others skip by machine: seven unless a Postgres 17 service is reachable (`skipIf(!hasPg17)`: one in `std-db/conformance/postgres-watch.test.ts`, six in `std-postgres/conformance`); seven with no non-loopback IPv4 address (`cli/conformance/dev-bind.test.ts`, three in `server/conformance/local-routes-remote-address.test.ts`, and through `ctx.skip` after their loopback half two in `cli/conformance/dev-listen-address.test.ts` and one in `cli/conformance/server-listen-address.test.ts`); one with no IPv6 loopback (`server/conformance/local-routes-answered.test.ts`); one under Node 24 or older (the connection half in `create-app/conformance/create-bin.test.ts`); of the k.e2e-run sandbox cases (`cli/conformance/e2e-sandbox-*.test.ts`, `testing/conformance/e2e-run.test.ts`), thirteen skip as root and two run only as root on Linux.
 
 ## 1. Per section
 
@@ -10,17 +10,17 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.formats | 10 | **conformance-covered** | none |
 | k.reactive | 27 | implemented | none; status not raised |
 | k.store | 26 | implemented | none |
-| k.ctx | 25 | **conformance-covered** | none |
-| k.errors | 19 | implemented | none |
+| k.ctx | 31 | implemented | none; status not raised |
+| k.errors | 10 | implemented | none |
 | k.compiler | 22 | **conformance-covered** | none |
 | k.component | 17 | **conformance-covered** | none |
-| k.runtime | 13 | **conformance-covered** | none |
+| k.runtime | 17 | implemented | none; status not raised |
 | k.ui | 29 | **conformance-covered** | none |
 | k.router | 20 | **conformance-covered** | none |
 | k.prefix | 8 | **conformance-covered** | none |
 | k.head | 11 | **conformance-covered** | none |
 | k.forms | 19 | **conformance-covered** | none |
-| k.server | 19 | **conformance-covered** | none |
+| k.server | 20 | implemented | none; status not raised |
 | k.topology | 25 | **conformance-covered** | none |
 | k.compat | 15 | **conformance-covered** | none |
 | k.api | 15 | **conformance-covered** | none |
@@ -28,9 +28,9 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.check | 23 | implemented | none; status not raised |
 | k.check-cache | 13 | **conformance-covered** | none |
 | k.check-time | 2 | proposed | none |
-| k.cli | 17 | **conformance-covered** | none |
+| k.cli | 19 | implemented | clause 16 is cited under k.inspect's id |
 | k.inspect | 7 | **conformance-covered** | none |
-| k.module | 23 | implemented | none; status not raised |
+| k.module | 25 | implemented | none; status not raised |
 | k.scaffold | 24 | **conformance-covered** | none |
 | k.scaffold-service | 8 | **conformance-covered** | none |
 | k.scaffold-shell | 9 | **conformance-covered** | none |
@@ -41,12 +41,12 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.test-run | 12 | implemented | none; status not raised |
 | k.requests | 4 | **conformance-covered** | none |
 | k.model | 7 | **conformance-covered** | none |
-| k.sim | 14 | **conformance-covered** | none |
+| k.sim | 18 | implemented | none; status not raised |
 | k.drive | 23 | **conformance-covered** | none |
 | k.drive-law | 11 | **conformance-covered** | none |
 | k.ledger | 19 | implemented | none; status not raised |
 | k.sync | 14 | **conformance-covered** | none |
-| k.deploy | 17 | **conformance-covered** | none |
+| k.deploy | 16 | implemented | none; status not raised |
 | k.review | 8 | **conformance-covered** | none |
 | k.escapes | 14 | implemented | none; status not raised |
 | k.bundle | 13 | **conformance-covered** | none |
@@ -60,7 +60,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.privacy | 15 | **conformance-covered** | none |
 | k.privacy-reads | 6 | **conformance-covered** | none |
 | k.evidence | 10 | **conformance-covered** | none |
-| k.aria | 15 | implemented | none; status not raised |
+| k.aria | 16 | implemented | none; status not raised |
 | k.guards | 11 | **conformance-covered** | none |
 | k.persist | 16 | **conformance-covered** | none |
 | k.data | 10 | **conformance-covered** | none |
@@ -70,7 +70,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.claim | 9 | **conformance-covered** | none |
 | k.defaults | 6 | **conformance-covered** | none |
 | k.host | 5 | **conformance-covered** | none |
-| k.leave | 19 | implemented | none; status not raised |
+| k.leave | 16 | implemented | none; status not raised |
 | k.mount | 13 | **conformance-covered** | none |
 | k.owner | 5 | **conformance-covered** | none |
 | k.place | 5 | **conformance-covered** | none |
@@ -88,9 +88,9 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | std.outbox | 14 | **conformance-covered** | none |
 | std.outbox-owner | 6 | **conformance-covered** | not audited clause by clause |
 | std.geo | 5 | **conformance-covered** | none |
-| std.headless | 7 | **conformance-covered** | none |
+| std.headless | 8 | implemented | none; status not raised |
 | std.health | 7 | **conformance-covered** | none |
-| std.i18n | 9 | **conformance-covered** | none |
+| std.i18n | 13 | implemented | none; status not raised |
 | std.jobs | 12 | **conformance-covered** | none |
 | std.live | 15 | **conformance-covered** | none |
 | std.messages | 12 | **conformance-covered** | none |
@@ -105,7 +105,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | std.sessions-served | 3 | **conformance-covered** | none |
 | std.shells | 13 | **conformance-covered** | none |
 | std.statecharts | 10 | **conformance-covered** | none |
-| std.tables | 11 | **conformance-covered** | none |
+| std.tables | 12 | implemented | none; status not raised |
 | std.temporal | 12 | **conformance-covered** | none |
 | std.text | 11 | **conformance-covered** | none |
 | std.timings | 7 | **conformance-covered** | none |
@@ -136,8 +136,8 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | std.channels-limits | 4 | **conformance-covered** | none |
 | std.sessions-redact | 1 | **conformance-covered** | none |
 | k.ledger-items | 15 | implemented | none; status not raised |
-| k.library | 18 | proposed | none |
-| k.library-pack | 5 | implemented | none; status not raised |
+| k.library | 20 | proposed | none |
+| k.library-pack | 6 | implemented | none; status not raised |
 | k.server-deps | 11 | implemented | none; status not raised |
 | k.e2e | 23 | implemented | none; status not raised |
 | k.e2e-page | 26 | implemented | none; status not raised |
@@ -152,7 +152,13 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.shared | 9 | implemented | none; status not raised |
 | k.supervise | 12 | **conformance-covered** | none |
 | std.postgres-errors | 7 | implemented | none; status not raised |
-| **total** | **1865** | 99 of 146 covered | |
+| k.task | 19 | implemented | none; status not raised |
+| k.failures | 11 | implemented | clause 8 (E1452 in `unsafe/` and a library): no test |
+| k.floating | 16 | implemented | none; status not raised |
+| k.fallbacks | 9 | implemented | every clause is cited under k.errors' id until its headers follow |
+| k.process | 11 | implemented | every clause is cited under k.deploy's or k.cli's id until its headers follow |
+| k.library-pages | 5 | implemented | none; status not raised |
+| **total** | **1952** | 90 of 152 covered | |
 
 ## 2. One-way audit (principle 1)
 
@@ -199,7 +205,7 @@ Golden apps: `apps/golden-1` and `apps/golden-2` have converged evals (`evals/re
 
 ## Status
 
-No section is `frozen`. The kernel is provisionally frozen: a kernel change goes through an RFC with an ADR, a conformance update and a migration note, and the `frozen` flip waits until the stdlib stages have exercised the kernel (`tasks/0034-freeze/PLAN.md`). 30 of 137 sections are not `conformance-covered`. `proposed`: k.parity (clauses 5 and 6 at `none`), k.library, k.looks, k.schemes, k.values, k.themes, k.gamut, k.check-time and k.entries. `implemented`: k.create (clause 18 at `none`), k.hosting (clause 10 at `none`); every clause cited: k.reactive, k.module, k.test-run, k.ledger, k.aria, k.leave, k.roles, k.docs, k.a11y-static, k.ledger-items, k.library-pack, k.server-deps, k.e2e, k.e2e-page, k.e2e-run, k.scaffold-needs, k.create-folder, k.design-tokens and std.workflows. Every commit to `spec/` and `packages/*/conformance/` after `e9fc92e26` up to the verified commit, 195 of them (merges aside), carries an RFC (0218, 0241, 0243, 0244, 0246, 0247, 0249) but three: two not a rule change, the status lines of k.a11y-static, k.testing and k.ui, and a k.testing a11y sentence trimmed to its token budget; and one rule change, k.library-pack's library `.gitignore` ignoring `.keel/*.json` but `.keel/ledger.json` (`fbb335c3d`).
+No section is `frozen`. The kernel is provisionally frozen: a kernel change goes through an RFC with an ADR, a conformance update and a migration note, and the `frozen` flip waits until the stdlib stages have exercised the kernel (`tasks/0034-freeze/PLAN.md`). 63 of 153 sections are not `conformance-covered`. `proposed`: k.parity (clauses 5 and 6 at `none`), k.library, k.looks, k.schemes, k.values, k.themes, k.gamut, k.check-time and k.entries. `implemented`: k.create (clause 18 at `none`), k.hosting (clause 10 at `none`); every clause cited: k.reactive, k.module, k.test-run, k.ledger, k.aria, k.leave, k.roles, k.docs, k.a11y-static, k.ledger-items, k.library-pack, k.server-deps, k.e2e, k.e2e-page, k.e2e-run, k.scaffold-needs, k.create-folder, k.design-tokens and std.workflows. Every commit to `spec/` and `packages/*/conformance/` after `e9fc92e26` up to the verified commit, 195 of them (merges aside), carries an RFC (0218, 0241, 0243, 0244, 0246, 0247, 0249) but three: two not a rule change, the status lines of k.a11y-static, k.testing and k.ui, and a k.testing a11y sentence trimmed to its token budget; and one rule change, k.library-pack's library `.gitignore` ignoring `.keel/*.json` but `.keel/ledger.json` (`fbb335c3d`).
 
 subject: spec/ packages/*/conformance/
 verified: e63cb2ed415edb886c59a1117157baa003fda003

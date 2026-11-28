@@ -9,4 +9,4 @@ The user writes four things: schemas for what the data is, transactions for what
 The product is the spec, its conformance suite, and the feedback loop. Runtime implementations are borrowed where mature and replaced only when the spec demands it.
 
 subject: docs/adr/ spec/00-map.md
-verified: e9fc92e26772816eb68ea6f538a771381efc460d
+verified: e22b78014a9a8ce1687b9e9edff29d18c8387ab1
