@@ -1,4 +1,5 @@
 import type { Engine } from "./Engine.ts";
+import { forgetting } from "./forgetting.server.ts";
 import { pgliteEngine } from "./pgliteEngine.server.ts";
 import { pgliteModules } from "./pgliteModules.server.ts";
 
@@ -10,14 +11,16 @@ let shared: Promise<Engine> | undefined;
  */
 export function simEngine(): Promise<Engine> {
   if (shared === undefined) {
-    shared = import("@electric-sql/pglite").then(async ({ PGlite }) =>
-      pgliteEngine(await PGlite.create(await pgliteModules())),
+    const made: Promise<Engine> = forgetting(
+      () =>
+        import("@electric-sql/pglite").then(async ({ PGlite }) =>
+          pgliteEngine(await PGlite.create(await pgliteModules())),
+        ),
+      () => {
+        if (shared === made) shared = undefined;
+      },
     );
-    const made = shared;
-    // A failed start is not kept: the caller gets the rejection, this branch only forgets it.
-    made.then(undefined, () => {
-      if (shared === made) shared = undefined;
-    });
+    shared = made;
   }
   return shared;
 }

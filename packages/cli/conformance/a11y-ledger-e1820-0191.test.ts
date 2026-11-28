@@ -23,7 +23,7 @@ export const routes = manifest(m, {
   },
 });
 `;
-const TOKENS = `import { defineTokens } from "@keel/ui";\nexport const tokens = defineTokens({ color: { fg: "#111111", bg: "#ffffff" } });\n`;
+const TOKENS = `import { defineTokens } from "@keel/ui/tokens";\nexport const tokens = defineTokens({ color: { fg: "#111111", bg: "#ffffff" } });\n`;
 const TOPOLOGY = `export default { api: { modules: ["m"], adapter: "node" } };\n`;
 
 const ENV = ["// @vitest", "environment happy-dom"].join("-");
@@ -54,6 +54,7 @@ const project = (prefix: string, n: 1 | 2, test: string): string => {
   const dir = makeProject(prefix, {
     "tokens.ts": TOKENS,
     "topology.ts": TOPOLOGY,
+    "modules/m/module.ts": `import { module } from "@keel/compiler";\nexport default module({ id: "m", deps: [], capabilities: [], public: { exports: [] } });\n`,
     "modules/m/m.contract.ts": CONTRACT,
     "modules/m/routes.ts": ROUTES.replace("__KEEL_N__", String(n)),
     "modules/m/test/r.test.ts": test,

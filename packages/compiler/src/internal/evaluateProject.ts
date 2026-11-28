@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { s } from "@keel/schema";
 import { build } from "esbuild";
 import { compile } from "../compile.ts";
 import { shippedTokensPlugin } from "../hosting/shippedTokensPlugin.ts";
@@ -9,6 +10,7 @@ import { appLibraries } from "../std/appLibraries.ts";
 import { libraryRel } from "../std/libraryRel.ts";
 import type { RouteEntry } from "../types/RouteEntry.ts";
 import type { StyleUsage } from "../types/StyleUsage.ts";
+import { censusPlugin } from "./censusPlugin.ts";
 import { contractOf } from "./contractOf.ts";
 import { internalFailure } from "./internalFailure.ts";
 
@@ -29,6 +31,8 @@ const isRecord = (x: unknown): x is Readonly<Record<string, unknown>> =>
   typeof x === "object" && x !== null && !Array.isArray(x);
 const isNullableString = (x: unknown): x is string | null => x === null || typeof x === "string";
 
+const Json = s.json();
+
 function isRouteEntry(x: unknown): x is RouteEntry {
   return (
     isRecord(x) &&
@@ -38,8 +42,10 @@ function isRouteEntry(x: unknown): x is RouteEntry {
     isNullableString(x.layout) &&
     typeof x.module === "string" &&
     isNullableString(x.path) &&
-    "params" in x &&
-    "search" in x
+    (x.api === undefined || x.api === true) &&
+    (x.method === undefined || typeof x.method === "string") &&
+    Json.parse(x.params).ok &&
+    Json.parse(x.search).ok
   );
 }
 
@@ -59,25 +65,30 @@ function entrySource(
     "let css = '';",
     "let looks = {};",
     "let schemes = ['light'];",
+    "let themes = [];",
     "const message = (e) => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e));",
     "const coded = (e) => e && typeof e === 'object' && 'code' in e && /^E[0-9]{4}$/.test(String(e.code));",
     // E1209 names the module that started the task: the first stack frame outside node_modules (k.task Where it runs).
     "const where = (e) => { for (const l of String((e && e.stack) || '').split('\\n').slice(1)) { const m = /((?:file:\\/\\/)?\\/[^():]+):(\\d+):(\\d+)\\)?$/.exec(l.trim()); if (m !== null && !m[1].includes('/node_modules/')) return m[1].replace(/^file:\\/\\//, '').replace(process.cwd(), '').replace(/^\\//, '') + ':' + m[2] + ':' + m[3] + ' '; } return ''; };",
-    "const coded2 = (e) => (coded(e) && String(e.code) === 'E1209' ? `E1209 ${where(e)}${message(e)}` : `${e.code} ${message(e)}`);",
+    "const coded2 = (e) => (coded(e) && String(e.code) === 'E1209' ? `E1209 ${where(e)}${message(e)}` : codedText(e));",
+    // A coded error is its code then its message, written once when the message already starts with it (a refusal's).
+    "const codedText = (e) => { const m = message(e); return m.startsWith(`${e.code} `) ? m : `${e.code} ${m}`; };",
     // A diagnostic-shaped error keeps its code; any other throw from the compiler call is an internal failure.
-    "const report = (e) => { if (coded(e)) problems.push(`${e.code} ${message(e)}`); else internal.push(message(e)); };",
+    "const report = (e) => { if (coded(e)) problems.push(codedText(e)); else internal.push(message(e)); };",
   );
   if (tokensFile !== undefined)
     lines.push(
       "let tokens;",
       // The tokens module throwing while it evaluates means tokens.ts is unusable: E1807 unless it carries its own code.
       `try { const m = await import(${q(`./${tokensFile}`)}); tokens = m.tokens ?? m.default; }`,
-      `catch (e) { problems.push(coded(e) ? \`\${e.code} \${message(e)}\` : \`E1807 ${tokensFile} failed to evaluate: \${message(e)}\`); }`,
+      `catch (e) { problems.push(coded(e) ? codedText(e) : \`E1807 ${tokensFile} failed to evaluate: \${message(e)}\`); }`,
       "const fits = (u) => { try { compileStyles({ tokens, usages: [u] }); return true; } catch (e) { report(e); return false; } };",
       `if (tokens === undefined && problems.length === 0) problems.push('E1807 ${tokensFile} exports no tokens');`,
       "else if (tokens !== undefined) {",
       "  if (tokens.look !== null && typeof tokens.look === 'object') looks = tokens.look;",
       "  try { schemes = [...schemesOf(tokens)]; } catch (e) { report(e); }",
+      // The `choice` themes, in `themes` order (k.themes), for the first paint and `appearance(ctx)`.
+      "  if (tokens.themes !== null && typeof tokens.themes === 'object') themes = Object.entries(tokens.themes).filter(([, t]) => t !== null && typeof t === 'object' && (t.when === undefined || t.when === 'choice')).map(([n]) => n);",
       "  try { css = compileStyles({ tokens, usages }).css; }",
       "  catch { try { css = compileStyles({ tokens, usages: usages.filter(fits) }).css; } catch (e) { report(e); } }",
       "}",
@@ -89,7 +100,7 @@ function entrySource(
       "const manifest = async (file, load, contract, loadContract) => {",
       "  if (contract !== undefined) {",
       "    try { await loadContract(); }",
-      "    catch (e) { problems.push(coded(e) ? `${e.code} ${message(e)}` : `E1006 ${contract} failed to evaluate: ${message(e)}`); return {}; }",
+      "    catch (e) { problems.push(coded(e) ? codedText(e) : `E1006 ${contract} failed to evaluate: ${message(e)}`); return {}; }",
       "  }",
       "  let m;",
       "  try { m = await load(); }",
@@ -102,7 +113,7 @@ function entrySource(
     );
   lines.push(
     `const routes = Object.assign({}, ${routesFiles.map(([f, c]) => `await manifest(${q(f)}, () => import(${spec(f)}), ${c === undefined ? "undefined, undefined" : `${q(c)}, () => import(${spec(c)})`})`).join(", ")});`,
-    "export default JSON.stringify({ css, looks, schemes, problems: [...new Set(problems)], internal: [...new Set(internal)], routes });",
+    "export default JSON.stringify({ css, looks, schemes, themes, problems: [...new Set(problems)], internal: [...new Set(internal)], routes });",
   );
   return lines.join("\n");
 }
@@ -128,12 +139,13 @@ export async function evaluateProject(input: {
   css: string;
   looks: Readonly<Record<string, unknown>>;
   schemes: readonly string[];
+  themes: readonly string[];
   routes: Record<string, RouteEntry>;
   problems: string[];
 }> {
   const { root } = input;
   if (input.tokensFile === undefined && input.routesFiles.length === 0)
-    return { css: "", looks: {}, schemes: ["light"], routes: {}, problems: [] };
+    return { css: "", looks: {}, schemes: ["light"], themes: [], routes: {}, problems: [] };
   // The tokens module is imported dynamically (so its throw is catchable), which esbuild treats as optional.
   if (input.tokensFile !== undefined && !fs.existsSync(path.join(root, input.tokensFile)))
     throw new Error(`keel: Could not resolve "./${input.tokensFile}" (tokens file)`);
@@ -167,6 +179,7 @@ export async function evaluateProject(input: {
     loader: { ".css": "empty" },
     plugins: [
       shippedTokensPlugin(root),
+      censusPlugin(),
       {
         name: "keel-jsx",
         setup(b) {
@@ -203,7 +216,7 @@ export async function evaluateProject(input: {
     throw e;
   });
   if (result === undefined)
-    return { css: "", looks: {}, schemes: ["light"], routes: {}, problems: [...new Set(syntax)] };
+    return { css: "", looks: {}, schemes: ["light"], themes: [], routes: {}, problems: [...new Set(syntax)] };
   const text = result.outputFiles[0]?.text ?? "";
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluate-"));
   const file = path.join(dir, "evaluate.mjs");
@@ -232,5 +245,13 @@ export async function evaluateProject(input: {
   }
   const looks = isRecord(json.looks) ? json.looks : {};
   const schemes = Array.isArray(json.schemes) ? json.schemes.filter((x) => x === "light" || x === "dark") : ["light"];
-  return { css: json.css, looks, schemes, routes, problems: json.problems.filter((p) => typeof p === "string") };
+  const themes = Array.isArray(json.themes) ? json.themes.filter((x) => typeof x === "string") : [];
+  return {
+    css: json.css,
+    looks,
+    schemes,
+    themes,
+    routes,
+    problems: json.problems.filter((p) => typeof p === "string"),
+  };
 }

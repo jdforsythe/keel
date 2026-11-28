@@ -12,3 +12,4 @@ export { holdOn } from "./holdOn.ts";
 export { driven } from "./driven.ts";
 export { storageWrites } from "./storageWrites.ts";
 export { clientCtxs } from "./clientCtxs.ts";
+export { onSupervised } from "./onSupervised.ts";

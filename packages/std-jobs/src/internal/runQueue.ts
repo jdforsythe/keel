@@ -1,11 +1,11 @@
 import { stdConfig } from "@keel/compiler/std/stdConfig";
-import type { Ctx } from "@keel/ctx";
-import { type KeelError, type Result, attempt } from "@keel/schema";
+import { type Ctx, supervise } from "@keel/ctx";
 import type { JobTable } from "../JobTable.ts";
 import { JobsConfig } from "../JobsConfig.schema.ts";
 import { chanOf } from "./chanOf.ts";
 import { finish } from "./finish.ts";
 import { idle } from "./idle.ts";
+import { Thrown } from "./Thrown.schema.ts";
 import { runOnce } from "./runOnce.ts";
 import { transact } from "./transact.ts";
 import { wake } from "./wake.ts";
@@ -21,9 +21,8 @@ export async function runQueue(ctx: Ctx, signal: AbortSignal, module: string, ta
   const max = stdConfig(ctx, "@keel/std-jobs", JobsConfig)[module]?.concurrency ?? 1;
   const c = chanOf(ctx.storage, `std.jobs.${module}`);
   const live = new Map<string, AbortController>();
-  // The runs in flight: `run` resolves once each has stopped (`attempt`: none rejects; a failed `finish` leaves the
-  // lease to run out, and the job runs again).
-  const running = new Set<Promise<Result<unknown, KeelError<string, unknown>>>>();
+  // The runs in flight: `run` resolves once each has stopped (supervised: none rejects).
+  const running = new Set<Promise<unknown>>();
   signal.addEventListener("abort", () => {
     for (const a of live.values()) a.abort(signal.reason);
   });
@@ -49,18 +48,23 @@ export async function runQueue(ctx: Ctx, signal: AbortSignal, module: string, ta
       const a = live.get(x.id);
       const j = table[x.job];
       if (a === undefined || signal.aborted) break;
-      const run: Promise<Result<unknown, KeelError<string, unknown>>> = attempt(() =>
-        runOnce(ctx, j, x.input, a).then((code) => {
-          if (signal.aborted) return;
-          live.delete(x.id);
-          return finish(ctx, module, x.id, code, j?.attempts ?? 1).then(() => wake(c));
-        }),
-      );
-      running.add(run);
-      const stopped = (): void => {
+      // Supervised as `jobs.finish` (k.supervise): a failed `finish` is reported and leaves the lease to run out, and
+      // the job runs again. The run leaves `running` once it has stopped.
+      const run: Promise<unknown> = supervise(
+        ctx,
+        "jobs.finish",
+        () =>
+          runOnce(ctx, j, x.input, a).then((code) => {
+            if (signal.aborted) return;
+            live.delete(x.id);
+            return finish(ctx, module, x.id, code, j?.attempts ?? 1).then(() => wake(c));
+          }),
+        Thrown.make({}),
+      ).then((r) => {
         running.delete(run);
-      };
-      run.then(stopped, stopped);
+        return r;
+      });
+      running.add(run);
     }
     await idle(ctx, c, v, live.size >= max ? Number.POSITIVE_INFINITY : next - now, signal);
   }

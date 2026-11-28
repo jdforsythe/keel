@@ -16,16 +16,17 @@ const refusal = (e: unknown): boolean => {
  * production entry and `keel dev`'s server module call it first, ahead of their dynamic imports of `topology.ts`, the
  * routes and the runners, so a `task` started while those modules evaluate throws E1209. Returns the entry's startup
  * catch: an E1209 refusal is one `diag` record through the log (k.deploy, docs/OUTPUT.md Server log), never a stack or
- * the thrown text, and the process exits 1; any other throw is rethrown.
+ * the thrown text, and the process exits 1 (`true`); any other throw is `false`, for `startFailed`.
  */
-export function markServer(): (e: unknown) => void {
+export function markServer(): (e: unknown) => boolean {
   markNoPage();
   return (e) => {
-    if (!refusal(e)) throw e;
+    if (!refusal(e)) return false;
     const format = process.env.KEEL_FORMAT === "json" ? "json" : "compact";
     process.stdout.write(`${diagLine(format, { code: "E1209", message: TASK_WHERE_NO_PAGE })}\n`, () =>
       process.exit(1),
     );
     process.exitCode = 1;
+    return true;
   };
 }

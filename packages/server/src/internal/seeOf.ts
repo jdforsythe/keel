@@ -27,6 +27,8 @@ const MOVED: ReadonlyMap<string, string> = new Map([
   ["E1558", "k.topology"],
   ["E1577", "k.deploy"],
   ["E1594", "k.deploy"],
+  ["E1596", "k.serverlog"],
+  ["E1765", "k.realm"],
 ]);
 
 /**

@@ -1,6 +1,6 @@
 import { type Ctx, observe } from "@keel/ctx";
 import { owner, task } from "@keel/reactive";
-import { raise } from "../unsafe/raise.ts";
+import { defect } from "@keel/schema";
 import type { Outbox } from "./Outbox.type.ts";
 import { configOf } from "./internal/configOf.ts";
 import { flowOf } from "./internal/flowOf.ts";
@@ -17,7 +17,8 @@ import { own } from "./internal/own.ts";
  * It returns nothing: the work is a task of the caller's scope (k.reactive Tasks).
  */
 export function drain(ctx: Ctx, o: Outbox<object>, opts: { readonly owner: string }): void {
-  const sc = owner() ?? raise("E1203: drain() outside a scope");
+  const sc = owner();
+  if (sc === undefined) return defect("drain() outside a scope", { code: "E1203" });
   const c = configOf(o);
   // The caller's scope owns the drain: leaving it aborts the load and the first flush, and a failure reaches its Boundary.
   sc.onDispose(

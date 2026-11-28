@@ -1,16 +1,16 @@
 import type { Ctx } from "@keel/ctx";
 import { task } from "@keel/reactive";
 import { attempt } from "@keel/schema";
-import { tx } from "@keel/store";
-import { afterRejection } from "../../unsafe/afterRejection.ts";
-import { recovering } from "../../unsafe/recovering.ts";
 import type { OutboxResult } from "../OutboxResult.ts";
 import type { Config } from "./Config.ts";
+import { Failed } from "./Failed.schema.ts";
+import { apply } from "./apply.ts";
 import { fault } from "./fault.ts";
 import { field } from "./field.ts";
 import { flowOf } from "./flowOf.ts";
 import { outcomeOf } from "./outcomeOf.ts";
 import { persist } from "./persist.ts";
+import { rewrite } from "./rewrite.ts";
 
 const obj = (x: unknown): object => (typeof x === "object" && x !== null ? x : {});
 /** The entry waits for its owner: the ctx's owner became `""` before its answer. */
@@ -77,102 +77,98 @@ async function loop(ctx: Ctx, c: Config, signal: AbortSignal): Promise<void> {
     f.waits.get(key)?.(out);
     f.waits.delete(key);
   };
-  const put = (key: string, state: string, extra: object, out?: OutboxResult<unknown>): Promise<void> => {
+  // Writes the outbox; false, with `lost` set, when the storage write rejects (with any value, a defect included).
+  const put = async (key: string, state: string, extra: object, out?: OutboxResult<unknown>): Promise<boolean> => {
     const payload: unknown = { key, state, ...extra };
-    void tx(c.settle, payload);
+    apply(c.settle, payload);
     answer = out;
-    return afterRejection(persist(ctx, c), () => {
-      lost = true;
-    });
+    const written = await persist(ctx, c);
+    if (!written.ok) lost = true;
+    return written.ok;
   };
   const stateOf = (key: string) => c.store.get("entries").find((x) => x.key === key)?.state;
   let key = "";
+  // Any other throw ends the flush, leaves the entries as they are and is rethrown once the flush is released.
   try {
-    await recovering(
-      async () => {
-        for (;;) {
-          const who = f.owner;
-          const e = c.store.get("entries").find((x) => x.state === "queued" && x.owner === who && f.held.has(x.key));
-          if (!c.live || f.ended || signal.aborted || !ctx.net.online() || e === undefined || f.paused) break;
-          // An entry whose own write to `ctx.storage` has not settled: wait for it, then look again (it may be `failed`).
-          const writing = c.writes.get(e.key);
-          if (writing !== undefined) {
-            await writing;
-            continue;
-          }
-          key = e.key;
-          answer = undefined;
-          await put(e.key, "sending", {});
-          if (!c.live) break;
-          // A `drain` with another owner may fail the entry at any await: it is posted only while the owner's and `sending`.
-          const mine = (): boolean => f.owner === e.owner && stateOf(e.key) === "sending";
-          const gone = { state: "failed" as const, error: fault(c, "offline.owner") };
-          const away = (): OutboxResult<unknown> => (f.owner === "" && stateOf(e.key) === "sending" ? held : gone);
-          const call = Object.hasOwn(c.api, e.endpoint) ? c.client[e.endpoint] : undefined;
-          const body = { ...obj(field(e.input, "body")), write: { key: e.key, base: e.base, owner: e.owner } };
-          const got = !mine()
-            ? away()
-            : call
-              ? outcomeOf(
-                  await call({ params: field(e.input, "params"), query: field(e.input, "query"), body }, ctx),
-                  f.again === e.key,
-                  gone,
-                  paused,
-                )
-              : {
-                  state: "failed" as const,
-                  error: { code: "api.input" as const, message: e.endpoint, data: { issues: [] } },
-                };
-          // A 2xx answer stands whatever changed in flight: the server committed the write.
-          const out = got?.state === "sent" || mine() ? got : away();
-          f.again = out ? undefined : e.key;
-          if (out === held || out === paused) {
-            await put(e.key, "queued", {});
-            if (out === held) continue;
-            f.paused = true;
-            break;
-          }
-          if (out?.state === "queued") {
-            await put(e.key, "queued", {});
-            if (ctx.net.online() && !f.ended) {
-              const timer = new AbortController();
-              f.timer = timer;
-              const wait = f.delay;
-              // The retry is the outbox's task too: the wait ends at the delay, or at a new flush's abort of `timer`.
-              c.root?.run(() =>
-                task(ctx, async (again) => {
-                  again.addEventListener("abort", () => timer.abort());
-                  // Only the wait's own abort ends it quietly; a clock that throws or rejects fails the task.
-                  await ctx.clock.after(wait, timer.signal).then(
-                    () => loop(ctx, c, again),
-                    (e: unknown) => (timer.signal.aborted ? undefined : Promise.reject(e)),
-                  );
-                }),
+    for (;;) {
+      const who = f.owner;
+      const e = c.store.get("entries").find((x) => x.state === "queued" && x.owner === who && f.held.has(x.key));
+      if (!c.live || f.ended || signal.aborted || !ctx.net.online() || e === undefined || f.paused) break;
+      // An entry whose own write to `ctx.storage` has not settled: wait for it, then look again (it may be `failed`).
+      const writing = c.writes.get(e.key);
+      if (writing !== undefined) {
+        await writing;
+        continue;
+      }
+      key = e.key;
+      answer = undefined;
+      if (!(await put(e.key, "sending", {})) || !c.live) break;
+      // A `drain` with another owner may fail the entry at any await: it is posted only while the owner's and `sending`.
+      const mine = (): boolean => f.owner === e.owner && stateOf(e.key) === "sending";
+      const gone = { state: "failed" as const, error: fault(c, "offline.owner") };
+      const away = (): OutboxResult<unknown> => (f.owner === "" && stateOf(e.key) === "sending" ? held : gone);
+      const call = Object.hasOwn(c.api, e.endpoint) ? c.client[e.endpoint] : undefined;
+      const body = { ...obj(field(e.input, "body")), write: { key: e.key, base: e.base, owner: e.owner } };
+      const got = !mine()
+        ? away()
+        : call
+          ? outcomeOf(
+              await call({ params: field(e.input, "params"), query: field(e.input, "query"), body }, ctx),
+              f.again === e.key,
+              gone,
+              paused,
+            )
+          : {
+              state: "failed" as const,
+              error: { code: "api.input" as const, message: e.endpoint, data: { issues: [] } },
+            };
+      // A 2xx answer stands whatever changed in flight: the server committed the write.
+      const out = got?.state === "sent" || mine() ? got : away();
+      f.again = out ? undefined : e.key;
+      if (out === held || out === paused) {
+        if (!(await put(e.key, "queued", {}))) break;
+        if (out === held) continue;
+        f.paused = true;
+        break;
+      }
+      if (out?.state === "queued") {
+        if (!(await put(e.key, "queued", {}))) break;
+        if (ctx.net.online() && !f.ended) {
+          const timer = new AbortController();
+          f.timer = timer;
+          const wait = f.delay;
+          // The retry is the outbox's task too: the wait ends at the delay, or at a new flush's abort of `timer`, which
+          // is `offline.failed` and ends it quietly; a clock that throws fails the task.
+          c.root?.run(() =>
+            task(ctx, async (again) => {
+              again.addEventListener("abort", () => timer.abort());
+              const waited = await attempt(
+                () => ctx.clock.after(wait, timer.signal),
+                (x) => (x === timer.signal.reason ? Failed.make({}) : undefined),
               );
-            }
-            f.delay = Math.min(f.delay * 2, 60_000);
-            break;
-          }
-          await put(e.key, out?.state ?? "queued", out?.state === "sent" ? {} : { ...out }, out);
-          if (out?.state === "sent") f.held.delete(e.key);
-          if (out) {
-            f.delay = 1000;
-            done(e.key, out);
-          }
+              if (!waited.ok && waited.error.code === "offline.failed") return;
+              await loop(ctx, c, again);
+            }),
+          );
         }
-      },
-      async () => {
-        // Any other throw leaves the entries as they are and is rethrown once the flush is released.
-        if (!lost) return false;
-        // A storage write that rejected: the entry in hand, unless an answer settled it, is failed in memory; the outbox
-        // is written once more (best effort).
-        const error = fault(c, "offline.storage");
-        if (!answer) void tx(c.settle, { key, state: "failed", error });
-        void (await attempt(() => persist(ctx, c)));
-        done(key, answer ?? { state: "failed", error });
-        return true;
-      },
-    );
+        f.delay = Math.min(f.delay * 2, 60_000);
+        break;
+      }
+      if (!(await put(e.key, out?.state ?? "queued", out?.state === "sent" ? {} : { ...out }, out))) break;
+      if (out?.state === "sent") f.held.delete(e.key);
+      if (out) {
+        f.delay = 1000;
+        done(e.key, out);
+      }
+    }
+    if (lost) {
+      // A storage write that rejected: the entry in hand, unless an answer settled it, is failed in memory; the outbox
+      // is written once more (best effort).
+      const error = fault(c, "offline.storage");
+      if (!answer) apply(c.settle, { key, state: "failed", error });
+      await rewrite(ctx, c);
+      done(key, answer ?? { state: "failed", error });
+    }
   } finally {
     f.busy = false;
     for (const [k, go] of f.waits)
