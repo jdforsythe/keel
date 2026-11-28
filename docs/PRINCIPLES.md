@@ -16,4 +16,4 @@ Each principle names its consequence. Reviews cite these by number.
 12. **Tokens are a budget.** Docs, spec, and every tool output are measured in tokens and gated in CI.
 
 subject: docs/adr/ spec/00-map.md
-verified: e9fc92e26772816eb68ea6f538a771381efc460d
+verified: d7a6ff0e4990f4cd4cfce918dbc68d58e03677b7
