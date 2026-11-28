@@ -21,13 +21,16 @@ it("a task that throws while the outbox drains is reported once", async () => {
     lines.push(String(line));
   });
   const ctx = createCtx({ mode: "sim", seed: 1 });
-  const sc = scope(() => {
-    drain(ctx, box, { owner: "" });
-    task(ctx, async () => {
-      await ctx.clock.after(0);
-      throw new Error("x");
-    });
-  });
+  const sc = scope(
+    () => {
+      drain(ctx, box, { owner: "" });
+      task(ctx, async () => {
+        await ctx.clock.after(0);
+        throw new Error("x");
+      });
+    },
+    { detached: true },
+  );
   await settle();
   ctx.clock.advance(1);
   await settle();

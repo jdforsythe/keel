@@ -11,7 +11,6 @@ import { hostIo } from "./internal/hostIo.ts";
 import { refusedRun } from "./internal/refusedRun.ts";
 import { respond } from "./internal/respond.ts";
 import { sniffFormat } from "./internal/sniffFormat.ts";
-import { strayRejections } from "./internal/strayRejections.ts";
 import { taskRefusal } from "./internal/taskRefusal.ts";
 import { taskRefusedRun } from "./internal/taskRefusedRun.ts";
 import { run } from "./run.ts";
@@ -37,7 +36,11 @@ if (dev !== undefined) {
 } else {
   const io = hostIo(serving);
   // A command that evaluates app code holds the process's stray rejections (k.cli Stray rejections).
-  const stray = head === "build" || head === "check" ? strayRejections(cwd) : undefined;
+  // Loaded only then: the form it writes is the compiler's, which no other command loads at start.
+  const stray =
+    head === "build" || head === "check"
+      ? (await import("./internal/strayRejections.ts")).strayRejections(cwd)
+      : undefined;
   // A write a symlink would carry out of the project refuses the edit set: E1357, nothing written (`applyWrites`).
   const r = await run(argv, io).catch((e: unknown) => {
     if (e instanceof WriteRefused) return refusedRun(e.paths, argv, io);
