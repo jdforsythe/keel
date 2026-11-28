@@ -41,8 +41,7 @@ describe("task", () => {
           let outer: Scope | undefined;
           const nest = (level: number): void => {
             const detached = level === 0;
-            const opts =
-              level === handlerAt ? { onError: () => void caught.push(level), detached } : { detached };
+            const opts = level === handlerAt ? { onError: () => void caught.push(level), detached } : { detached };
             const s = scope(() => {
               if (level < depth) nest(level + 1);
               else
@@ -85,13 +84,16 @@ describe("task", () => {
         const gate = new Promise<void>((r) => {
           open = r;
         });
-        const s = scope(() => {
-          task(ctx, async (signal) => {
-            signal.addEventListener("abort", () => order.push("abort"));
-            await gate;
-            order.push("done");
-          });
-        }, { detached: true });
+        const s = scope(
+          () => {
+            task(ctx, async (signal) => {
+              signal.addEventListener("abort", () => order.push("abort"));
+              await gate;
+              order.push("done");
+            });
+          },
+          { detached: true },
+        );
         s.onDispose(() => order.push("hook"));
         if (at === "before") s.dispose();
         await settle();

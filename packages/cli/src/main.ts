@@ -49,9 +49,7 @@ if (dev !== undefined) {
   if (stray !== undefined) await new Promise<void>((settled) => setImmediate(settled));
   const strays = stray?.take() ?? [];
   if (strays.length > 0)
-    process.stdout.write(
-      respond(strays, io, { command: head ?? "keel", format: sniffFormat(argv) }).stdout,
-    );
+    process.stdout.write(respond(strays, io, { command: head ?? "keel", format: sniffFormat(argv) }).stdout);
   // stderr first: the trailer in stdout is the last thing a terminal shows.
   if (r.stderr !== "") process.stderr.write(r.stderr);
   if (r.stdout !== "") process.stdout.write(r.stdout);
