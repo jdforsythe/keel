@@ -22,7 +22,11 @@ export function realGeo(): Geolocator {
                   lon: p.coords.longitude,
                   accuracy: p.coords.accuracy,
                 });
-                resolve(r.ok ? ok(r.value) : err(Unavailable.causedBy(r.error, {}, "reading fails Position")));
+                if (r.ok) return resolve(ok(r.value));
+                switch (r.error.code) {
+                  case "schema.invalid":
+                    return resolve(err(Unavailable.make({}, "reading fails Position")));
+                }
               },
               () => resolve(err(Unavailable.make({}, "geolocation failed"))),
             ),
