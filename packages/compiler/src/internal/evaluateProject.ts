@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { build } from "esbuild";
+import { type BuildOptions, build } from "esbuild";
 import { EvaluateFailure } from "../EvaluateFailure.ts";
 import { compile } from "../compile.ts";
 import { evaluate } from "../evaluate.ts";
@@ -110,7 +110,7 @@ const pair = (line: number, col: number): readonly [number, number] => [line, co
  * other (`placeRefusals`), any other failure `<code> <message>` (E1048 and E1049 name the entry file whose import had
  * not finished, `<code> <file> <message>`). Its message is that one problem line.
  */
-function evaluatorFailure(f: EvaluateFailure, map: () => string | undefined, root: string): Error {
+function evaluatorFailure(f: EvaluateFailure, map: string | undefined, root: string): Error {
   // E1048 and E1049 lie at the file the entry was importing: `<code> <file> <the rest of the message>`.
   const file = f.file;
   if (file !== undefined && f.message.startsWith(file) && f.what === undefined) {
@@ -119,7 +119,7 @@ function evaluatorFailure(f: EvaluateFailure, map: () => string | undefined, roo
   }
   const [line = `${f.code} ${f.message}`] = placeRefusals(
     [{ code: f.code, message: f.message, what: f.what, frames: f.frames }],
-    map,
+    () => map,
     root,
   );
   return Object.assign(new Error(line), { code: f.code });
@@ -272,7 +272,7 @@ export async function evaluateProject(input: {
     throw new Error(`keel: Could not resolve "./${input.tokensFile}" (tokens file)`);
   const syntax: string[] = [];
   const libraries = appLibraries(root);
-  const bundled = build({
+  const options = {
     stdin: {
       contents: entrySource(
         input.tokensFile,
@@ -300,8 +300,8 @@ export async function evaluateProject(input: {
       "import.meta.env": JSON.stringify(SERVER_ENV),
       "import.meta": "__keelMeta",
     },
-    // The map places an E1050 at the refused call's own file and line (`placeRefusals`).
-    sourcemap: "external",
+    // No source map: `sourceMapOf` makes one only for an evaluation whose refusal has frames to place.
+    sourcemap: false,
     sourcesContent: false,
     outfile: path.join(root, "keel-evaluate.mjs"),
     // A literal `import()` is bundled; a computed one becomes the bundle's own `require` (`OBSERVE_BANNER`), never
@@ -367,8 +367,8 @@ export async function evaluateProject(input: {
       },
       importMetaPlugin(),
     ],
-  });
-  const result = await bundled.catch((e: unknown) => {
+  } satisfies BuildOptions;
+  const result = await build(options).catch((e: unknown) => {
     if (input.signal?.aborted === true) throw input.signal.reason;
     if (syntax.length > 0) return undefined;
     throw bundleFailure(e, root);
@@ -395,7 +395,18 @@ export async function evaluateProject(input: {
     ),
   ].sort();
   const js = result.outputFiles.find((f) => f.path.endsWith(".mjs"));
-  const map = (): string | undefined => result.outputFiles.find((f) => f.path.endsWith(".map"))?.text;
+  /**
+   * The bundle's source map, which places an E1050 at the refused call's own file and line (`placeRefusals`): the same
+   * build again with an external map, taken only when its code is the evaluated bundle's byte for byte (a file changed
+   * in between gives none, and the refusal is left unplaced).
+   */
+  const sourceMapOf = async (problems: readonly ProblemRecord[]): Promise<string | undefined> => {
+    if (!problems.some((p) => p.code === "E1050" && p.what !== undefined && (p.frames?.length ?? 0) > 0))
+      return undefined;
+    const again = await build({ ...options, sourcemap: "external" }).catch(() => undefined);
+    const same = again?.outputFiles.find((f) => f.path.endsWith(".mjs"))?.text === js?.text;
+    return same ? again?.outputFiles.find((f) => f.path.endsWith(".map"))?.text : undefined;
+  };
   const text = (js?.text ?? "").replace(UNRESOLVED_MARK, () => JSON.stringify(unresolved));
   // The bundle runs in an evaluator (k.evaluator), alone in a folder of its own; the command answers and records.
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluate-")));
@@ -413,7 +424,12 @@ export async function evaluateProject(input: {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  if (out instanceof EvaluateFailure) throw evaluatorFailure(out, map, root);
+  if (out instanceof EvaluateFailure)
+    throw evaluatorFailure(
+      out,
+      await sourceMapOf([{ code: out.code, message: out.message, what: out.what, frames: out.frames }]),
+      root,
+    );
   const json: unknown = typeof out.default === "string" ? JSON.parse(out.default) : undefined;
   if (
     !isRecord(json) ||
@@ -428,7 +444,9 @@ export async function evaluateProject(input: {
   const routes = routeEntries(json.routes);
   const looks = isRecord(json.looks) ? json.looks : {};
   const schemes = Array.isArray(json.schemes) ? json.schemes.filter((x) => x === "light" || x === "dark") : ["light"];
-  const problems = [...new Set(placeRefusals(json.problems.flatMap(recordOf), map, root))];
+  const records = json.problems.flatMap(recordOf);
+  const map = await sourceMapOf(records);
+  const problems = [...new Set(placeRefusals(records, () => map, root))];
   const observe = (): Observed => {
     const o = asked.observed();
     const links = pathLinks(root, result.metafile, o.reads);
