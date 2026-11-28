@@ -1,6 +1,6 @@
 // Shared helpers for the k.aria, k.values and k.compiler Motion conformance (not a test file). Public API only. Property seed: 1337.
 // Tokens are written through JSON so a fixture type-checks before `Tokens` names the motion groups; when it does, a builder may pass the literals directly.
-import { TokenSchema, defineTokens } from "@keel/ui";
+import { TokenSchema } from "@keel/ui";
 import { brandTokens } from "@keel/ui/brand";
 import { compileStyles } from "@keel/ui/css";
 import { norm } from "./fixtures.ts";
@@ -9,7 +9,7 @@ export const SEED = 1337;
 export type Loose = Readonly<Record<string, unknown>>;
 
 /** `brandTokens` with the `extra` groups merged over it (a group named in `extra` is replaced whole, as a project's own `tokens.ts` would). */
-export const withBrand = (extra: Loose) => defineTokens(JSON.parse(JSON.stringify({ ...brandTokens, ...extra })));
+export const withBrand = (extra: Loose) => JSON.parse(JSON.stringify({ ...brandTokens, ...extra }));
 
 export const issuesOf = (tokens: unknown): { path: (string | number)[]; rule: string }[] | null => {
   const r = TokenSchema.parse(tokens);

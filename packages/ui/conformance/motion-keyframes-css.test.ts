@@ -4,7 +4,7 @@
 // Assumed: the CSS file is `compileStyles(...).css`, as the neighbouring cases read it; `@keyframes k-rise` holds `from{...}` as written; "both reduced blocks" are the `@media (prefers-reduced-motion: reduce)` block and the `:root[data-k-motion="reduce"]` rule.
 // The `view` group's CSS is read from the same file; the pseudo-element selectors are `::view-transition-old(root)` and `::view-transition-new(root)`.
 import fc from "fast-check";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { SEED, css, declares, rulesOf } from "./motion-support.ts";
 
 const KF = {
@@ -20,7 +20,10 @@ const inReduced = (c: string, decl: string): boolean =>
   rulesOf(c, () => true).some((r) => r.within.some(MQ) && r.body.split(";").includes(decl));
 
 describe("k.compiler Motion CSS: keyframes and motion tokens", () => {
-  const { css: c } = css(KF);
+  let c = "";
+  beforeEach(() => {
+    c = css(KF).css;
+  });
 
   test("holds `@keyframes k-rise` whose `from` declares `opacity:var(--k-opacity-0)` and `translate:var(--k-shift-down)`", () => {
     const m = /@keyframes k-rise\{from\{([^}]*)\}/.exec(c);

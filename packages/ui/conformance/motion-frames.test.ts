@@ -16,7 +16,7 @@ describe("k.ctx Motion: frames(ctx, step) under a sim ctx", () => {
     const dts: number[] = [];
     const s = scope(
       () => {
-        frames(ctx, (dt) => {
+        frames(ctx, (dt: number) => {
           dts.push(dt);
         });
       },
