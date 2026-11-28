@@ -57,6 +57,12 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D38: E1577's message is k.serverlog's, `uncaught <exception|rejection> in work of route <id>: ` then the form. Process lives in k.deploy with that form; k.deploy's and k.cli's clauses quote the message's start.
 - D39: the production entry's startup catch hands an E1209 refusal (in the thrown value or its `cause` chain) to `markServer`'s one record and any other throw to `startFailed` (k.deploy Refusals at start).
 - D40: k.deploy and k.cli read `implemented` while this RFC's clauses wait for their rungs; the ledger raises them.
+- D41 (build): E1453's failure rule judges bindings and patterns, not parameters: a `Result` handed to a function is sink 4 for its caller (D26), judged no further.
+- D42: the simulation's slot is the realm's, keyed by the global object, so every copy of `@keel/ctx` reads it. `keelConfig` evaluates `@keel/ctx/sim` before each package test file, as `keel test`'s setup does in an app; `@keel/ctx`'s own config runs `sim-entry.test.ts` in a project without it.
+- D43: a kernel package's own bindings (`text`, `cond`, `list`, `match`, a part's state, a form's) use `kernelEffect` and are no page work; the compiler's `data-k` marks what they need. Only app and library `effect` and `task` calls record page work.
+- D44: E1259 at check judges each component a `manifest(` call binds by name whose own body calls `effect` or `task` and whose every `return` gives no element: `null`, `undefined`, a primitive literal, or none.
+- D45: a request's E1209 refusal is logged with its fixed text, the one thrown value whose text holds no value of the request.
+- D46: a command's stray E1577 is located at the rejection's top app frame; `keel build`'s `pageWork` counts the files that import `effect` or `task` from `@keel/reactive` and call them.
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
 
