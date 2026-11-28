@@ -6,7 +6,8 @@
 | k.store | stores, transactions, ids and invariants, view stores, log meta and limit |
 | k.ctx | `ctx` capabilities: clock, random, net, and `observe` for kernel events |
 | k.owner | who creates and ends a ctx, `createCtx` with a signal |
-| k.errors | `Result` values for expected failures, error boundaries, the three layers |
+| k.errors | `Result` values, throws and catches, the three layers |
+| k.fallbacks | `Boundary`, its fallback and `data.at`, `Handler` |
 | k.failures | every failure read or reported: the layers, sinks, reading, E1453 |
 | k.floating | the floating-promise forms `keel check` reports, E1456 |
 | k.attempt | `attempt(fn, expect)`, `err`, causes, throwing built-ins, E1457, E1458 |

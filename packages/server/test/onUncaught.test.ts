@@ -1,4 +1,4 @@
-// onUncaught (k.deploy Process): the two process listeners write one E1577 `diag` each and call `then` with the kind, the route of the request the
+// onUncaught (k.process): the two process listeners write one E1577 `diag` each and call `then` with the kind, the route of the request the
 // failing work ran in, `-` outside one, the thrown text only with `dev`, scrubbed of the request's values; the listeners
 // are installed once per process, and a second copy of the module takes the first copy's place. Each case loads a fresh copy of the module so the once-flag starts unset, and calls
 // the listeners it added directly (emitting the process event would reach the test runner's own handlers).
@@ -176,7 +176,7 @@ describe("onUncaught", () => {
       kind: "diag",
       code: "E1577",
       message: expect.stringMatching(/^uncaught exception in work of route -: Error #[0-9a-f]{8} at src\/app\.ts:3$/),
-      see: "k.deploy",
+      see: "k.process",
       frames: ["src/app.ts:3:4"],
     });
   });

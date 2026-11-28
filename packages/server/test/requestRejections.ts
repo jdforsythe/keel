@@ -1,4 +1,4 @@
-// The app and process harness of requestRejections.test.ts and requestRejections.property.test.ts (k.deploy Process,
+// The app and process harness of requestRejections.test.ts and requestRejections.property.test.ts (k.process,
 // k.server Log): an app whose loader, action, guard, API route, live stream and component each fail at a chosen point
 // of the request's life, a recorder in place of the process's `uncaughtException` and `unhandledRejection` listeners
 // that hands each event to the production entry's own listeners (`onUncaught`, with a counting `then` in place of the
@@ -67,7 +67,7 @@ export function processSide() {
   let stops = 0;
   let rejections = 0;
   const before = new Map(EVENTS.map((e) => [e, listenersOf(e)]));
-  // The production entry drains on an exception and counts a rejection (k.deploy Process): `stops` and `rejections`.
+  // The production entry drains on an exception and counts a rejection (k.process): `stops` and `rejections`.
   onUncaught(
     { format: "json", write: (l) => void records.push(l) },
     "/srv/app/artifacts",

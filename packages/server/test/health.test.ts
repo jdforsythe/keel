@@ -1,4 +1,4 @@
-// health (k.deploy Health): the probe's answer by method and mark; any other path is not answered. Seed 1337.
+// health (k.process Health): the probe's answer by method and mark; any other path is not answered. Seed 1337.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { health } from "../src/internal/health.ts";

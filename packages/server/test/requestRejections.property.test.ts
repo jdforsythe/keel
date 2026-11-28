@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// k.deploy Process, k.server Log: wherever in a request's life a failure lands (its loader, action, guard, API route,
+// k.process, k.server Log: wherever in a request's life a failure lands (its loader, action, guard, API route,
 // live stream or component's render; before any await, after some microtasks, or after a timer), an awaited one fails only that
 // request and reaches no process listener, and a floating one is exactly one E1577 `unhandledRejection` record naming
 // the route it ran in, with no thrown text, counted with no drain; either way the request
@@ -52,7 +52,7 @@ describe("a failure at an arbitrary point of a request's life", () => {
                   `^uncaught rejection in work of route ${FLOATING[target].replace(".", "\\.")}: Error #[0-9a-f]{8}`,
                 ),
               ),
-              see: "k.deploy",
+              see: "k.process",
               frames: [],
             },
           ]);

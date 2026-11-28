@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Property seed: 1337. k.errors Boundaries: the root fallback holds `keel.unexpected`, or with `mode: 'dev'` the message.
+// Property seed: 1337. k.fallbacks Boundaries: the root fallback holds `keel.unexpected`, or with `mode: 'dev'` the message.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { rootFallback } from "../src/internal/rootFallback.ts";

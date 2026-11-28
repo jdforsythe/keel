@@ -83,7 +83,7 @@ export function serverEntryCode(
     `await start({ topology, origins: ${JSON.stringify(origins)}, deployable: ${JSON.stringify(name)}, routes: routeTable(${routes.join(", ")}), runners: { ${runners.join(", ")} }${open}${id}, dir: import.meta.dirname });`,
   );
   // A throw while the modules are evaluated, before `start` runs: a task one started is one E1209 record (k.task Where
-  // it runs); anything else goes to `startFailed` (k.deploy Refusals at start). The app's imports go inside the `try`.
+  // it runs); anything else goes to `startFailed` (k.process Refusals at start). The app's imports go inside the `try`.
   const at = lines.findIndex((l) => l.startsWith("process.env.KEEL_APP_DIR"));
   const head = [...lines.slice(0, at), `import { startFailed } from ${FAILED};`, ...lines.slice(at, at + 1)];
   const body = lines.slice(at + 1);

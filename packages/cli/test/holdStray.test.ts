@@ -1,4 +1,4 @@
-// k.cli Stray rejections: each rejection no code handled is one E1577 record, though the command evaluates the same
+// k.process Stray rejections: each rejection no code handled is one E1577 record, though the command evaluates the same
 // app code in several steps and processes.
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,9 +7,9 @@ import { holdStray } from "../src/internal/holdStray.ts";
 import { makeDiag } from "../src/internal/makeDiag.ts";
 
 const M = "uncaught rejection in work of route -: Error #9f2995b8";
-const bare = (message = M) => makeDiag("E1577", message, { see: "k.deploy" });
+const bare = (message = M) => makeDiag("E1577", message, { see: "k.process" });
 const at = (line: number, message = M) =>
-  makeDiag("E1577", message, { path: "modules/app/boot.ts", line, col: 20, see: "k.deploy" });
+  makeDiag("E1577", message, { path: "modules/app/boot.ts", line, col: 20, see: "k.process" });
 
 afterEach(() => {
   heldStrays.splice(0);

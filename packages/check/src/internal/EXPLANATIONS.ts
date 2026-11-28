@@ -1119,7 +1119,7 @@ const ROWS: readonly Row[] = [
     "an uncaught exception or unhandled rejection in a served process",
     "Production serves on after a rejection; after an exception it drains for at most 10 s and exits 1 for a supervisor to restart. Dev keeps serving. A keel command that evaluates app code writes one record per rejection and exits 1.",
     "await the promise or hand the work to its owner; catch the error where it is thrown",
-    "k.deploy",
+    "k.process",
   ],
   [
     "E1578",
@@ -1233,7 +1233,7 @@ const ROWS: readonly Row[] = [
     "an instance marked unhealthy after 100 uncaught rejections",
     "server.mjs counts rejections nothing awaited since it started. At the 100th it writes this once and /__keel/health answers 503, so an orchestrator replaces the instance; it keeps serving and nothing is configurable.",
     "find each E1577 record's route and await the promise there",
-    "k.deploy",
+    "k.process",
   ],
   [
     "E1601",

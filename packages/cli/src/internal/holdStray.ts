@@ -5,7 +5,7 @@ const located = (d: Diag): boolean => d.path !== undefined;
 const sameSite = (a: Diag, b: Diag): boolean => a.path === b.path && a.line === b.line && a.col === b.col;
 
 /**
- * Hold one stray rejection's E1577 record (k.cli Stray rejections). A command evaluates the same app code more than
+ * Hold one stray rejection's E1577 record (k.process Stray rejections). A command evaluates the same app code more than
  * once (the routes, the surface, each Vite build), so the same rejection arrives once per evaluation, located where
  * the evaluation keeps the app's paths and unlocated where it runs a bundle. It is one rejection: a record with the
  * same message as one held is dropped, unless it is located and the held one is not, which it then replaces, or it is

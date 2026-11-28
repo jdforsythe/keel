@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Property seed: 1337. k.errors Boundaries: throws from app-level effect/computed (via k.reactive scope onError),
+// Property seed: 1337. k.fallbacks Boundaries: throws from app-level effect/computed (via k.reactive scope onError),
 // and the app root's default Boundary installed by mount.
 import { computed, effect } from "@keel/reactive";
 import * as fc from "fast-check";

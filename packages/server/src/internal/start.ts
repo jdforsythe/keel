@@ -33,9 +33,9 @@ const line = (text: string): void => {
  * `KEEL_DATABASE_URL` when given (k.deploy Storage; a std.db E2152 or E2153 prints that diag and exits 1), and on
  * SIGTERM or SIGINT stops listening, awaits `close()`, then the driver's `close()`, and exits 0, or 1 when either rejects (nothing is printed);
  * a second signal during shutdown does nothing. A coded refusal before it listens (E1596, E1552, E1555, E1560, E1765)
- * prints one `diag` with its own code, message and `see` and exits 1, with no E1577 (k.deploy Refusals at start). Every
+ * prints one `diag` with its own code, message and `see` and exits 1, with no E1577 (k.process Refusals at start). Every
  * `uncaughtException` and `unhandledRejection` prints one E1577 `diag`, with the scrubbed thrown text only inside the
- * `KEEL_LOG_THROWN` window (`onUncaught`, k.deploy Process). The first exception then stops listening, lets requests in
+ * `KEEL_LOG_THROWN` window (`onUncaught`, k.process). The first exception then stops listening, lets requests in
  * flight finish for at most 10,000 ms, awaits `close()` and the driver's `close()`, and exits 1; a later one prints its
  * record only. A rejection is counted and the process serves on; the 100th since start prints one E1594 and marks the
  * instance unhealthy until it exits. `/__keel/health` (`health`) is answered before `app.fetch`.
@@ -125,7 +125,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
   try {
     await serveIt();
   } catch (e) {
-    // A coded refusal before the server listens is Keel's own text (k.deploy Refusals at start).
+    // A coded refusal before the server listens is Keel's own text (k.process Refusals at start).
     if (!isRefusal(e) || live.server?.listening === true) throw e;
     line(refusedLine(format, e));
     process.exit(1);
@@ -232,7 +232,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
       });
     });
     // Only an error before the server listens is the bind failure. A start refusal echoes no environment value and
-    // names the port by its key, never its number (k.deploy Refusals at start).
+    // names the port by its key, never its number (k.process Refusals at start).
     srv.on("error", (e) => {
       if (srv.listening) return;
       const why = "code" in e ? e.code : "error";

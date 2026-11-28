@@ -15,7 +15,7 @@ const PROBE = JSON.stringify([
  * `deploy/<name>/Dockerfile` of a `node` deployable (k.deploy Deploy files): the built `dist/<name>/` only, run as user
  * `node`, port 8080. `'file'` storage: volume `/data`, owned by `node`, and `--localstorage-file=/data/storage`;
  * `'sqlite'`: that volume and no storage flag; `'postgres'`: no volume. A `HEALTHCHECK` runs `node` to `GET`
- * `/__keel/health` on `PORT` every 30 s: unhealthy on any answer but 200, or none within 5 s (k.deploy Health). The build context is the project root after `keel build`.
+ * `/__keel/health` on `PORT` every 30 s: unhealthy on any answer but 200, or none within 5 s (k.process Health). The build context is the project root after `keel build`.
  */
 export function dockerfile(name: string, storage: "file" | "sqlite" | "postgres" = "file"): string {
   const volume = storage !== "postgres";

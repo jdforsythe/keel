@@ -1,4 +1,4 @@
-// startFailed (k.deploy Refusals at start, k.serverlog Thrown values): a throw while the entry's modules are evaluated
+// startFailed (k.process Refusals at start, k.serverlog Thrown values): a throw while the entry's modules are evaluated
 // is one E1577 record, holding the scrubbed text while the KEEL_LOG_THROWN window is open at the throw, as a later
 // throw's does. The system time is fixed (2026-11-27T12:00:00Z), so the real ctx clock reads it.
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -4,7 +4,7 @@ import { refusedLine } from "./refusedLine.ts";
 /**
  * What the production entry does with a throw while its modules are evaluated, before `start` runs (k.deploy
  * Refusals at start): a coded refusal (E1765 among them) is its one `diag` and exit 1; any other value is an uncaught
- * throw, one E1577 record by k.deploy Process (`onUncaught`), then exit 1, holding the scrubbed text while the
+ * throw, one E1577 record by k.process (`onUncaught`), then exit 1, holding the scrubbed text while the
  * `KEEL_LOG_THROWN` window is open at the throw (`logThrownOpen`), as a later throw's does. It reads the refusal guard
  * alone, so a refusal the census raises while `@keel/schema` is evaluated is still read.
  */

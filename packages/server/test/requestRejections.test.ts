@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// k.deploy Process, k.server Log, k.privacy Server log: a failure the server awaits (a loader, an action, a guard, an
+// k.process, k.server Log, k.privacy Server log: a failure the server awaits (a loader, an action, a guard, an
 // API route, a live stream in flight, a component's render) fails that request (500, or the stream's error event and
 // its close), reaches neither process listener, logs no `.pii()` input of the request, and the next request answers 200. A floating
 // rejection nobody awaits (a library's component or loader) is the process's `unhandledRejection`: the production
@@ -76,7 +76,7 @@ describe("a floating rejection nobody awaits", () => {
           message: expect.stringMatching(
             new RegExp(`^uncaught rejection in work of route ${route.replace(".", "\\.")}: Error #[0-9a-f]{8}`),
           ),
-          see: "k.deploy",
+          see: "k.process",
           frames: [],
         },
       ]);
@@ -94,7 +94,7 @@ describe("a floating rejection nobody awaits", () => {
         kind: "diag",
         code: "E1577",
         message: expect.stringMatching(/^uncaught rejection in work of route -: Error #[0-9a-f]{8}/),
-        see: "k.deploy",
+        see: "k.process",
         frames: [],
       },
     ]);

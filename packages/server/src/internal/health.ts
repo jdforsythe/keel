@@ -7,7 +7,7 @@ const HEADERS = {
 } as const;
 
 /**
- * The answer to `/__keel/health` (k.deploy Health), or `undefined` for any other path: `GET` 200 `{"status":"ok"}`
+ * The answer to `/__keel/health` (k.process Health), or `undefined` for any other path: `GET` 200 `{"status":"ok"}`
  * while healthy, 503 `{"status":"unhealthy"}` once marked; `HEAD` the same status and headers with no body; another
  * method 405 with `allow: GET, HEAD`. The production entry answers it before `app.fetch`, so it meets no route, guard,
  * identity source or same-site check, and writes no `req` record.

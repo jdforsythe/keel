@@ -7,7 +7,7 @@ status: implemented
 
 **Text.** No widget holds copy: each string a person sees or hears is a prop (`label`, an option's `text`, `title`, `dismiss`) or a slot's output, so it comes from a message set (std.messages). A widget with a name takes `label` (written as `aria-label`) or `labelledBy` (an element id), exactly one.
 
-**Values and state.** Values are the app's: a widget reads them through a function (`selected`, `text`, `items`) and reports a change through a callback (`onChange`, `onSelect`, `onDismiss`, `onInput`), each a `Handler` (k.errors) whose result the widget returns to the click or key that called it (k.aria `onKey`), so they live in a store, a form field, a signal or the route's search. Interaction state is a chart instance (std.statecharts `instance`) keyed by the widget's `id`, created in its scope:
+**Values and state.** Values are the app's: a widget reads them through a function (`selected`, `text`, `items`) and reports a change through a callback (`onChange`, `onSelect`, `onDismiss`, `onInput`), each a `Handler` (k.fallbacks) whose result the widget returns to the click or key that called it (k.aria `onKey`), so they live in a store, a form field, a signal or the route's search. Interaction state is a chart instance (std.statecharts `instance`) keyed by the widget's `id`, created in its scope:
 
 | chart (id) | states | data | events |
 | --- | --- | --- | --- |

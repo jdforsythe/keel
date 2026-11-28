@@ -63,7 +63,7 @@ export async function hostBuild(
       // A rejection the Vite process's evaluation left is the command's stray rejection, held once (k.cli).
       for (const n of notes) {
         const d = n.startsWith("E1577 ") ? noteDiag(n) : undefined;
-        if (d !== undefined) holdStray({ ...d, see: "k.deploy" });
+        if (d !== undefined) holdStray({ ...d, see: "k.process" });
       }
       sort(notes.filter((n) => !n.startsWith("E1577 ") && !reported.some((f) => n.startsWith(`E1006 ${f} `))));
       if (b !== undefined && b.code !== 0) {

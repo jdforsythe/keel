@@ -35,7 +35,7 @@ if (dev !== undefined) {
   }
 } else {
   const io = hostIo(serving);
-  // A command that evaluates app code holds the process's stray rejections (k.cli Stray rejections).
+  // A command that evaluates app code holds the process's stray rejections (k.process Stray rejections).
   // Loaded only then: the form it writes is the compiler's, which no other command loads at start.
   const stray =
     head === "build" || head === "check"

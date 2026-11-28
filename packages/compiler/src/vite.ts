@@ -340,7 +340,7 @@ export default function (): {
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
 } {
   // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
-  // rejection it leaves is the command's E1577 line (k.cli Stray rejections).
+  // rejection it leaves is the command's E1577 line (k.process Stray rejections).
   if (process.env.KEEL_NO_PAGE === "1") {
     markNoPage();
     holdStrays();

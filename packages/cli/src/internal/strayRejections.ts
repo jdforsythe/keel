@@ -20,7 +20,7 @@ function framesOf(e: unknown, cwd: string): string[] {
 }
 
 /**
- * The process's `unhandledRejection` while a `keel` command evaluates app code (k.cli Stray rejections): each
+ * The process's `unhandledRejection` while a `keel` command evaluates app code (k.process Stray rejections): each
  * rejection no code handled is one E1577 record, `uncaught rejection in work of route -: ` then the value's form
  * (`strayForm`), at its top app frame under `cwd` in the source as written, with no thrown text, held with those of the command's Vite
  * processes (`holdStray`). `take` stops listening and gives the records.
@@ -32,10 +32,10 @@ export function strayRejections(cwd: string): { take(): OutRecord[] } {
       const top = /^(.*):(\d+):(\d+)$/.exec(framesOf(e, cwd)[0] ?? "");
       const at = top === null ? {} : { path: top[1], line: Number(top[2]), col: Number(top[3]) };
       holdStray(
-        makeDiag("E1577", `uncaught rejection in work of route -: ${strayForm(e)}`, { ...at, see: "k.deploy" }),
+        makeDiag("E1577", `uncaught rejection in work of route -: ${strayForm(e)}`, { ...at, see: "k.process" }),
       );
     } catch {
-      holdStray(makeDiag("E1577", "uncaught rejection in work of route -: value", { see: "k.deploy" }));
+      holdStray(makeDiag("E1577", "uncaught rejection in work of route -: value", { see: "k.process" }));
     }
   };
   // Node maps each frame through the evaluated module's inline source map, so the record names the source line.

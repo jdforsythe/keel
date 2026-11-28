@@ -6,7 +6,7 @@ status: implemented
 **Sinks.** A carrier is a value that may hold a failure: a promise (its rejection), a `Result` or a promise of one (its `err`), an `error` event. Through its type pass, check follows each carrier app code makes to one of four sinks:
 1. taken: a promise awaited (`await`, `for await`); a `Result` whose failure is read (Taking a failure);
 2. returned, to a caller the same rule then judges;
-3. given to an owner that reports: a `task` (k.task), a `Handler` (k.errors Handlers), a `resource`, or a loader, action, guard or runner the kernel awaits;
+3. given to an owner that reports: a `task` (k.task), a `Handler` (k.fallbacks Handlers), a `resource`, or a loader, action, guard or runner the kernel awaits;
 4. given to other code: a call's argument, or a binding, property or element something reads. Check follows it no further, whatever the parameter's type (`unknown`, a type parameter, a promise): that code holds it. A promise it lets go still rejects into Run time, and a handler it attaches is judged where it is written. So no list of allowed callees exists, and a library declares nothing to be handed a promise.
 A carrier that reaches no sink is discarded. A promise is E1456, in the forms k.floating lists. A `Result` is E1453: one that is a statement's value or an unread binding's initializer (`Result discarded: narrow on r.ok and handle r.error`); one a function returns where the type it meets drops the return value, as k.floating 3 reads that type, a `Handler` aside (at the function, `Result returned where it is dropped`); and one whose failure nothing reads.
 
@@ -19,14 +19,14 @@ A carrier that reaches no sink is discarded. A promise is E1456, in the forms k.
 - an `onError` or observer given by name is judged by its declaration in a file E1456 reads, else counted as reading.
 A `catch` clause, a rejection handler (`.catch(g)`, `.then(f, g)`), `Promise.allSettled` and `Promise.any` take a rejection where no reading rule reaches, so each is refused whole: E1452 (k.errors), `unsafe` ranges included. `attempt` is the one catch, and what it gives is a `Result`. A `Boundary` reports what it catches (k.ctx `error`) whatever its fallback shows.
 
-**Owners' results.** A failed `Result` given to an owner is a failure the owner reports as `keel.unexpected` with the error's `code` as its message: a `Handler`'s return (k.errors Handlers) and the value a task's work resolves to (k.task Failures).
+**Owners' results.** A failed `Result` given to an owner is a failure the owner reports as `keel.unexpected` with the error's `code` as its message: a `Handler`'s return (k.fallbacks Handlers) and the value a task's work resolves to (k.task Failures).
 
-**Fixes.** No fix check offers writes a failure nothing reads, and none is offered whose result does not compile; the fixes of E1451 and E1452 are k.fixes'. Cleanup that leaves the failure alone is `try`/`finally` (k.errors). State put back on a failure is `if (!r.ok) { undo(); return r }`.
+**Fixes.** No fix check offers writes a failure nothing reads, and none is offered whose result does not compile; the fixes of a `throw` and a `catch` are k.fixes'. Cleanup that leaves the failure alone is `try`/`finally` (k.errors). State put back on a failure is `if (!r.ok) { undo(); return r }`.
 
 **Run time.** A rejection is handled at run time when a rejection handler is attached to its promise by the time the platform looks: an `await`'s, a combinator's, an owner's. Every other rejection is reported once, whatever check saw:
 - on a page, the browser reports it, and `mount` and `resume` give it to their ctx's observers (k.runtime Rejections);
-- on a server, E1577 and the health count (k.deploy Process); under `keel dev`, E1577 with the thrown text;
-- in a `keel` command that evaluates app code, one E1577 record and exit 1 (k.cli Stray rejections); in a test, T0001 (k.test-run).
+- on a server, E1577 and the health count (k.process); under `keel dev`, E1577 with the thrown text;
+- in a `keel` command that evaluates app code, one E1577 record and exit 1 (k.process Stray rejections); in a test, T0001 (k.test-run).
 The run time sees neither a handler that swallows nor a failure carried as a value. Those two are what check must refuse, and Taking a failure, E1452 and E1453 are where it does.
 
 **Not held.**

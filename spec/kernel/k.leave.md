@@ -1,7 +1,7 @@
 # k.leave: What a request leaves
 status: implemented
 
-What a request `createApp` serves (k.server) leaves in its document, in process-wide state and in the process after its response; a failure of work no request awaits: k.deploy Process.
+What a request `createApp` serves (k.server) leaves in its document, in process-wide state and in the process after its response; a failure of work no request awaits: k.process.
 
 **Snapshots.** `#k-state` `stores` holds a request store's snapshot only when an island needs it to resume: it was created, looked up through `stores()` or read (`get`, `select`, `snapshot`, `log`, `head`) while an island root level's component rendered on the server (k.runtime). A store only a guard, loader, action or static level touched is not in it, nor a factory store. With no island, `stores` is `{}`. `#k-state` is no k.privacy sink: a snapshot holds state and log as they are, `.pii()` values included; E1107 checks them. No `s.secret` value reaches a snapshot: a state schema holding one throws E1303, and a snapshot folds every log entry up to the last secret payload (k.store).
 

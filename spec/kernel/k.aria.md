@@ -28,8 +28,8 @@ status: implemented
 
 **Behavior.**
 - `focus: boolean`, reactive: when it turns from false to true it is focused after the commit. Never at first render or resume.
-- `onKey(key: KeyInput) => boolean | Promise<void>` runs on a delegated `keydown` (k.runtime). `KeyInput` is `{ key, shift, alt, mod }`: `key` the DOM `key`, `mod` Ctrl or Meta. True or a promise prevents the default and stops propagation, decided as the event dispatches; the part's Boundary takes the promise's rejection, as a handler's (k.errors). A key that starts async work, an activation calling an app's `Handler`, returns that call's promise, else `true`.
-- `onClick`, `onFocus`, `onBlur` (bound directly, k.runtime); `onInput(value: string)` on `combobox`; each a `Handler` (k.errors).
+- `onKey(key: KeyInput) => boolean | Promise<void>` runs on a delegated `keydown` (k.runtime). `KeyInput` is `{ key, shift, alt, mod }`: `key` the DOM `key`, `mod` Ctrl or Meta. True or a promise prevents the default and stops propagation, decided as the event dispatches; the part's Boundary takes the promise's rejection, as a handler's (k.fallbacks). A key that starts async work, an activation calling an app's `Handler`, returns that call's promise, else `true`.
+- `onClick`, `onFocus`, `onBlur` (bound directly, k.runtime); `onInput(value: string)` on `combobox`; each a `Handler` (k.fallbacks).
 - On `option`, `menuitem` and `menuitemcheckbox`, `mousedown` is prevented, so a click leaves focus where it was.
 - When `activeDescendant` changes, the element it names gets `data-k-highlighted` (the previous one loses it) and is scrolled into view (`block: 'nearest'`).
 - `dialog`, `alertdialog`: `open` true calls `showModal()` after the commit and focuses the first descendant that is a `button`, `input`, `select`, `textarea`, `a[href]` or `tabindex="0"`, else the dialog (`tabindex="-1"`). `open` false, or removal while open, closes it and focuses the element `returnFocus` names, else the one focused at open, else `main`. A close request (`cancel`) is prevented and calls `onDismiss`; a platform `close` while `open` is true calls it too.

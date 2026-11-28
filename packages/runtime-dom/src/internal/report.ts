@@ -4,7 +4,7 @@ import type { Owner } from "./Owner.ts";
 /**
  * Route an unexpected throw to the nearest Boundary; rethrow when there is none. Once `owner` is gone (a handler's
  * promise rejecting after its Boundary is disposed) it is one ctx `error` event, as the router reports a rejection,
- * with no fallback (k.errors Boundaries, k.ctx Reports).
+ * with no fallback (k.fallbacks Boundaries, k.ctx Reports).
  */
 export function report(owner: Owner, error: unknown, at: string): void {
   if (owner.gone) {
