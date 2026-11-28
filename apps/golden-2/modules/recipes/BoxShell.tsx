@@ -1,6 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { For } from "@keel/runtime-dom";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { Toaster } from "@keel/std-headless";
 import { localeName } from "@keel/std-i18n";
 import { tx } from "@keel/store";
@@ -23,7 +23,8 @@ const served = servedLocales.map((id) => ({ id }));
 export default function BoxShell(props: Infer<typeof Props> & { readonly children?: () => Node }, ctx: Ctx) {
   const dismiss = (id: string): void => {
     const removed = tx(dismissToast, { id });
-    if (!removed.ok) return;
+    // An id the toasts render, under `uses`: a refusal is a bug.
+    if (!removed.ok) defect("recipes.dismissToast refused a shown toast", { cause: removed.error });
   };
   return (
     <Box id="recipes.shell" lang={props.params.locale} direction="column">

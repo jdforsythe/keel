@@ -31,7 +31,12 @@ export default function NearestMarket(props: Infer<typeof Props>, ctx: Ctx) {
         : props.text.marketTsukiji;
   const locate = async (): Promise<void> => {
     const at = await geo(ctx).position();
-    outcome.set(at.ok ? { status: "found", ...nearestMarket(at.value) } : { status: "unavailable" });
+    if (at.ok) outcome.set({ status: "found", ...nearestMarket(at.value) });
+    else
+      switch (at.error.code) {
+        case "geo.unavailable":
+          outcome.set({ status: "unavailable" });
+      }
   };
   const nearest = computed(() => {
     const o = outcome.get();
