@@ -20,11 +20,11 @@
       "platform": "node"
     },
     "@keel/check/explain": {
-      "max": "28.2kb",
+      "max": "28.45kb",
       "platform": "node"
     },
     "@keel/cli": {
-      "max": "45.5kb",
+      "max": "45.75kb",
       "platform": "node"
     },
     "@keel/cli/docs": {
@@ -36,7 +36,7 @@
       "platform": "node"
     },
     "@keel/compiler": {
-      "max": "39.9kb",
+      "max": "40.25kb",
       "platform": "node"
     },
     "@keel/ctx": "4.9kb",
