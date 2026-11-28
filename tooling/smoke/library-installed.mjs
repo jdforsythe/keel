@@ -44,13 +44,19 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
+/**
+ * The environment of a command in the library or the app: an author's tree, so its commands are not frozen by the CI
+ * this smoke runs in (k.derived Frozen); the `prepack` script's `keel pack --frozen` is frozen by its flag.
+ */
+const AUTHOR = { KEEL_AGENT: "1", CI: "", KEEL_FROZEN: "" };
+
 /** Runs `cmd args` in `cwd`, bounded; resolves `{ ok, out }`. */
 function sh(cmd, argv, cwd) {
   return new Promise((done) => {
     execFile(
       cmd,
       argv,
-      { cwd, env: { ...process.env, KEEL_AGENT: "1" }, timeout: STEP, maxBuffer: 64 * 1024 * 1024 },
+      { cwd, env: { ...process.env, ...AUTHOR }, timeout: STEP, maxBuffer: 64 * 1024 * 1024 },
       (err, stdout, stderr) => done({ ok: err === null, out: `${stdout}${stderr}` }),
     );
   });
@@ -202,7 +208,7 @@ function startDev(dir, port) {
   const bin = join(dir, "node_modules", ".bin", "keel");
   const child = spawn(bin, ["dev", "--port", String(port)], {
     cwd: dir,
-    env: { ...process.env, KEEL_AGENT: "1" },
+    env: { ...process.env, ...AUTHOR },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
   });
@@ -244,7 +250,8 @@ try {
   });
   await writeFile(join(lib, "pnpm-workspace.yaml"), yaml);
   await run("library install", "pnpm", ["install", "--prefer-offline"], lib);
-  // `keel pack` imports the built `./tools` file (k.library-pack Package), so the build comes first.
+  // `keel pack` imports the built `./tools` file (k.library-pack Package), so the build comes first; the first pack of
+  // the fresh library writes `.keel/ledger.json`, which the `prepack` script's frozen pack then reads.
   await run("library build", "pnpm", ["run", "build"], lib);
   await run("library keel pack", "pnpm", ["exec", "keel", "pack"], lib);
   await run("library pnpm pack (prepack: build, keel pack --frozen)", "pnpm", ["pack", "--pack-destination", tmp], lib);
