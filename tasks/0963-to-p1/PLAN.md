@@ -1080,6 +1080,8 @@ State at the last checkpoint; each lane is a subagent in its worktree. The older
 
 - Checkpoint 343 of 2026-11-28: `lane-gate12` 95e5f0328: the main line with RFC 0255 merged in (59991f9b8): the evaluator's realm is marked no page before any app module loads (a `task` there is E1209 at the project line that started it); the bootstrap holds each stray rejection and sends its form (the value's class and a hash of its text, never the text) and positions, one E1577 at the source line; `surfaceRun.ts` and the lane's `mapBesideFile.ts` removed; k.e2e within its tokens; three more budgets re-based (d7a6ff0e4: check/explain 28.45kb, cli 45.75kb, compiler 40.25kb); `docs/PRINCIPLES.md` re-verified with nothing to correct (836477d72); the E1011 fixture reads its failure (95e5f0328). A fresh runner does the whole runs and the ledger; then the merge.
 
+- Checkpoint 344 of 2026-11-28: the chain's next: a builder on `lane-r-boundary` (RFC 0251): merges the main line (it predates six landed RFCs), takes `evaluate` from RFC 0255 and settles the four meeting points of that RFC's item 8, builds what remains against the written conformance, writes its code to RFC 0245's rules. After it: RFC 0248 `lane-r-sessions` (built, conformance complete).
+
 ## Next action
 1. `git worktree list`, `git status --short`, `gh run list --branch jdforsythe/test-impl --limit 2`, `git log --oneline origin/jdforsythe/test-impl -1`. Read `docs/HANDOFF.md` whole and checkpoint 308. Check that subagents can run (the usage limit).
 2. Mend the local gate's tooling (approved, checkpoint 309): a small lane off the main line, one whole `pnpm gate` to prove it, merge, push.
