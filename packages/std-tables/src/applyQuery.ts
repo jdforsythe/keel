@@ -30,8 +30,13 @@ export function applyQuery<T, S extends Field<T>, F extends Field<T>>(
   const { pageSize, locale } = opts;
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500)
     defect("pageSize is outside 1 to 500", { code: "E2853", data: { pageSize: String(pageSize) } });
-  if (!Locale.parse(locale).ok)
-    defect("locale is not a Locale", { code: "E2853", data: { locale: String(locale).slice(0, 40) } });
+  const parsedLocale = Locale.parse(locale);
+  if (!parsedLocale.ok)
+    defect("locale is not a Locale", {
+      code: "E2853",
+      data: { locale: String(locale).slice(0, 40) },
+      cause: parsedLocale.error,
+    });
   checkKeys(rows.map((row) => row[cols.key]));
   const q = search.q;
   const needle = q === undefined || cols.search.length === 0 ? undefined : q.toLocaleLowerCase(locale);
