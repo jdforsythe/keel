@@ -1,4 +1,5 @@
-import { TASK_WHERE_NO_PAGE, markNoPage } from "@keel/reactive/internal";
+// The mark alone: this module is imported ahead of every kernel package, so it loads none that makes identities.
+import { TASK_WHERE_NO_PAGE, markNoPage } from "@keel/reactive/internal/no-page";
 import { diagLine } from "./diagLine.ts";
 
 /** Whether `e`, or an error its `cause` chain holds, is the E1209 refusal. */
