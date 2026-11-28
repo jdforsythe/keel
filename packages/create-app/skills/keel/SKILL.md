@@ -36,9 +36,9 @@ export default function TodoList(props: Infer<typeof Props>) {
 ```
 
 **Rules.**
-- Failures: `err(E.make(data))`, never `throw` (E1451); bugs `defect('text')`, values in `data` (E1455); catch: `attempt(fn, expect)` (E1452); JSON by `Prefs.parseJson` (E1457); never drop a `Result` (E1453).
+- Failures: `err(E.make(data))`, never `throw` (E1451); bugs `defect('text')`, values in `data` (E1455); catch: `attempt(fn, expect)` (E1452); JSON by `Prefs.parseJson` (E1457); never drop a `Result` (E1453) or promise (E1456).
 - No `Date`, `Math.random`, `crypto.randomUUID`, `fetch`, `setTimeout` or `localStorage` (E1601): use `ctx.clock`, `ctx.random.id('Todo')`, `ctx.storage`, a `service` for HTTP (E1651). An `import()` is W1608, unseen by `simulate`: import statically.
-- No `any`, casts, `!` or `@ts-ignore` outside `unsafe(reason, fn)` (E1757), whose reason, 8 words or more, says why the escape holds (E1760). A claim that a call must not compile is a negative type test: `test/<name>.test-d.ts`, each `// @ts-expect-error <what must not compile>` one claim, imported by nothing (E1761); no `@keel/*` import with an `internal` segment (E1576). Import a `modules/` file by a relative path (E1013); code outside the project is a workspace package, never a relative path out of it (E1015).
+- No `any`, casts, `!` or `@ts-ignore` outside `unsafe(reason, fn)` (E1757), whose reason (8+ words) says why the escape holds (E1760). A claim that a call must not compile is a negative type test: `test/<name>.test-d.ts`, each `// @ts-expect-error <what must not compile>` one claim, imported by nothing (E1761); no `@keel/*` import with an `internal` segment (E1576). Import a `modules/` file by a relative path (E1013); code outside the project is a workspace package, never a relative path out of it (E1015).
 - A format value written in source is `formatLiteral(Instant, '1970-01-01T00:00:00.000Z')` (`@keel/schema`), else E1108.
 
 **Commands.** `keel check` (E1005 on edited `.keel/` until `keel build`) · `keel test` · `keel build` · `keel dev` · `keel review origin/main..HEAD` · `keel scaffold project|module|route|component|store|service <name>` (`route app.about`: `/about`) · `keel codemod rename|move|place` over hand edits.
@@ -54,4 +54,4 @@ export default function TodoList(props: Infer<typeof Props>) {
 - keel-compliance: personal data, secrets, tokens, the content security policy, evidence.
 - keel-escapes: reading `keel review`, each escape by danger and novelty.
 - keel-library: a library other apps install.
-- keel-errors: failures, `expect`, retry, rollback, an SDK.
+- keel-errors: failures, `expect`, retry, rollback, SDKs.

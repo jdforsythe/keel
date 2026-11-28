@@ -760,9 +760,9 @@ const ROWS: readonly Row[] = [
   [
     "E1453",
     "Result discarded, unread, or returned where it is dropped",
-    "A Result as a statement, an unread binding, or returned to a callback whose type drops it: narrow on r.ok and handle r.error.",
+    "A Result as a statement, an unread binding, one whose failure nothing reads (if (!r.ok) return reads none), or returned to a callback whose type drops it: return r, read r.error, or pass r on.",
     "\n```ts\nimport { ok, type KeelError, type Result } from '@keel/schema'\ndeclare const save: () => Result<1, KeelError<'m.t', null>>\nexport function f() { const r = save(); if (!r.ok) return r; return ok(r.value) }```",
-    "k.errors",
+    "k.failures",
   ],
   [
     "E1454",
@@ -1117,7 +1117,7 @@ const ROWS: readonly Row[] = [
   [
     "E1577",
     "an uncaught exception or unhandled rejection in a served process",
-    "Production serves on after a rejection; after an exception it drains for at most 10 s and exits 1 for a supervisor to restart. Dev keeps serving.",
+    "Production serves on after a rejection; after an exception it drains for at most 10 s and exits 1 for a supervisor to restart. Dev keeps serving. A keel command that evaluates app code writes one record per rejection and exits 1.",
     "await the promise or hand the work to its owner; catch the error where it is thrown",
     "k.deploy",
   ],

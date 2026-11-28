@@ -5,7 +5,7 @@ description: "Build and deploy Keel deployables: keel build, server.mjs, PORT/KE
 
 # Build and deploy
 
-Exact rules: `keel docs deploy` lists: `k.deploy` `k.hosting` `k.topology` `k.shell` `k.user`. `keel docs --for <code>` finds one.
+Rules: `keel docs deploy` lists: `k.deploy` `k.hosting` `k.topology` `k.shell` `k.user`. `keel docs --for <code>` finds one.
 
 **Topology.** `topology.ts` default-exports `topology({ <name>: { modules, adapter } })`. Adapters: `node`, `static`, `client`. A module lives in one deployable; to move it, edit `topology.ts` or run `keel codemod place <module> --to <deployable> [--adapter node]`, which also regenerates the deploy files.
 
@@ -45,7 +45,7 @@ export default topology({
 - Each name in the `env` of a served module's manifest or of a library it lists (`KEEL_POSTGRES_URL` for `@keel/std-postgres`); compose requires it. A name outside `[A-Z][A-Z0-9_]*`, a key above or a `KEEL_PEER_` name is E1167.
 - Files a bundled package reads through `new URL('<path>', import.meta.url)` are copied beside `server.mjs`; a missing one, one outside its package or a computed name is E1014.
 - `KEEL_FORMAT=json` logs json.
-A bad value is one E1560 naming the key, never the value, and exit 1. Write no start or not-found script: a path no route matches is a 404 document with the `keel.notFound` alert (`k.head`; a `servedBy` client's `index.html` for a document path), and a loader's `err(keelError.notFound.make({}))` a 404 with its route's `errorElement`. An uncaught exception logs E1577, drains up to 10 s and exits 1, and compose restarts it; a rejection logs E1577 and serving goes on, and from the 100th (E1594) `/__keel/health`, the image's `HEALTHCHECK`, answers 503 until an exit: a liveness probe, not readiness. `keel dev` serves all deployables on one origin. `KEEL_DEV_POLL=1` makes it poll for file changes (a container, network disk); unset, empty or `0` leaves the watcher to `vite.config.ts`; another value is E1560.
+A bad value is one E1560 naming the key, never the value, and exit 1. Write no start or not-found script: a path no route matches is a 404 document with the `keel.notFound` alert (`k.head`; a `servedBy` client's `index.html` for a document path), and a loader's `err(keelError.notFound.make({}))` a 404 with its route's `errorElement`. An uncaught exception logs E1577, drains up to 10 s, exits 1 and compose restarts it; a rejection logs E1577 and it serves on; from the 100th (E1594) `/__keel/health` (the image's `HEALTHCHECK`) is 503 until an exit: a liveness probe, not readiness. `keel dev` serves every deployable on one origin. `KEEL_DEV_POLL=1` polls for changes (container, network disk); unset, empty or `0` leaves it to `vite.config.ts`; another value is E1560.
 
 **Caller lifetime.** `caller: { days }` on a `node` deployable (an integer 1 to 400, else E1578) makes its caller cookie outlive a browser quit. It is network personal data. An `identify` that trusts a header a proxy injects is safe only when the deployable is reachable through that proxy alone.
 
