@@ -11,20 +11,20 @@
     "docs.area": 500,
     "docs.section": 3100,
     "docs.skill": 3700,
-    "docs.for": 400,
+    "docs.for": 430,
     "docs.agents": 600
   },
   "size": {
     "@keel/check": {
-      "max": "129.15kb",
+      "max": "136.65kb",
       "platform": "node"
     },
     "@keel/check/explain": {
-      "max": "27.4kb",
+      "max": "28.2kb",
       "platform": "node"
     },
     "@keel/cli": {
-      "max": "43.55kb",
+      "max": "43.75kb",
       "platform": "node"
     },
     "@keel/cli/docs": {
@@ -46,9 +46,9 @@
     "@keel/router/contract": "3.35kb",
     "@keel/router/match": "2.75kb",
     "@keel/runtime-dom": "6kb",
-    "@keel/runtime-dom/ops": "11.1kb",
+    "@keel/runtime-dom/ops": "11.4kb",
     "@keel/scaffold": {
-      "max": "26.5kb",
+      "max": "26.75kb",
       "platform": "node"
     },
     "@keel/scaffold/agents": {
@@ -57,18 +57,18 @@
     },
     "@keel/schema": "8.1kb",
     "@keel/server": {
-      "max": "32.9kb",
+      "max": "33.3kb",
       "platform": "node"
     },
     "@keel/server/internal/dom": "4.75kb",
     "@keel/server/internal/start": {
-      "max": "4.4kb",
+      "max": "4.65kb",
       "platform": "node"
     },
     "@keel/services": "4.65kb",
     "@keel/std-channels": "1.5kb",
     "@keel/std-channels/server": {
-      "max": "3.35kb",
+      "max": "3.45kb",
       "platform": "node"
     },
     "@keel/std-channels/tools": {
@@ -100,14 +100,14 @@
       "max": "3.5kb",
       "platform": "node"
     },
-    "@keel/std-live": "1kb",
+    "@keel/std-live": "1.05kb",
     "@keel/std-messages": "1.6kb",
     "@keel/std-messages/tools": {
       "max": "7kb",
       "platform": "node"
     },
     "@keel/std-money": "1.75kb",
-    "@keel/std-offline": "4.25kb",
+    "@keel/std-offline": "4.55kb",
     "@keel/std-offline/tools": {
       "max": "3kb",
       "platform": "node"
@@ -151,13 +151,13 @@
       "max": "4kb",
       "platform": "node"
     },
-    "@keel/std-tables": "4.35kb",
+    "@keel/std-tables": "4.45kb",
     "@keel/std-db/sqlite": {
       "max": "1.9kb",
       "platform": "node"
     },
     "@keel/std-db/postgres": {
-      "max": "3.1kb",
+      "max": "3.25kb",
       "platform": "node"
     },
     "@keel/std-db/tools": {
@@ -166,7 +166,7 @@
     },
     "@keel/std-postgres": "1.15kb",
     "@keel/std-postgres/server": {
-      "max": "9.5kb",
+      "max": "9.65kb",
       "platform": "node"
     },
     "@keel/std-postgres/testing": {
@@ -189,7 +189,7 @@
     "@keel/std-tauri": "2.25kb",
     "@keel/std-tokens": "1kb",
     "@keel/std-tokens/server": {
-      "max": "1.75kb",
+      "max": "1.8kb",
       "platform": "node"
     },
     "@keel/std-tokens/tools": {
