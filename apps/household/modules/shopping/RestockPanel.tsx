@@ -1,6 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { signal } from "@keel/reactive";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { type LiveStatus, live } from "@keel/std-live";
 import { UTC, formatInstant } from "@keel/std-temporal";
 import { tx } from "@keel/store";
@@ -46,8 +46,20 @@ export default function RestockPanel(props: Infer<typeof Props>, ctx: Ctx) {
   };
   const runNow = async () => {
     const r = await shoppingApi.run({}, ctx);
-    const saved = r.ok ? tx(hydrateRuns, r.value) : r;
-    refused.set(!saved.ok);
+    if (!r.ok)
+      switch (r.error.code) {
+        case "api.status":
+        case "api.network":
+        case "api.timeout":
+          return refused.set(true);
+        case "api.input":
+        case "api.decode":
+          return defect("the shopping run call failed", { cause: r.error });
+      }
+    // The api's decoded answer, under `uses`, on a copy with no invariant: a refusal is a bug.
+    const saved = tx(hydrateRuns, r.value);
+    if (!saved.ok) defect("shopping.runsCopy.hydrate refused the api's answer", { cause: saved.error });
+    refused.set(false);
   };
   return (
     <Box
