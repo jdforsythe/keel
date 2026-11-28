@@ -1,11 +1,11 @@
 # k.cli: CLI, MCP, LSP
 status: implemented
-**One engine.** `@keel/cli` defines each command once as an operation `{ name, input: Schema, output: Schema }`, served by the `keel` binary (flags parsed by `input`), `keel mcp` (one tool per operation) and `keel lsp` (diagnostics, fixes as code actions, `explain` as hover).
+**One engine.** `@keel/cli` defines each command once as an operation `{ name, input: Schema, output: Schema }`, served by the `keel` binary (flags parsed by `input`), `keel mcp` (a tool per operation) and `keel lsp` (diagnostics, fixes as code actions, `explain` as hover).
 
 **Commands.**
 | command | does |
 |-|-|
-| `check [paths]` | k.check of code files and `.keel/*.json` artifacts under `paths`, each with its project's topology |
+| `check [paths]` | k.check of code and `.keel/*.json` files under `paths`, each by its project's topology |
 | `test [paths] [--e2e]` | harness, sim ctx; `--e2e` the built app (k.e2e) |
 | `build` | production build per deployable |
 | `dev [--port N] [--host A]` | dev server, log stream (Vite's `server.port` or 5173; in use: E1560); loopback unless `--host` (k.topology) |
@@ -24,20 +24,15 @@ Every command takes `--format=compact|json|pretty`, `--quiet`, `--limit N`, `--v
 
 **Output.** Exactly OUTPUT.md. Exit: 0 no error diagnostics, 1 error diagnostics, 2 usage error.
 
-**Formatter registry.**
-```ts
-import { formatter } from '@keel/cli'
-formatter('orders.report', { schema: Report, compact: (r) => r.id, pretty: table })
-```
-Every output record has a `kind`, each kind one formatter. `json` is the record encoded by its schema, one NDJSON line. Kernel kinds: `diag`, `summary`, `req`, `a11y`, `csp`, `evidence`, `review`, k.ledger's. `@keel/cli/testing`'s `respond(records, { format? })` renders records as a command does (E1054 included).
+**Formatter registry.** Each output record has a `kind` with one formatter, set by `formatter(kind, { schema, compact, pretty })` (`@keel/cli`); `json` is the record encoded by its schema, one NDJSON line. Kernel kinds: `diag`, `summary`, `req`, `a11y`, `csp`, `evidence`, `review`, k.ledger's. `respond(records, { format? })` (`@keel/cli/testing`) renders them as a command does, E1054 included.
 
-**Dev errors.** `keel dev` reports a module that does not parse as one E1000 record (k.compiler) at its project-relative path, line and column, once per change of the file, and the request that needed it answers 500. No stack, code frame or absolute path of the bundler's error is printed (OUTPUT.md).
+**Dev errors.** Under `keel dev` a module that does not parse is one E1000 record at its project-relative path, line and column, once per change of the file; the request needing it answers 500; no stack, code frame or absolute path is printed.
 
-**Rules.** I1055 command not available in this build (info) · E1051 unknown command · E1052 unknown flag, flag value invalid for the input schema, or a required input missing, named as typed (`--to <module>`) with a line passing it · E1053 formatter kind, std command or shell target registered twice · E1054 record emitted with a kind that has no formatter.
+**Rules.** I1055 command not in this build (info) · E1051 unknown command · E1052 unknown flag, a flag value its input schema refuses, or a missing required input, named as typed (`--to <module>`) with a line passing it · E1053 formatter kind, std command or shell target registered twice · E1054 a record of a kind with no formatter.
 
-**Dev watcher.** `keel dev` reads `KEEL_DEV_POLL` once at start, in its own process: `1` passes Vite `server.watch` `usePolling: true` and `interval: 100` over the project's `server.watch`, whose other keys stay; unset, empty or `0` passes none; any other value prints one E1560 (k.deploy) naming `KEEL_DEV_POLL` and not the value, listens on no port and exits 1.
+**Dev watcher.** `keel dev` reads `KEEL_DEV_POLL` once at start, in its own process: `1` sets `usePolling: true` and `interval: 100` in Vite's `server.watch`, the project's other keys kept; unset, empty or `0` sets none; any other value prints one E1560 (k.deploy) naming `KEEL_DEV_POLL` and not the value, listens on no port and exits 1.
 
-**Command form.** A line `keel` prints names each `keel <command>` in the form the reader runs it from: when `npm_config_user_agent` names pnpm, npm, yarn or bun, that manager's (`pnpm keel build`, `npx --no keel build`, `yarn keel build`, `bun run keel build`); with none, `keel build`. One already in a manager's form is kept. Compact and pretty only; json keeps each record's text.
+**Command form.** Each `keel <command>` in a line `keel` prints takes the form the reader runs it from: when `npm_config_user_agent` names pnpm, npm, yarn or bun, that manager's (`pnpm keel build`, `npx --no keel build`, `yarn keel build`, `bun run keel build`), else `keel build`; one already in a manager's form is kept. Compact and pretty only; json keeps each record's text.
 
 **Conformance.**
 - `keel codemod move OrderCard` is E1052 naming `--to <module>` and a line passing it.
@@ -55,7 +50,6 @@ Every output record has a `kind`, each kind one formatter. `json` is the record 
 - An MCP `build` writes the `.keel/` files `keel build` writes.
 - `respond` of a record of a kind with no formatter yields E1054.
 - After `stdCommand('session', op)`, `keel session` parses argv with `op.input`, runs `op` and emits its records, and the MCP tools include `session`; unfilled, I1055, exit 0; filling it with another `op` throws E1053.
-- `keel inspect` of a document with `deployables` prints one `inspect.section` per deployable and section.
 - With `modules/m/Page.tsx` holding `const = 1`, `keel dev` answers a request for its route with 500 and writes one E1000 record at `modules/m/Page.tsx:1:7`; its stdout and stderr hold no absolute path and no line starting with spaces and `at `; a second request writes no second record, and once the file parses a request answers 200.
 - Run with `npm_config_user_agent` `pnpm/10.0.0`, `keel check --frozen` in a project with a stale generated deploy file prints its E1005 line naming `pnpm keel check`; with `npm/10.0.0`, `npx --no keel check`; with none, `keel check`; with `--format=json` the record text is the same in each.
 - `keel dev` with no `server.host` in the Vite config, or with `server.host` `127.0.0.1`, listens on 127.0.0.1 only.
