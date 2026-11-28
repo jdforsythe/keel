@@ -1,5 +1,5 @@
-// k.ctx Reports: on a client ctx every `error` event reaches exactly one of an observer (all of them, as one delivery)
-// or the platform's report; none ends unseen and none is reported twice, for any interleaving of observers coming,
+// k.ctx Reports: on a client ctx every `error` event reaches every observer taking errors, and the platform's report
+// exactly when none of them received it without throwing; none ends unseen and none is reported twice, for any interleaving of observers coming,
 // going and throwing, with `reportError` present or missing. A ctx no `mount` or `resume` renders with never reaches
 // the platform. Seed 1337.
 import fc from "fast-check";
@@ -39,9 +39,11 @@ describe("k.ctx Reports", () => {
         console.error = (line: string) => void platform.push(String(line).replace(/^keel\.unexpected /, ""));
         const seen = new Map<string, number>();
         const stops: (() => void)[] = [];
+        const throwing: boolean[] = [];
         let n = 0;
         for (const s of steps) {
-          if (s.kind === "observe")
+          if (s.kind === "observe") {
+            throwing.push(s.throws);
             stops.push(
               observe(ctx, ["error"], (e) => {
                 if (e.kind !== "error") return;
@@ -49,18 +51,20 @@ describe("k.ctx Reports", () => {
                 if (s.throws) throw new Error("observer");
               }),
             );
-          else if (s.kind === "unobserve") stops.shift()?.();
-          else {
+          } else if (s.kind === "unobserve") {
+            throwing.shift();
+            stops.shift()?.();
+          } else {
             const message = `m${n++}`;
             const watching = stops.length;
             report(ctx, { kind: "error", error: { code: "keel.unexpected", message, data: {} } });
             const byObservers = seen.get(message) ?? 0;
             const byPlatform = platform.filter((m) => m === message).length;
-            if (watching > 0) {
-              expect(byObservers).toBe(watching);
-              expect(byPlatform).toBe(0);
-            } else {
-              expect(byObservers).toBe(0);
+            // An observer that throws on the event has not taken it (k.ctx Reports).
+            const took = throwing.some((t) => !t);
+            expect(byObservers).toBe(watching);
+            if (took) expect(byPlatform).toBe(0);
+            else {
               // Any ctx: `reportError` on a client one where it is a function, else one `console.error` line.
               expect(byPlatform).toBe(1);
             }

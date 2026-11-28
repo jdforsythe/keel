@@ -760,7 +760,7 @@ const ROWS: readonly Row[] = [
   [
     "E1453",
     "Result discarded, unread, or returned where it is dropped",
-    "A Result as a statement, an unread binding, one whose failure nothing reads (if (!r.ok) return reads none), or returned to a callback whose type drops it: return r, read r.error, or pass r on.",
+    "A Result as a statement, unread, its failure unread (if (!r.ok) return), or returned where a callback drops it: return r, read r.error, or pass r on.",
     "\n```ts\nimport { ok, type KeelError, type Result } from '@keel/schema'\ndeclare const save: () => Result<1, KeelError<'m.t', null>>\nexport function f() { const r = save(); if (!r.ok) return r; return ok(r.value) }```",
     "k.failures",
   ],
