@@ -74,15 +74,17 @@ export function Toaster(
       const run = new AbortController();
       timer = run;
       const duration = props.duration;
-      const waiting = ctx.clock.after(Math.max(LEAST, duration), run.signal);
-      // The toast's scope owns the wait and the dismissal the expiry calls: a rejection reaches its Boundary. Focus
-      // cancels the wait, which is `headless.cancelled`, and nothing follows it.
+      // The wait starts now, on the clock's current time, and its cancellation (focus, a dismissal, the toast's
+      // disposal, any of which can come before the task's work runs or with no task at all) is settled here as
+      // `headless.cancelled`, after which nothing follows. The toast's scope owns the task and the dismissal the expiry
+      // calls: a rejection reaches its Boundary.
+      const waiting = attempt(
+        () => ctx.clock.after(Math.max(LEAST, duration), run.signal),
+        (x) => (x === run.signal.reason ? Cancelled.make({}) : undefined),
+      );
       here?.run(() =>
         task(ctx, async () => {
-          const waited = await attempt(
-            () => waiting,
-            (x) => (x === run.signal.reason ? Cancelled.make({}) : undefined),
-          );
+          const waited = await waiting;
           if (!waited.ok && waited.error.code === "headless.cancelled") return;
           send(c.events.expire, {});
           await after();
