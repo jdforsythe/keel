@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { typeArgumentsOf } from "../../unsafe/typeArgumentsOf.ts";
 import type { Edit } from "../types/Edit.ts";
 import type { Floating } from "./Floating.ts";
 import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
@@ -371,12 +372,6 @@ const assigns = (e: ts.CallExpression): boolean =>
       ts.isIdentifier(e.expression.expression) &&
       e.expression.expression.text === "Object"));
 
-/** A generic type instance (`Map<string, T>`), whose type arguments `getTypeArguments` reads. */
-function isReference(t: ts.Type): t is ts.TypeReference {
-  const flags: unknown = Reflect.get(t, "objectFlags");
-  return (t.flags & ts.TypeFlags.Object) !== 0 && typeof flags === "number" && (flags & ts.ObjectFlags.Reference) !== 0;
-}
-
 /**
  * Whether a call's result holds a promise anywhere reading it reaches (k.floating 1): a property, an element, a
  * tuple member, an index signature, a union or intersection member, or a type argument of a generic instance
@@ -390,7 +385,7 @@ function holds(t: ts.Type, checker: ts.TypeChecker, seen: Set<ts.Type> = new Set
   if ((t.flags & OPAQUE) !== 0) return false;
   if (t.isUnionOrIntersection()) return t.types.some((m) => holds(m, checker, seen));
   if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0) return false;
-  if (isReference(t) && checker.getTypeArguments(t).some((a) => holds(a, checker, seen))) return true;
+  if (typeArgumentsOf(t, checker).some((a) => holds(a, checker, seen))) return true;
   if (checker.getIndexInfosOfType(t).some((info) => holds(info.type, checker, seen))) return true;
   const lib = t.getSymbol()?.declarations?.some((d) => /[\\/]typescript[\\/]lib[\\/]/.test(d.getSourceFile().fileName));
   if (lib === true) return false;

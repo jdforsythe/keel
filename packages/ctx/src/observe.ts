@@ -1,8 +1,11 @@
+import { everyEvent } from "../unsafe/everyEvent.ts";
 import type { Ctx } from "./Ctx.ts";
 import type { CtxEvent } from "./CtxEvent.ts";
 import type { ObservedEvent } from "./ObservedEvent.ts";
+import type { EveryKind } from "./internal/EveryKind.ts";
 import type { Observer } from "./internal/Observer.ts";
 import { hubOf } from "./internal/hubOf.ts";
+import { narrowEvent } from "./internal/narrowEvent.ts";
 
 /**
  * Subscribe `fn` to the events of `kinds` kernel code reports on `ctx` (k.ctx Observers), synchronously and in order;
@@ -14,17 +17,21 @@ import { hubOf } from "./internal/hubOf.ts";
  */
 export function observe<K extends CtxEvent["kind"] = never>(
   ctx: Ctx,
-  kinds: "*" | readonly [K, ...K[]],
+  kinds: EveryKind<K> | readonly [K, ...K[]],
   fn: (event: ObservedEvent<K>) => void,
 ): () => void {
   const own = hubOf(ctx);
   // The function filters by kind itself, so a hub calls every observer's and only `takesErrors` reads `kinds`.
-  const me: Observer = {
-    kinds,
-    fn: (event) => {
-      if (isOf(kinds, event)) fn(event);
-    },
-  };
+  const me: Observer =
+    kinds === "*"
+      ? { kinds, fn: (event) => fn(everyEvent<K>(event)) }
+      : {
+          kinds,
+          fn: (event) => {
+            const of = narrowEvent(kinds, event);
+            if (of !== undefined) fn(of);
+          },
+        };
   own.fns.push(me);
   for (const kept of [...(own.nav === undefined ? [] : [own.nav]), ...own.errors])
     try {
@@ -36,9 +43,4 @@ export function observe<K extends CtxEvent["kind"] = never>(
     const i = own.fns.indexOf(me);
     if (i >= 0) own.fns.splice(i, 1);
   };
-}
-
-/** Whether `event` is of `kinds`; the guard narrows it to the observer's parameter without a cast. */
-function isOf<K extends CtxEvent["kind"]>(kinds: "*" | readonly K[], event: CtxEvent): event is ObservedEvent<K> {
-  return kinds === "*" || kinds.some((k) => k === event.kind);
 }
