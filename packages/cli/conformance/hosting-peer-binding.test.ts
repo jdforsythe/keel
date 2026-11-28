@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 // Spec: k.hosting, clause "With `KEEL_PEER_API=https://api.test` the built `index.html` has one `keel-peer` tag for `api`, and a `service({ contract })` call from the client entry under a sim ctx fetches `https://api.test` plus the path with credentials included; unset, the call goes to the document's origin; `KEEL_PEER_API=nope` fails the build with one E1565 naming the key."
 // A component cannot await, so the page owns the service call with `task(ctx, async () => { const r = await api.ping({}, ctx); … })` (k.reactive Tasks): a promise left floating is E1456 (k.errors Floating promises).
 // Seed: none (fixed fixtures, no random input).
-// The built client entry runs in happy-dom: the built `index.html`'s `keel-peer` tags are placed in the document, `globalThis.fetch` is a recorder, the entry is
+// The built client entry runs in happy-dom in a child `node` process, a realm of its own as a deployed bundle has (k.realm One copy): the built `index.html`'s `keel-peer` tags are placed in the document, the window's `fetch` is a recorder, the entry is
 // run, and its page calls `service({ contract: api })` with the `ctx` it is given (a component's second argument, k.runtime). What the recorder saw is the observation.
 // ASSUMED: the entry's `ctx` sends a request through the page's `globalThis.fetch` (k.services: `ctx.net.fetch`; k.persist's browser net driver) and the router passes the
 // entry's `ctx` to a page component as its second argument.
@@ -13,10 +12,11 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), "peer-bundle-child.ts");
 
 /** Environment for the build: the parent's without the vitest and KEEL_ keys, plus `extra`. */
 function deployEnv(extra: Record<string, string>): Record<string, string> {
@@ -151,36 +151,33 @@ interface Seen {
   credentials: string | undefined;
 }
 
-/** Place the built `index.html` in the document, record `fetch`, import the built entry, and return the requests it made. */
+/**
+ * Run the built entry in a realm of its own, as a deployed bundle runs: a child `node` process (peer-bundle-child.ts) places the
+ * built `index.html`'s `keel-peer` tags in a happy-dom document at `pageOrigin`, records `fetch`, evaluates the entry, and prints
+ * the requests it made. This realm holds the test's own kernel packages, and a second copy here is E1765 (k.realm One copy).
+ */
 async function run(root: string, pageOrigin: string): Promise<Seen[]> {
-  const html = fs.readFileSync(path.join(root, "dist", "web", "index.html"), "utf8");
-  const tags = html.match(/<meta\b[^>]*name="keel-peer"[^>]*>/g) ?? [];
+  const htmlFile = path.join(root, "dist", "web", "index.html");
+  const html = fs.readFileSync(htmlFile, "utf8");
   const entry = /<script\b[^>]*type="module"[^>]*src="([^"]+)"/.exec(html)?.[1];
   expect(entry).toBeDefined();
-  const dom: unknown = Reflect.get(window, "happyDOM");
-  const setURL = typeof dom === "object" && dom !== null ? Reflect.get(dom, "setURL") : undefined;
-  expect(typeof setURL).toBe("function");
-  if (typeof setURL === "function") Reflect.apply(setURL, dom, [pageOrigin]);
-  document.head.innerHTML = tags.join("");
-  document.body.innerHTML = '<div id="app"></div>';
-  const seen: Seen[] = [];
-  globalThis.fetch = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    const req = new Request(input, init);
-    seen.push({ url: req.url, credentials: init?.credentials ?? req.credentials });
-    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
-  };
   const file = path.join(root, "dist", "web", String(entry).replace(/^\//, ""));
-  // The bundle is one self-contained script; running it is what the browser does with the `<script type="module">`.
-  new Function(fs.readFileSync(file, "utf8"))();
-  for (let i = 0; i < 200 && seen.length === 0; i++) await Promise.resolve();
+  const child = spawnSync(process.execPath, [CHILD, htmlFile, file, pageOrigin], { cwd: REPO, encoding: "utf8" });
+  expect(child.status, child.stderr).toBe(0);
+  const line = child.stdout.split("\n").find((l) => l.startsWith("PEER-SEEN "));
+  expect(line, child.stdout).toBeDefined();
+  const parsed: unknown = JSON.parse(String(line).slice("PEER-SEEN ".length));
+  const seen: Seen[] = [];
+  if (Array.isArray(parsed))
+    for (const x of parsed) {
+      const url: unknown = Reflect.get(x, "url");
+      const credentials: unknown = Reflect.get(x, "credentials");
+      seen.push({ url: String(url), credentials: typeof credentials === "string" ? credentials : undefined });
+    }
   return seen;
 }
 
 describe("k.hosting: the client entry binds keel-peer tags to its ctx", () => {
-  beforeEach(() => {
-    document.head.innerHTML = "";
-  });
-
   test(
     "With `KEEL_PEER_API=https://api.test` a `service({ contract })` call from the client entry fetches `https://api.test` plus the path with credentials included",
     async () => {
