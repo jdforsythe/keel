@@ -41,6 +41,7 @@ const NODE_FETCH_SETUP = fileURLToPath(new URL("./node-fetch-setup.ts", import.m
 const TEST_TMP_SETUP = fileURLToPath(new URL("./test-tmp-setup.ts", import.meta.url));
 /** `@keel/ctx/sim` evaluated before each test file (k.sim Entry). */
 export const SIM_SETUP = fileURLToPath(new URL("./sim-setup.ts", import.meta.url));
+const TEST_ENV_SETUP = fileURLToPath(new URL("./test-env-setup.ts", import.meta.url));
 const TEST_TMP_GLOBAL = fileURLToPath(new URL("./test-tmp-global.ts", import.meta.url));
 
 /** One line per finished test file: its path and its seconds (setup, import and tests). */
@@ -132,6 +133,7 @@ export function keelConfig(config: ViteUserConfig = {}, options: { readonly sim?
         WATCHDOG,
         NODE_FETCH_SETUP,
         TEST_TMP_SETUP,
+        TEST_ENV_SETUP,
         ...(options.sim === false ? [] : [SIM_SETUP]),
         ...(typeof own === "string" ? [own] : own),
         ...keelTest.setup,

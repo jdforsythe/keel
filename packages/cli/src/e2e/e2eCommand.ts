@@ -36,9 +36,11 @@ const trailer = (ok: boolean, tests = 0, failed = 0, skipped = 0): OutRecord => 
  * `keel test --e2e [paths] [--engine] [--no-sandbox]` (k.e2e Files): with no e2e file, `ok test 0 tests` and nothing built; else
  * `keel build` (each unserved `client` deployable built with `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node`
  * one, k.e2e Build input), stopping on its failure; the browser check (E1734); then vitest over the e2e files alone.
- * The run report is `reports/tests/e2e.json`; no other file there changes. In a library's own folder (`ownLibrary`,
- * k.e2e Libraries) nothing of the folder is built and no `.keel/` artifact is written there: each `serve({ page })`
- * builds its own host project inside its `.keel/e2e-host-<random>/`.
+ * The run report is `reports/tests/e2e.json`; no other file there changes. The `ids.json` the build derived is handed
+ * to the test processes (`KEEL_E2E_IDS`, a file in the run folder naming the project), so `serve` of this project knows
+ * its ids whether or not the build wrote `.keel/ids.json` (k.derived Readers; a frozen build writes none). In a
+ * library's own folder (`ownLibrary`, k.e2e Libraries) nothing of the folder is built and no `.keel/` artifact is
+ * written there: each `serve({ page })` builds its own host project inside its `.keel/e2e-host-<random>/`.
  *
  * Teardown (k.e2e-run): at its start the run sweeps what SIGKILLed runs left (`sweepRunFolders`), then makes its one
  * run folder and points `TMPDIR`, `TMP` and `TEMP` there for vitest, so every data folder, host, profile and trace of
@@ -66,7 +68,7 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
   if (files.length === 0) return [trailer(true)];
   if (io.build === undefined)
     return [makeDiag("T0001", "keel test --e2e runs the built app: run it from the keel binary"), trailer(false)];
-  const built = ownLibrary(io.cwd) === undefined ? await projectBuild(io) : [];
+  const { records: built, ids } = ownLibrary(io.cwd) === undefined ? await projectBuild(io) : { records: [], ids: undefined };
   const diags = built.filter((r) => r.kind === "diag");
   const buildFailed = built.some((r) => isError(r) || (r.kind === "summary" && r.ok === false));
   if (buildFailed) return [...diags, trailer(false)];
@@ -88,6 +90,9 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
   const now = createCtx({ mode: "real" }).clock.now();
   sweepRunFolders(tmpdir(), now);
   const run = makeRunFolder(now);
+  // The ids the build derived, for `serve` of this project (k.derived Readers): a frozen build writes no `.keel/ids.json`.
+  const handed = join(run, "ids.json");
+  if (ids !== undefined) writeFileSync(handed, `${JSON.stringify({ project: io.cwd, ids })}\n`);
   const at = playwrightAt(io.cwd);
   const refused = chromium && !unsandboxed && at !== undefined ? await sandboxCheck(at, run, seam) : undefined;
   if (refused !== undefined) {
@@ -119,6 +124,7 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
           KEEL_E2E: "1",
           KEEL_E2E_ENGINE: engine,
           KEEL_E2E_RUN: run,
+          ...(ids === undefined ? {} : { KEEL_E2E_IDS: handed }),
           KEEL_E2E_UNSANDBOXED: unsandboxed ? "1" : "0",
           TMPDIR: run,
           TMP: run,
@@ -139,7 +145,7 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
  * `keel build` of the project the run is in, each unserved `client` deployable built with
  * `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node` one (k.e2e-run Build input); its records.
  */
-async function projectBuild(io: Io): Promise<readonly OutRecord[]> {
+async function projectBuild(io: Io): Promise<{ readonly records: readonly OutRecord[]; readonly ids: string | undefined }> {
   const topology = projectTopology(projectFiles(io)) ?? {};
   const deployables = Object.entries(topology);
   const peers: Record<string, string> = {};
@@ -153,7 +159,7 @@ async function projectBuild(io: Io): Promise<readonly OutRecord[]> {
     // A build that fails says why on stderr, as `keel build` does.
     if (b.stderr !== undefined && b.stderr !== "" && b.records.some((r) => r.kind === "summary" && r.ok === false))
       process.stderr.write(b.stderr);
-    return b.records;
+    return { records: b.records, ids: b.ids };
   } finally {
     for (const [k, v] of saved) {
       if (v === undefined) Reflect.deleteProperty(process.env, k);

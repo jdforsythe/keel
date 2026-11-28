@@ -5,7 +5,6 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { EvaluateFailure } from "./EvaluateFailure.ts";
 import { EVALUATOR_BOOTSTRAP } from "./internal/EVALUATOR_BOOTSTRAP.ts";
-import { evaluationTemps } from "./internal/evaluationTemps.ts";
 import { liveEvaluators } from "./internal/liveEvaluators.ts";
 import type { EvaluateInput } from "./types/EvaluateInput.ts";
 import type { EvaluateResult } from "./types/EvaluateResult.ts";
@@ -79,24 +78,35 @@ function command(entry: string, deadlineMs: number): { file: string; args: strin
  * can never settle (exit 13 after its loop emptied, which the child reports as `idle`); E1049 for any other end, a
  * result line that is no JSON, and a line past 64 MiB. Every text that crosses from the child loses its control
  * characters. `file` in those messages is the entry file the child last named (`at`), else the entry's own name. An
- * aborted `signal` ends the child and rejects with its reason.
+ * aborted `signal` ends the child and rejects with its reason. The command's exit, `SIGINT` or `SIGTERM` while it runs
+ * ends it and removes its working folder and the entry's (`liveEvaluators`).
  */
 export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
   const deadlineMs = input.deadlineMs ?? DEADLINE;
   const entry = fs.realpathSync(input.entry);
   const answer = input.answer ?? ((): EvaluatorAnswer => REFUSED);
   if (input.signal?.aborted === true) return Promise.reject(input.signal.reason);
-  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluator-")));
-  evaluationTemps.add(cwd);
-  const { file: bin, args } = command(entry, deadlineMs);
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, {
+  // Held before its working folder exists: an interrupt from here on removes both folders (liveEvaluators).
+  const held = liveEvaluators.hold([path.dirname(entry)]);
+  let cwd = "";
+  let child: ReturnType<typeof spawn>;
+  try {
+    cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluator-")));
+    held.dirs.push(cwd);
+    const { file: bin, args } = command(entry, deadlineMs);
+    child = spawn(bin, args, {
       cwd,
       env: evaluatorEnv(),
       stdio: ["pipe", "ignore", "ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    liveEvaluators.add(child);
+  } catch (e) {
+    liveEvaluators.release(held);
+    if (cwd !== "") fs.rmSync(cwd, { recursive: true, force: true });
+    return Promise.reject(e);
+  }
+  held.child = child;
+  return new Promise((resolve, reject) => {
     let file: string | undefined;
     let ended: EvaluateResult | undefined;
     let late = false;
@@ -199,8 +209,8 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       input.signal?.removeEventListener("abort", onAbort);
-      liveEvaluators.remove(child);
-      evaluationTemps.remove(cwd);
+      liveEvaluators.release(held);
+      fs.rmSync(cwd, { recursive: true, force: true });
       if (aborted && ended === undefined) {
         reject(input.signal?.reason);
         return;

@@ -22,8 +22,12 @@ const SKIP = new Set(["node_modules", "dist", ".keel", ".keel-dev", ".turbo", "r
 type Run = { ok: boolean; stdout: string };
 const sh = (cmd: string, args: string[], cwd: string): Promise<Run> =>
   new Promise((resolve) => {
-    execFile(cmd, args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, KEEL_AGENT: "1" } }, (e, out) =>
-      resolve({ ok: e === null, stdout: String(out) }),
+    execFile(
+      cmd,
+      args,
+      // A scratch copy: its keel commands keep its views as a developer's do, not frozen as CI's own checks are (k.derived Frozen).
+      { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, KEEL_AGENT: "1", CI: "", KEEL_FROZEN: "" } },
+      (e, out) => resolve({ ok: e === null, stdout: String(out) }),
     );
   });
 

@@ -6,6 +6,11 @@
  * - hands `ask` and `at` to the bundle's banner on `globalThis[Symbol.for('keel.evaluator')]`, which the banner takes
  *   and deletes: `ask(question)` writes the question as one JSON line to descriptor 3 and waits (a blocking read of
  *   descriptor 4) for the command's one-line answer; `at(file)` tells the command which entry file is being imported;
+ * - reads each global once while Node's own `WebAssembly` is still in place, and waits until each `compile` and
+ *   `instantiate` those reads started has settled: a global Node loads on its first read can start WebAssembly work
+ *   that continues after an `await` (Node 22 compiles undici's HTTP parser so when `fetch` is first read), and that
+ *   continuation must not meet the banner's `WebAssembly` view, whose refusal no code handles and which would end the
+ *   evaluator with exit 1;
  * - imports the entry and writes `{ t: 'result', json }`, its exports as JSON, or `{ t: 'failure', ... }`, the throw
  *   that ended it as a record: a banner refusal's `keelRefusal` (`what`, `frames`), Node's `ERR_ACCESS_DENIED` and `ERR_DLOPEN_DISABLED` and V8's
  *   code-generation `EvalError` as E1050 with their bundle positions, a thrown E code as it is, any other as E1049.
@@ -141,6 +146,16 @@ process.on('unhandledRejection', (e) => {
   try { form = formOf(e); } catch {}
   send({ t: 'stray', form, frames });
 });
+const W = own(globalThis, 'WebAssembly');
+if (W !== undefined) {
+  const w = W.value;
+  const ps = [];
+  const t = (k) => ({ value: (...a) => { const p = w[k](...a); ps.push(p); return p; } });
+  Reflect.defineProperty(globalThis, 'WebAssembly', { ...W, value: Object.create(w, { compile: t('compile'), instantiate: t('instantiate') }) });
+  for (const k of Reflect.ownKeys(globalThis)) try { if (k !== 'WebAssembly') globalThis[k]; } catch {}
+  for (let i = 0; i < ps.length; i++) { try { await ps[i]; } catch {} await new Promise(setImmediate); }
+  Reflect.defineProperty(globalThis, 'WebAssembly', W);
+}
 let json;
 try {
   const m = await import(selfUrl);

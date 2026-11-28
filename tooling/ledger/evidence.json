@@ -1,5 +1,5 @@
 {
-  "commit": "401a0a58a2e3288ef37f9b785812121b4efcfd45",
+  "commit": "47fe6c1506798c6a8625e55187cdace40cd8c75d",
   "coverage": {
     "packages": {
       "apps/evenly": {
@@ -1188,7 +1188,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-28T15:08:55.431Z",
+  "generatedAt": "2026-11-28T18:26:50.366Z",
   "ledger": {
     "a11y": {
       "byRung": {
@@ -4443,7 +4443,7 @@
         "claims": 35,
         "justified": 2,
         "reason": null,
-        "reportDate": "2026-11-28",
+        "reportDate": "2026-11-23",
         "score": 87.82,
         "scoreJustified": 88.22,
         "stale": 3,
@@ -4598,8 +4598,8 @@
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 1,
-        "unitCases": 810,
-        "unitFiles": 111
+        "unitCases": 813,
+        "unitFiles": 113
       },
       "packages/create-app": {
         "conformanceCases": 41,
@@ -5130,8 +5130,8 @@
         "proveFiles": 22,
         "simulateFiles": 20,
         "skipTodo": 4,
-        "unitCases": 353,
-        "unitFiles": 68
+        "unitCases": 357,
+        "unitFiles": 70
       },
       "packages/ui": {
         "conformanceCases": 409,
@@ -5159,8 +5159,8 @@
       "proveFiles": 24,
       "simulateFiles": 32,
       "skipTodo": 28,
-      "unitCases": 7454,
-      "unitFiles": 1248
+      "unitCases": 7461,
+      "unitFiles": 1252
     }
   },
   "tool": {
