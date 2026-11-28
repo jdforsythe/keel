@@ -35,6 +35,7 @@ import { entryCode } from "./internal/entryCode.ts";
 import { evaluateProject } from "./internal/evaluateProject.ts";
 import { firstPaint } from "./internal/firstPaint.ts";
 import { guardP3 } from "./internal/guardP3.ts";
+import { holdStrays } from "./internal/holdStrays.ts";
 import { hostClient } from "./internal/hostClient.ts";
 import { indexHtml } from "./internal/indexHtml.ts";
 import { inspectMiddleware } from "./internal/inspectMiddleware.ts";
@@ -338,8 +339,12 @@ export default function (): {
   transform: (code: string, id: string, options?: HookOptions) => { code: string; map: string | null } | null;
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
 } {
-  // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task).
-  if (process.env.KEEL_NO_PAGE === "1") markNoPage();
+  // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
+  // rejection it leaves is the command's E1577 line (k.cli Stray rejections).
+  if (process.env.KEEL_NO_PAGE === "1") {
+    markNoPage();
+    holdStrays();
+  }
   let root = process.cwd();
   /** The app's libraries (`appLibraries`), compiled as its own files; read again when a manifest changes. */
   let libraries: Library[] = [];

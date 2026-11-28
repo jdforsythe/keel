@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Diag } from "./Diag.ts";
+import { holdStray } from "./holdStray.ts";
+import { noteDiag } from "./noteDiag.ts";
 import { routesRun } from "./routesRun.ts";
 import { stepNotes } from "./stepNotes.ts";
 import { surfaceRun } from "./surfaceRun.ts";
@@ -57,7 +59,13 @@ export async function hostBuild(
     code = Math.max(code, surface.code);
     for (const target of refresh || refused ? [] : viteTargets(topology)) {
       const b = viteRun(cwd, target);
-      sort((b?.notes ?? []).filter((n) => !reported.some((f) => n.startsWith(`E1006 ${f} `))));
+      const notes = b?.notes ?? [];
+      // A rejection the Vite process's evaluation left is the command's stray rejection, held once (k.cli).
+      for (const n of notes) {
+        const d = n.startsWith("E1577 ") ? noteDiag(n) : undefined;
+        if (d !== undefined) holdStray({ ...d, see: "k.deploy" });
+      }
+      sort(notes.filter((n) => !n.startsWith("E1577 ") && !reported.some((f) => n.startsWith(`E1006 ${f} `))));
       if (b !== undefined && b.code !== 0) {
         stderr += b.tail;
         code = Math.max(code, 1);

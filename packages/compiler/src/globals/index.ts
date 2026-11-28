@@ -26,3 +26,4 @@ export { SERVER_ONLY_NAME } from "../internal/SERVER_ONLY_NAME.ts";
 export type { ContractEntryReading } from "../internal/ContractEntryReading.ts";
 export type { ContractGap } from "../internal/ContractGap.ts";
 export { readContract } from "../internal/readContract.ts";
+export { strayForm } from "../internal/strayForm.ts";
