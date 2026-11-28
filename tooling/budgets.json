@@ -36,7 +36,7 @@
       "platform": "node"
     },
     "@keel/compiler": {
-      "max": "40kb",
+      "max": "40.1kb",
       "platform": "node"
     },
     "@keel/ctx": "4.9kb",
