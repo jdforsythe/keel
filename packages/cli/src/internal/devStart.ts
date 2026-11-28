@@ -165,6 +165,9 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
     await server.close();
     return blocked(port, busy);
   }
+  // A refreshing dev server derives `routes.json` itself (`devRefresh`): the plugin's start, at `listen`, evaluates the
+  // tokens alone.
+  if (!frozen) server.ownRoutes();
   try {
     await server.listen();
     if (input.host !== undefined && input.host !== "0.0.0.0") await server.loopback(port);

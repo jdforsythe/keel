@@ -26,4 +26,9 @@ export type DevServer = {
    * refresh derived none (the plugin's `api.derivedRoutes`); nothing without the plugin.
    */
   derivedRoutes(routes: Readonly<Record<string, unknown>> | undefined): void;
+  /**
+   * Tells the Keel plugin, before `listen`, that `keel dev` derives `routes.json` from its start (the plugin's
+   * `api.ownRoutes`), so the plugin evaluates the tokens alone; nothing without the plugin.
+   */
+  ownRoutes(): void;
 };

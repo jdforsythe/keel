@@ -140,6 +140,7 @@ export async function viteServer(
   const keel = Array.isArray(plugins) ? plugins.find((p) => field(p, "name") === "keel") : undefined;
   const api = field(keel, "api");
   const derived = typeof field(api, "derivedRoutes") === "function" ? method(api, "derivedRoutes") : undefined;
+  const owned = typeof field(api, "ownRoutes") === "function" ? method(api, "ownRoutes") : undefined;
   return {
     version: typeof version === "string" ? version : "",
     port: field(field(config, "server"), "port"),
@@ -184,6 +185,9 @@ export async function viteServer(
     },
     derivedRoutes: (routes) => {
       derived?.(routes);
+    },
+    ownRoutes: () => {
+      owned?.();
     },
   };
 }

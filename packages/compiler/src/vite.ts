@@ -351,7 +351,7 @@ export default function (): {
   closeBundle: { order: "post"; handler: () => Promise<void> };
   transform: (code: string, id: string, options?: HookOptions) => { code: string; map: string | null } | null;
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
-  api: { derivedRoutes: (routes: unknown) => void };
+  api: { derivedRoutes: (routes: unknown) => void; ownRoutes: () => void };
 } {
   // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
   // rejection it leaves is the command's E1577 line (k.process Stray rejections).
@@ -1005,6 +1005,14 @@ export default function (): {
         }
         routesOwned = true;
         routes = routeEntries(next);
+      },
+      /**
+       * `keel dev` derives `routes.json` from its start: called before the server's `buildStart`, so the plugin's first
+       * evaluation, and each after it, is of the tokens alone, and an edit to a file only the routes read evaluates
+       * nothing here. The inspect document's `routes` is empty until the first `derivedRoutes`.
+       */
+      ownRoutes: (): void => {
+        routesOwned = true;
       },
     },
     config(user, env) {

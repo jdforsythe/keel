@@ -78,6 +78,31 @@ async function inspectRoutes(mw: Handler): Promise<unknown> {
 
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+describe("api.ownRoutes", () => {
+  it("called before buildStart, the start evaluates no route table, writes no routes.json, and the inspect document's routes stay empty until a derivation arrives", async () => {
+    const { p, inspect } = wire();
+    p.api.ownRoutes();
+    await p.buildStart.call(undefined);
+    expect(calls).toEqual([{ routesFiles: [] }]);
+    expect(fs.existsSync(path.join(root, ".keel", "routes.json"))).toBe(false);
+    expect(await inspectRoutes(inspect)).toEqual({});
+    p.api.derivedRoutes({ "a.home": ENTRY });
+    expect(await inspectRoutes(inspect)).toEqual({ "a.home": ENTRY });
+  });
+
+  it("after it, an update to a route table the start never read evaluates nothing", async () => {
+    const { p } = wire();
+    p.api.ownRoutes();
+    await p.buildStart.call(undefined);
+    calls.length = 0;
+    fs.writeFileSync(path.join(root, "modules", "a", "routes.ts"), "export const routes = { x: 1 };\n");
+    p.watchChange(path.join(root, "modules", "a", "routes.ts"), { event: "update" });
+    await tick();
+    await tick();
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("api.derivedRoutes", () => {
   it("the inspect document holds the entries handed over, each malformed one left out", async () => {
     const { p, inspect } = wire();
