@@ -21,13 +21,22 @@ export const SEED = 1337;
 
 export type Component = (props: RouteProps, ctx: Ctx) => Node;
 
-export function compileComponent(name: string, source: string): Component {
+/** The compiled default export under its own name, its return unjudged: what the server is given to render, so the server, not the fixture, judges a level that returns no element (E1259). */
+export function compileRaw(name: string, source: string): (props: RouteProps, ctx: Ctx) => unknown {
   const r = compile([{ path: `${name}.tsx`, source }]);
   expect(r.diagnostics).toEqual([]);
   const out = r.outputs[0];
   if (out === undefined) throw new Error("fixture: no compiler output");
   const fn = evaluate(out.code, { "@keel/ui": ui });
   if (typeof fn !== "function") throw new Error("fixture: default export is not a component");
+  const component = (props: RouteProps, ctx: Ctx): unknown => fn(props, ctx);
+  // the component keeps its declared name, as a bound component does, for a message that names it
+  Object.defineProperty(component, "name", { value: fn.name });
+  return component;
+}
+
+export function compileComponent(name: string, source: string): Component {
+  const fn = compileRaw(name, source);
   return (props, ctx) => {
     const node: unknown = fn(props, ctx);
     if (!(node instanceof Node)) throw new Error("fixture: component did not return a Node");
@@ -73,7 +82,7 @@ function manifestOf(module: string, levels: readonly Level[]): unknown {
     levels.map((l) => [
       l.id,
       {
-        component: compileComponent(l.id, l.source),
+        component: compileRaw(l.id, l.source),
         ...(l.layout === undefined ? {} : { layout: l.layout }),
         ...(l.title === undefined
           ? {}
