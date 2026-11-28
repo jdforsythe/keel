@@ -10,7 +10,7 @@ status: implemented
 - `'postgres'`: `KEEL_DATABASE_URL` a `postgres:` or `postgresql:` URL (required); replicas share it, and a live stream on one sees the saves of each (k.persist Watch, std.channels) but only the channel messages published on its own replica.
 `'sqlite'` and `'postgres'` are drivers (k.persist) of `@keel/std-db` (std.db; E1572); the generated entry imports the one named and `start` opens it before listening (a failure: std.db's E2152 or E2153, exit 1). The URL is a secret: no log line, diagnostic or generated file holds it.
 
-**Deploy files.** Derived from `topology.ts` by `@keel/scaffold`, written by `keel build` and scaffold operations that change them; read-only (E1005, fix: the regenerated file).
+**Deploy files.** Derived from `topology.ts` by `@keel/scaffold`, views (k.derived) written by the commands that refresh them; read-only (E1005 frozen, fix: the regenerated file).
 - `deploy/<name>/Dockerfile` per `node` deployable: `node:22-slim` by digest, `dist/<name>/` only, user `node`, port 8080; `'file'`: volume `/data` for storage, owned by `node`, `--localstorage-file=/data/storage`; `'sqlite'`: that volume, no storage flag; `'postgres'`: no volume; each also has a `HEALTHCHECK` that runs `node` to `GET` `http://127.0.0.1:$PORT/__keel/health` (k.process Health) every 30 s, unhealthy on any answer but 200 or none within 5 s.
 - `deploy/compose.yaml`: under `services:`, a service per `node` deployable keyed by its name in lower case, each with `restart: unless-stopped`, and under `volumes:` a volume per one with a volume; a service's `environment:` holds `KEEL_PEER_<NAME>` set to peers' service URLs, other `DeployEnv` keys from the environment, then the `env` names it needs (k.server-deps Environment).
 - `.github/workflows/ci.yml`: a job per deployable, run when its modules or shared config change: install, `keel check --base` the base branch's surface (k.compat; none there: W1568), `keel test`, `keel build`, an unpushed image build per `node` deployable; one `review` job on a pull request (k.review CI); shell jobs: k.shell.
@@ -21,7 +21,7 @@ status: implemented
 
 **Conformance.**
 - `node dist/<name>/server.mjs` of a `keel build` fixture answers its routes on `PORT`; with `KEEL_SECRET` unset or short it exits 1 and prints one E1560 line naming `KEEL_SECRET` and no value.
-- With `node` deployables `x`, `y` and a `client` one, `keel build` writes `deploy/x/Dockerfile`, `deploy/y/Dockerfile`, `deploy/compose.yaml` and no other Dockerfile; a changed byte is E1005 whose fix restores it; moving `b` from `y` to `x` changes only `topology.ts`, `deploy/` and the CI workflow.
+- With `node` deployables `x`, `y` and a `client` one, `keel build` writes `deploy/x/Dockerfile`, `deploy/y/Dockerfile`, `deploy/compose.yaml` and no other Dockerfile; a changed byte is E1005 under `keel check --frozen`, whose fix restores it, and is rewritten by `keel check`; moving `b` from `y` to `x` changes only `topology.ts`, `deploy/` and the CI workflow.
 - `createApp({ assets })` on a `keel build` node fixture scripts a 200 JavaScript `resume` entry, `immutable`; no manifest: E1555.
 - Built files are `nosniff`, unhashed ones `no-cache`; a symlink out of `assets/` is not served.
 - Production `createApp` without `assets` rejects at startup with E1555 unless `NODE_ENV` is `development` or `test`.

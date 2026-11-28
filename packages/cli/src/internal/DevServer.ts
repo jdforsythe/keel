@@ -17,4 +17,13 @@ export type DevServer = {
   shortcuts(): void;
   /** Evaluate a module through Vite's SSR loader: `keel dev` loads the dev apps at its start (k.task Where it runs). */
   load(id: string): Promise<unknown>;
+  /** Calls `listener` with the event (`add`, `change`, `unlink`, ...) and absolute path of each change its watcher sees. */
+  onChange(listener: (event: string, file: string) => void): void;
+  /** Adds files to its watcher (a linked package's, outside the root). */
+  watch(files: readonly string[]): void;
+  /**
+   * Hands the Keel plugin `keel dev`'s derivation of the root project's `routes.json` entries, or `undefined` when a
+   * refresh derived none (the plugin's `api.derivedRoutes`); nothing without the plugin.
+   */
+  derivedRoutes(routes: Readonly<Record<string, unknown>> | undefined): void;
 };
