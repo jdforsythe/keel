@@ -1,19 +1,20 @@
-// Spec: k.failures, clause "The messages of E1452, of E1453 at an expression statement or an unread binding, and of E1453 at a `Result` whose failure nothing reads are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, `Result discarded: narrow on r.ok and handle r.error` and `Result's failure not read: return r, or use r.error`."
+// Spec: k.failures, clause "The messages of E1452, of E1453 at an expression statement or an unread binding, and of E1453 at a `Result` whose failure nothing reads are `catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)`, `Result discarded: narrow on r.ok and handle r.error` and `Result's failure not read: return r, or use r.error`."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/a.ts`.
+// k.errors, Rules "E1452 a catch in any form. `try`/`catch`: `catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)`. `.catch()`, a `.then()` given a second argument (`.then(f, g)`), `Promise.allSettled` and `Promise.any`: `<form> in app code: await it; an expected failure is attempt(fn, expect)`." So the clause's E1452 message is the `try`/`catch` form's, and the generated catches are `try`/`catch` forms.
 // The returned form (`Result returned where it is dropped`, a callback returning a `Result` where the type drops it) is asserted in failures-E1453-result-dropped.test.ts.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { SEED, diagsOf, file, inAsync, manifest, of } from "./failures-support.ts";
 
-const E1452 = "catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok";
+const E1452 = "catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)";
 const E1453 = "Result discarded: narrow on r.ok and handle r.error";
 const E1453_UNREAD = "Result's failure not read: return r, or use r.error";
 const run = (source: string) => diagsOf([manifest(), file("modules/m/a.ts", source)]);
 
 describe("k.failures: the messages of E1452 and of E1453 at a statement, an unread binding or a failure nothing reads", () => {
   test(
-    "the messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok` and `Result discarded: narrow on r.ok and handle r.error`",
+    "the messages of E1452, and of E1453 at an expression statement or an unread binding, are `catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)` and `Result discarded: narrow on r.ok and handle r.error`",
     () => {
       const e1452 = of(run(inAsync("try { await save() } catch (e) { use(e) }")), "E1452");
       expect(e1452).toHaveLength(1);
@@ -39,7 +40,7 @@ describe("k.failures: the messages of E1452 and of E1453 at a statement, an unre
           fc.constantFrom(
             "try { await save() } catch (e) { use(e) }",
             "try { await save() } catch { }",
-            "save().catch((e) => use(e))",
+            "try { use(1) } catch (e) { use(e); throw e }",
             "try { await save() } catch (e) { report(e) } finally { use(1) }",
           ),
           fc.constantFrom("await load()", "const r = await load()", "load()", "const r = load()"),

@@ -1,7 +1,5 @@
-// Spec: k.failures, clause "In an `async` function of inferred return type, `try { await save() } catch {}` is one E1452 whose fix leaves `await save()` and no `attempt`; `try { await save() } catch (e) { undo(); throw e }` is one E1452 whose fix holds `const e = attempted.error` and `return attempted`; the same statement in a function declared `Promise<void>` is one E1452 with no fix."
 // Spec: k.failures, clause "The fix of every E1451 and E1452 fixture that has one gives a file that compiles and holds no E1453."
-// Seed 1337 (the property below). The type pass is on. Fix chains: the fix check offers is applied with `git apply` to its in-memory project, the result is checked again, and "compiles" is no E1751 (a TS type error with no Keel rule code) the fix added: the spec's own fixture text `Result<number, KeelError>` is TS2314 in this repository (`KeelError` takes two type arguments), so E1751 messages present before the fix are not counted.
-// ASSUMPTION (spec silent): "whose fix leaves `await save()` and no `attempt`" is the patched statement text holding `await save()` and neither `attempt` nor `try`; "holds `const e = attempted.error`" is that text in the patched source.
+// Seed 1337 (the property below). The type pass is on. The fixes of E1451 and E1452 are k.fixes' (their cases are k.fixes' conformance). Here the fix check offers is applied with `git apply` to its in-memory project, the result is checked again, and "compiles" is no E1751 (a TS type error with no Keel rule code) the fix added: the spec's own fixture text `Result<number, KeelError>` is TS2314 in this repository (`KeelError` takes two type arguments), so E1751 messages present before the fix are not counted.
 // ASSUMPTION (spec silent): "every E1451 and E1452 fixture" is the by-code fixtures (fixtures-by-code.ts) and the cases of this file; E1451 and E1452 fixtures with no fix are skipped.
 import { check } from "@keel/check";
 import fc from "fast-check";
@@ -35,85 +33,6 @@ function chain(source: string) {
   const patched = applyFix(files(source), fix).find((f) => f.path === PATH)?.source ?? "";
   return { fix, patched, before, after: check(files(patched), {}).diagnostics };
 }
-
-describe("k.failures Fixes: E1452 at a `try`/`catch`", () => {
-  test(
-    "In an `async` function of inferred return type, `try { await save() } catch {}` is one E1452 whose fix leaves `await save()` and no `attempt`",
-    () => {
-      const r = chain(withBody("async function f()", "try { await save() } catch {}"));
-      expect(typeof r.fix).toBe("string");
-      expect(r.patched).toContain("await save()");
-      expect(r.patched).not.toContain("attempt");
-      expect(r.patched).not.toContain("try");
-      expect(r.patched).not.toContain("catch");
-      expect(of(r.after, "E1452")).toEqual([]);
-      expect(of(r.after, "E1453")).toEqual([]);
-      expect(added(r.before, r.after)).toEqual([]);
-    },
-    CHECK_CASE_BOUND,
-  );
-
-  test(
-    "`try { await save() } catch (e) { undo(); throw e }` is one E1452 whose fix holds `const e = attempted.error` and `return attempted`",
-    () => {
-      const r = chain(withBody("async function f()", "try { await save() } catch (e) { undo(); throw e }"));
-      expect(typeof r.fix).toBe("string");
-      expect(r.patched).toContain("const e = attempted.error");
-      expect(r.patched).toContain("return attempted");
-      expect(of(r.after, "E1452")).toEqual([]);
-      expect(of(r.after, "E1453")).toEqual([]);
-      expect(added(r.before, r.after)).toEqual([]);
-    },
-    CHECK_CASE_BOUND,
-  );
-
-  test(
-    "the same statement in a function declared `Promise<void>` is one E1452 with no fix",
-    () => {
-      const d = of(
-        run(withBody("async function f(): Promise<void>", "try { await save() } catch (e) { undo(); throw e }")),
-        "E1452",
-      );
-      expect(d).toHaveLength(1);
-      expect(d[0]?.fix).toBeUndefined();
-    },
-    CHECK_CASE_BOUND,
-  );
-
-  test(
-    "for any generated statements kept in the `try` and any clause that does not read its binding (none, `_`-named, or unread), the fix removes the `try` and the clause and keeps the statements, with no `attempt`",
-    () => {
-      const stmt = fc.constantFrom("await save()", "use(1)", "await save(); use(2)");
-      const clause = fc.constantFrom("catch {}", "catch (_e) {}", "catch (e) { undo() }", "catch (e) { void e }");
-      fc.assert(
-        fc.property(stmt, clause, (s, c) => {
-          const r = chain(withBody("async function f()", `try { ${s} } ${c}`));
-          expect(typeof r.fix, c).toBe("string");
-          expect(r.patched, c).not.toContain("attempt");
-          expect(r.patched, c).not.toContain("try");
-          for (const part of s.split("; ")) expect(r.patched, c).toContain(part);
-          expect(of(r.after, "E1452"), c).toEqual([]);
-          expect(of(r.after, "E1453"), c).toEqual([]);
-        }),
-        { seed: SEED, numRuns: 10 },
-      );
-    },
-    CHECK_CASE_BOUND,
-  );
-
-  test(
-    "with a `finally`, the fix of a clause that does not read its binding removes the clause alone",
-    () => {
-      const r = chain(withBody("async function f()", "try { await save() } catch {} finally { undo() }"));
-      expect(typeof r.fix).toBe("string");
-      expect(r.patched).toContain("finally");
-      expect(r.patched).toContain("await save()");
-      expect(r.patched).not.toContain("catch");
-      expect(of(r.after, "E1452")).toEqual([]);
-    },
-    CHECK_CASE_BOUND,
-  );
-});
 
 describe("k.failures Fixes: every fix compiles and holds no E1453", () => {
   test(
