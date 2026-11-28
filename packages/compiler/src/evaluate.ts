@@ -5,6 +5,7 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { EvaluateFailure } from "./EvaluateFailure.ts";
 import { EVALUATOR_BOOTSTRAP } from "./internal/EVALUATOR_BOOTSTRAP.ts";
+import { evaluationTemps } from "./internal/evaluationTemps.ts";
 import { liveEvaluators } from "./internal/liveEvaluators.ts";
 import type { EvaluateInput } from "./types/EvaluateInput.ts";
 import type { EvaluateResult } from "./types/EvaluateResult.ts";
@@ -86,6 +87,7 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
   const answer = input.answer ?? ((): EvaluatorAnswer => REFUSED);
   if (input.signal?.aborted === true) return Promise.reject(input.signal.reason);
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluator-")));
+  evaluationTemps.add(cwd);
   const { file: bin, args } = command(entry, deadlineMs);
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
@@ -198,7 +200,7 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
       clearTimeout(timer);
       input.signal?.removeEventListener("abort", onAbort);
       liveEvaluators.remove(child);
-      fs.rmSync(cwd, { recursive: true, force: true });
+      evaluationTemps.remove(cwd);
       if (aborted && ended === undefined) {
         reject(input.signal?.reason);
         return;

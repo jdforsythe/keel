@@ -20,6 +20,7 @@ import { UNRESOLVED_MARK } from "./UNRESOLVED_MARK.ts";
 import { bundleFailure } from "./bundleFailure.ts";
 import { censusPlugin } from "./censusPlugin.ts";
 import { contractOf } from "./contractOf.ts";
+import { evaluationTemps } from "./evaluationTemps.ts";
 import { evaluatorAnswers } from "./evaluatorAnswers.ts";
 import { importMetaPlugin } from "./importMetaPlugin.ts";
 import { internalFailure } from "./internalFailure.ts";
@@ -410,6 +411,7 @@ export async function evaluateProject(input: {
   const text = (js?.text ?? "").replace(UNRESOLVED_MARK, () => JSON.stringify(unresolved));
   // The bundle runs in an evaluator (k.evaluator), alone in a folder of its own; the command answers and records.
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluate-")));
+  evaluationTemps.add(dir);
   const asked = evaluatorAnswers();
   const strays: ProblemRecord[] = [];
   let out: Awaited<ReturnType<typeof evaluate>>;
@@ -427,7 +429,7 @@ export async function evaluateProject(input: {
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    evaluationTemps.remove(dir);
   }
   if (out instanceof EvaluateFailure) throw evaluatorFailure(out, map, root);
   const json: unknown = typeof out.default === "string" ? JSON.parse(out.default) : undefined;
