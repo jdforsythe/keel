@@ -12,7 +12,7 @@ import { routeTable } from "@keel/router";
 import { createApp } from "@keel/server";
 import { Session, SessionsConfig } from "@keel/std-sessions";
 import { routes as sessions } from "@keel/std-sessions/routes";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { routes as ops } from "../modules/ops/routes.ts";
 import topology from "../topology.ts";
 import { derivedStd } from "./derivedStd.ts";
@@ -20,7 +20,6 @@ import { derivedStd } from "./derivedStd.ts";
 const BASE = "http://localhost";
 /** The build's `std.json`, derived from the tree's manifests in a file of its own. */
 const STD = derivedStd(fileURLToPath(new URL("..", import.meta.url)));
-afterAll(STD.drop);
 /** The hash of the deployed service's reader cookie, as `modules/ops/module.ts` lists it. */
 const READER = "h1NjuCrFnI-AX_1RSVPsvEjwe6-Em7G-6PDzHAqbRfA";
 /** The deployable's table as its generated entry merges it: `ops` and the placed `sessions` package's routes. */
@@ -113,7 +112,7 @@ describe("apps/sessions in plain node", () => {
   });
 
   it("the module's readers entry reaches the service through the built std.json", async () => {
-    const { ctx } = await service(STD.file);
+    const { ctx } = await service(STD);
     const readers = Object.values(stdConfig(ctx, "@keel/std-sessions", SessionsConfig)).flatMap((c) => c.readers ?? []);
     expect(readers).toEqual([READER]);
   });

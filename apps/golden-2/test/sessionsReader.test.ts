@@ -3,7 +3,7 @@
 // `user` or `caller` in `readers`, else 403 `keel.denied`. A user signed in through the real identity mount, who is not
 // in `readers`, is refused both, as is a request with no session.
 import { createApp } from "@keel/server";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import source from "../identity.server.ts";
 import mount from "../identity.ts";
 import topology from "../topology.ts";
@@ -14,7 +14,6 @@ import { apiCtx } from "./simApi.ts";
 
 /** The build's std config, as the generated entry passes it, derived from the tree: the `readers` of the manifests. */
 const STD = derivedStd();
-afterAll(STD.drop);
 
 describe("the sessions routes behind the reader guard", () => {
   it("refuse a signed-out request and a signed-in user who is not a reader", async () => {
@@ -24,7 +23,7 @@ describe("the sessions routes behind the reader guard", () => {
       ctx: apiCtx(61),
       deployable: "api",
       identity: source,
-      std: STD.file,
+      std: STD,
     });
     const b = browser(app);
     for (const path of ["/sessions/tally", "/sessions/list"]) {

@@ -9,7 +9,7 @@ import { createApp, identity } from "@keel/server";
 import { NoRows, sql } from "@keel/std-postgres";
 import { record } from "@keel/std-sessions";
 import { renderRoute } from "@keel/testing";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { accountsDb } from "../modules/accounts/accountsDb.server.ts";
 import { routes } from "../modules/accounts/routes.ts";
 import topology from "../topology.ts";
@@ -24,7 +24,6 @@ const PASSWORD = "typed horse battery staple";
 const READER = "golden-2-ops";
 /** The build's std config, as the generated entry passes it, derived from the tree (tests run in the app's folder): it holds the `readers` of `modules/accounts/module.ts`. */
 const STD = derivedStd();
-afterAll(STD.drop);
 
 /** The api over `server` with a switchable identity: each request is made by `who.id` (`''` for no one). */
 async function api(server: SimCtx) {
@@ -35,7 +34,7 @@ async function api(server: SimCtx) {
     ctx: server,
     deployable: "api",
     identity: identity({ identify: async () => who.id }),
-    std: STD.file,
+    std: STD,
   });
   return { app, who };
 }
