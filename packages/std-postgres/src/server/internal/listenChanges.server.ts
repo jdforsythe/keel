@@ -86,7 +86,12 @@ function open(url: string): Listener {
         },
         (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
       );
-      up = r.ok;
+      if (r.ok) up = true;
+      else
+        switch (r.error.code) {
+          case "keel.unreachable":
+            up = false;
+        }
       return up;
     } finally {
       if (!up) lost();

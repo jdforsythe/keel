@@ -1,3 +1,4 @@
+import type { Infer } from "@keel/schema";
 import { ConstraintError } from "../../ConstraintError.schema.ts";
 import { DatabaseError } from "../../DatabaseError.schema.ts";
 import type { Unreachable } from "../../Unreachable.ts";
@@ -19,17 +20,32 @@ import { sqlstateOf } from "./sqlstateOf.server.ts";
  * the defect E2461; a value that is not the database's passes on as thrown.
  */
 export function answered(x: unknown): ConstraintError | DatabaseError | Unreachable | undefined {
-  const name = ConstraintName.parse(field(x, "constraint") || field(x, "column"));
-  const sqlstate = Sqlstate.parse(sqlstateOf(field(x, "code")));
-  if (name.ok && isAnswer(x, "constraint")) {
+  // A name or SQLSTATE its schema refuses is none: such an answer falls through to E2461.
+  let name: Infer<typeof ConstraintName> | undefined;
+  const parsedName = ConstraintName.parse(field(x, "constraint") || field(x, "column"));
+  if (parsedName.ok) name = parsedName.value;
+  else
+    switch (parsedName.error.code) {
+      case "schema.invalid":
+        name = undefined;
+    }
+  let sqlstate: Infer<typeof Sqlstate> | undefined;
+  const parsedState = Sqlstate.parse(sqlstateOf(field(x, "code")));
+  if (parsedState.ok) sqlstate = parsedState.value;
+  else
+    switch (parsedState.error.code) {
+      case "schema.invalid":
+        sqlstate = undefined;
+    }
+  if (name !== undefined && isAnswer(x, "constraint")) {
     const broke = ConstraintError.make({ kind: constraintKind(x) }, "A row breaks a constraint");
-    constraintNames.set(broke, name.value);
+    constraintNames.set(broke, name);
     return broke;
   }
-  if (sqlstate.ok && isAnswer(x, "rerun"))
-    return DatabaseError.make({ sqlstate: sqlstate.value }, "The database ran the statement into a conflict");
-  if (sqlstate.ok && isAnswer(x, "database"))
-    return DatabaseError.make({ sqlstate: sqlstate.value }, "The database refused the statement");
+  if (sqlstate !== undefined && isAnswer(x, "rerun"))
+    return DatabaseError.make({ sqlstate }, "The database ran the statement into a conflict");
+  if (sqlstate !== undefined && isAnswer(x, "database"))
+    return DatabaseError.make({ sqlstate }, "The database refused the statement");
   if (isAnswer(x, "lost")) return errors.unreachable;
   if (!isAnswer(x, "thrown")) noErrorTakes(field(x, "code"));
   return undefined;

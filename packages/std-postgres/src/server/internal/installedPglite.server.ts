@@ -18,5 +18,9 @@ export function installedPglite(resolve: (id: string) => string): string | undef
     () => dirname(resolve("@electric-sql/pglite")),
     (x) => (x instanceof Error && Reflect.get(x, "code") === "MODULE_NOT_FOUND" ? NOT_INSTALLED : undefined),
   );
-  return found.ok ? found.value : undefined;
+  if (found.ok) return found.value;
+  switch (found.error.code) {
+    case "postgres.notInstalled":
+      return undefined;
+  }
 }
