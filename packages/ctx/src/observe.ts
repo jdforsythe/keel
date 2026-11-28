@@ -18,7 +18,7 @@ import { narrowEvent } from "./internal/narrowEvent.ts";
 export function observe<K extends CtxEvent["kind"] = never>(
   ctx: Ctx,
   kinds: EveryKind<K> | readonly [K, ...K[]],
-  fn: (event: ObservedEvent<K>) => void,
+  fn: (event: NoInfer<ObservedEvent<K>>) => void,
 ): () => void {
   const own = hubOf(ctx);
   // The function filters by kind itself, so a hub calls every observer's and only `takesErrors` reads `kinds`.
