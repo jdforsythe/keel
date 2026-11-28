@@ -17,7 +17,11 @@ export async function runOnce(
 ): Promise<string | undefined> {
   if (j === undefined) return "jobs.unknown";
   const parsed = j.input.parse(input);
-  if (!parsed.ok) return "keel.fields";
+  if (!parsed.ok)
+    switch (parsed.error.code) {
+      case "schema.invalid":
+        return "keel.fields";
+    }
   const t = new AbortController();
   a.signal.addEventListener("abort", () => t.abort(), { once: true });
   // Both sides answer as a `Result`, so the race drops no rejection. The run's own `Result` rides in an object so
