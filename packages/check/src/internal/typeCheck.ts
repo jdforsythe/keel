@@ -7,6 +7,7 @@ import type { SourceFile } from "../types/SourceFile.ts";
 import type { Annotated } from "./Annotated.ts";
 import { CACHE_FORMAT } from "./CACHE_FORMAT.ts";
 import type { FormatSite } from "./FormatSite.ts";
+import { FAILURE_NOT_READ } from "./FAILURE_NOT_READ.ts";
 import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
 import { NESTED_RESULT_MESSAGE } from "./NESTED_RESULT_MESSAGE.ts";
 import type { TypeEntry } from "./TypeEntry.ts";
@@ -15,6 +16,7 @@ import { annotateProps } from "./annotateProps.ts";
 import { applyEdits } from "./applyEdits.ts";
 import { calleeUses } from "./calleeUses.ts";
 import { dateReads } from "./dateReads.ts";
+import { failuresNotRead } from "./failuresNotRead.ts";
 import { floatingPromises } from "./floatingPromises.ts";
 import { errArgumentAt } from "./errArgumentAt.ts";
 import { formatLiterals } from "./formatLiterals.ts";
@@ -35,6 +37,7 @@ import { probeRecorder } from "./probeRecorder.ts";
 import { probesHold } from "./probesHold.ts";
 import { referenceDirectives } from "./referenceDirectives.ts";
 import { resultDiscards } from "./resultDiscards.ts";
+import { pageWorkWithoutElement } from "./pageWorkWithoutElement.ts";
 import { tasksOnServer } from "./tasksOnServer.ts";
 import { textNodes } from "./textNodes.ts";
 import { topologyFor } from "./topologyFor.ts";
@@ -364,7 +367,10 @@ function pass(
     };
     const discarded = resultDiscards(sf, checker);
     for (const at of discarded) push("E1453", at, RESULT_DISCARDED, "k.errors");
-    // E1456 in app code and a library's files; a library's diagnostic carries no fix (`check`).
+    // E1453 for a `Result` whose failure nothing reads, and E1456, in app code and a library's files; a library's
+    // diagnostic carries no fix (`check`).
+    if (isAppPath(file.path) || library.has(file.path))
+      for (const at of failuresNotRead(sf, checker)) push("E1453", at, FAILURE_NOT_READ, "k.failures");
     if (isAppPath(file.path) || library.has(file.path))
       for (const f of floatingPromises(sf, checker, new Set(discarded), (name) => {
         const own = byName.get(norm(name));
@@ -387,7 +393,8 @@ function pass(
           path: file.path,
           ...lineCol(file.source, pos),
           message: f.message,
-          see: "k.failures",
+          // A reader that does not read is k.failures Taking a failure; a dropped carrier is a k.floating form.
+          see: f.code === "E1456" && !/does not read/.test(f.message) ? "k.floating" : "k.failures",
           ...(fix === "" ? {} : { fix }),
         });
       }
@@ -449,6 +456,25 @@ function pass(
     const id = m[2] ?? "";
     return Object.values(read?.topology ?? {}).some((d) => d.modules.includes(id));
   };
+  // E1259 at check (k.runtime Page work): a route component with page work that returns no element.
+  for (const [fileName, offsets] of pageWorkWithoutElement(judged, checker)) {
+    const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
+    if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;
+    const original = views.get(`${base}/${file.path}`)?.original ?? ((p: number) => p);
+    for (const site of offsets) {
+      const pos = original(site);
+      if (pos < 0) continue;
+      const name = /^[A-Za-z_$][\w$]*/.exec(file.source.slice(pos))?.[0] ?? "component";
+      out.push({
+        kind: "diag",
+        code: "E1259",
+        path: file.path,
+        ...lineCol(file.source, pos),
+        message: `${name} starts page work but its route level renders no element`,
+        see: "k.runtime",
+      });
+    }
+  }
   for (const [fileName, offsets] of tasksOnServer(judged, paths, checker, routesEntry)) {
     const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
     if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;

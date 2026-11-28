@@ -19,6 +19,7 @@ const COMPARISONS = new Set([
   ts.SyntaxKind.GreaterThanEqualsToken,
 ]);
 const ON_ERROR = "onError does not read the error";
+const OBSERVER = "error observer does not read the event";
 const RESULT_DROPPED = "Result returned where it is dropped";
 /** The storing calls whose argument a promise is kept in: method name -> index of the first stored argument. */
 const STORES: ReadonlyMap<string, number> = new Map([
@@ -302,16 +303,33 @@ function declares(id: ts.Identifier): boolean {
 }
 
 /** Whether the callee of `call` is `@keel/reactive`'s `scope`, through aliases. */
-function isScopeCall(call: ts.CallExpression, checker: ts.TypeChecker): boolean {
+function isKernelCall(call: ts.CallExpression, checker: ts.TypeChecker, name: string, pkg: RegExp): boolean {
   const sym = checker.getSymbolAtLocation(call.expression);
   const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
   const file =
     target?.valueDeclaration?.getSourceFile().fileName ?? target?.declarations?.[0]?.getSourceFile().fileName;
-  return target?.getName() === "scope" && file !== undefined && /[\\/]reactive[\\/]/.test(file);
+  return target?.getName() === name && file !== undefined && pkg.test(file);
+}
+
+const isScopeCall = (call: ts.CallExpression, checker: ts.TypeChecker): boolean =>
+  isKernelCall(call, checker, "scope", /[\\/]reactive[\\/]/);
+
+/**
+ * Whether `call` is `@keel/ctx`'s `observe` naming `'error'` in its kinds (k.ctx Observers): an observer that takes
+ * errors, which k.failures Taking a failure judges. `'*'` takes none.
+ */
+function takesErrors(call: ts.CallExpression, checker: ts.TypeChecker): boolean {
+  const kinds = call.arguments[1];
+  return (
+    kinds !== undefined &&
+    ts.isArrayLiteralExpression(kinds) &&
+    kinds.elements.some((k) => ts.isStringLiteralLike(k) && k.text === "error") &&
+    isKernelCall(call, checker, "observe", /[\\/]ctx[\\/]/)
+  );
 }
 
 /**
- * Whether `e` is only tested (k.failures rule 6): through parentheses and the operands of `&&`, `||` and `??`, it is
+ * Whether `e` is only tested (k.floating 6): through parentheses and the operands of `&&`, `||` and `??`, it is
  * the operand of `!` or `typeof`, the condition of `if`, `while`, `do`, `for` or `?:`, or an operand of a comparison.
  */
 function tested(e: ts.Expression): boolean {
@@ -359,7 +377,7 @@ function isReference(t: ts.Type): t is ts.TypeReference {
 }
 
 /**
- * Whether a call's result holds a promise anywhere reading it reaches (k.failures rule 1): a property, an element, a
+ * Whether a call's result holds a promise anywhere reading it reaches (k.floating 1): a property, an element, a
  * tuple member, an index signature, a union or intersection member, or a type argument of a generic instance
  * (`Map`, `Set`, `Record`, `Array`, `ReadonlyArray`), at any depth, each type visited once. A function type holds
  * none, since nothing ran. A default library's non-generic object type (the DOM's) is not looked into.
@@ -475,8 +493,8 @@ export function floatingPromises(
     if (dom) out.push({ at: right.getStart(sf), message: DROPPED, fix: null, code: "E1456" });
     else judgeCallback(right);
   };
-  /** A scope's `onError` that does not read its error (k.failures Reading): at the function. */
-  const judgeOnError = (value: ts.Expression): void => {
+  /** A scope's `onError` or an `'error'` observer that does not read its parameter (k.failures Reading): at the function. */
+  const judgeOnError = (value: ts.Expression, message = ON_ERROR): void => {
     let fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration | undefined;
     if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) fn = value;
     else if (ts.isIdentifier(value)) {
@@ -493,7 +511,7 @@ export function floatingPromises(
     }
     if (fn === undefined || fn.body === undefined) return;
     if (!readsParam(fn, fn.getSourceFile(), checker))
-      out.push({ at: value.getStart(sf), message: ON_ERROR, fix: null, code: "E1456" });
+      out.push({ at: value.getStart(sf), message, fix: null, code: "E1456" });
   };
   /** Each element of `Promise.race`'s array that can reject and that nothing else reads: a dropped loser. */
   const judgeRace = (call: ts.CallExpression): void => {
@@ -576,7 +594,8 @@ export function floatingPromises(
   const candidates: { readonly id: ts.Identifier; readonly code: "E1456" | "E1453" }[] = [];
   const stores: ts.Identifier[] = [];
   const visit = (n: ts.Node): void => {
-    if (ts.isExpressionStatement(n) && !skip.has(n.getStart(sf))) {
+    // A `Result` statement is E1453's alone; under `void` its promise is E1456's too (k.floating 1).
+    if (ts.isExpressionStatement(n) && (!skip.has(n.getStart(sf)) || ts.isVoidExpression(n.expression))) {
       const found: Leaf[] = [];
       leaves(n.expression, found, true, true);
       const floating = found.filter((l) => floats(l.e, checker));
@@ -601,7 +620,7 @@ export function floatingPromises(
       const found: Leaf[] = [];
       leaves(n.expression, found, false, false);
       for (const l of found)
-        if (!skip.has(l.e.getStart(sf)) && floats(l.e, checker))
+        if (!skip.has(l.e.getStart(sf)) && !reported.has(l.e) && floats(l.e, checker))
           out.push({ at: l.e.getStart(sf), message: STATEMENT, fix: null, code: "E1456" });
     }
     // A call whose type includes a promise, only tested (`!`, `typeof`, a condition, a comparison): rule 6.
@@ -615,6 +634,8 @@ export function floatingPromises(
     if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
       (n.arguments ?? []).forEach((a, i) => judgeCallback(a, n, i));
       if (ts.isCallExpression(n)) {
+        const observer = n.arguments[2];
+        if (observer !== undefined && takesErrors(n, checker)) judgeOnError(observer, OBSERVER);
         const callee = n.expression;
         if (
           ts.isPropertyAccessExpression(callee) &&

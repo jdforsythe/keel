@@ -558,6 +558,13 @@ const ROWS: readonly Row[] = [
     "Card({ icon: Icon() }) -> Card({ icon: () => Icon() })",
     "k.claim",
   ],
+  [
+    "E1259",
+    "page work in a route level that renders no element",
+    "A level whose component calls effect or task is an island; with no element it has nowhere to carry data-k-island, and its work would never run.",
+    "return null -> return <Text>{label}</Text>",
+    "k.runtime",
+  ],
   ["E1301", "calling an undeclared transaction", "", "add it to the component's uses: [addItem]", "k.store"],
   [
     "E1302",
@@ -766,10 +773,10 @@ const ROWS: readonly Row[] = [
   ],
   [
     "E1456",
-    "a floating promise",
-    "Its rejection reaches no one: a promise as a statement (void, !, typeof too), an unread binding or collection, an async callback whose type drops it, an onError that ignores its error, a race loser. Give it an owner: await, a task, a job.",
+    "a floating promise, or an onError or error observer that reads nothing",
+    "Forms: a promise as a statement (void too) or tested (!, typeof, if), an unread binding or collection, an async callback whose type drops it, a race loser, an onError or 'error' observer ignoring its event. All but the race are early warnings: the run time reports the rejection too.",
     "save() -> await save()",
-    "k.failures",
+    "k.floating",
   ],
   [
     "E1455",
@@ -1283,6 +1290,13 @@ const ROWS: readonly Row[] = [
     "One name reaches one capability; the module id prefixes it so modules never collide.",
     "register('mongo', impls) -> register('notes.mongo', impls)",
     "k.data",
+  ],
+  [
+    "E1609",
+    "a sim ctx made in a realm where @keel/ctx/sim was never evaluated",
+    "The simulation is its own entry, so an app's browser bundle carries none. @keel/testing and keel test import it.",
+    "createCtx({ mode: 'sim' }) in a script -> import '@keel/ctx/sim' first",
+    "k.sim",
   ],
   ["E1651", "ctx.net.fetch in app code", "", "declare an endpoint in the service and call it", "k.services"],
   [
