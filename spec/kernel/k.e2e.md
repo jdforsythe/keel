@@ -44,3 +44,4 @@ From `@keel/testing/e2e`: a test of the built app in a real browser against its 
 - Two files of one library calling `serve({ page: 'src/Card.ts' })` at once each serve their page, and after both end no `.keel/e2e-host-*` folder is left.
 - `serve({ page: 'src/Card.ts', wrap: 'test/Frame.ts' })` serves `Card` inside `Frame`'s `children`, and with `tokens: 'test/dark.ts'` the page's `style` reads the colours that file gives.
 - `serve({ page: '../other/src/Card.ts' })` and `serve({ page: 'test/Card.ts' })` in a library's folder reject E1736 naming the path.
+- `keel test --e2e` in a library's folder writes no `.keel/` artifact there, and `keel check` after it reports no E1005.
