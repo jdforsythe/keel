@@ -23,7 +23,8 @@ export function shellMount(
   },
 ): void {
   const origin = opts.origin?.origin;
-  // The shell's own scope owns its launch report and each return link: a failure is the ctx's `error` event.
+  // The shell's own scope, nested in its caller's (the entry's module root), owns its launch report and each return
+  // link: a failure is the ctx's `error` event. Called while no scope runs, it raises E1208.
   const own = scope(() => undefined);
   const { link, launch } = mountRequests(ctx, {
     id: opts.id,

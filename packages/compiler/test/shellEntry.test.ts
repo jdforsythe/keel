@@ -32,9 +32,10 @@ describe("entryCode shell", () => {
       const shell = { kind, origin: "https://app.example", id: "dev.keel.app" };
       const code = entryCode(["/r.ts"], "c.css", {}, {}, shell, "production", true);
       expect(code).toContain(`import { shellMount as __keelMount } from "${pkg}/shellMount";`);
+      expect(code).toContain('import { moduleRoot as __keelRoot } from "@keel/reactive/internal";');
       expect(code).toContain('import __keelIdentity from "/identity.ts";');
       const call =
-        '__keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example"), mount: __keelIdentity });';
+        '__keelRoot(() => __keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example"), mount: __keelIdentity }));';
       expect(code).toContain(call);
       expect(code.indexOf("const ctx =")).toBeLessThan(code.indexOf(call));
       expect(code.indexOf(call)).toBeLessThan(code.indexOf("createRouter("));
@@ -46,7 +47,7 @@ describe("entryCode shell", () => {
   it("with the shell's id and no identity.ts calls shellMount with no mount and imports no identity", () => {
     const shell = { kind: "tauri", origin: "https://app.example", id: "dev.keel.app" } as const;
     const code = entryCode(["/r.ts"], "c.css", {}, {}, shell);
-    expect(code).toContain('__keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example") });');
+    expect(code).toContain('__keelRoot(() => __keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example") }));');
     expect(code).not.toContain("identity");
   });
 
