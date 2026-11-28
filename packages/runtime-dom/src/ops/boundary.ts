@@ -1,5 +1,6 @@
 import { report } from "@keel/ctx/internal";
-import { effect, scope, signal } from "@keel/reactive";
+import { scope, signal } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { Catcher } from "../internal/Catcher.ts";
 import type { Unit } from "../internal/Unit.ts";
 import { consumed } from "../internal/consumed.ts";

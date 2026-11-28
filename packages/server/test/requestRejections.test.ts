@@ -73,7 +73,9 @@ describe("a floating rejection nobody awaits", () => {
         {
           kind: "diag",
           code: "E1577",
-          message: `uncaught rejection in work of route ${route}`,
+          message: expect.stringMatching(
+            new RegExp(`^uncaught rejection in work of route ${route.replace(".", "\\.")}: Error #[0-9a-f]{8}`),
+          ),
           see: "k.deploy",
           frames: [],
         },
@@ -88,7 +90,13 @@ describe("a floating rejection nobody awaits", () => {
     void Promise.reject(new Error(`refused ${CONTACT}`));
     await settled();
     expect(parsed(side.records)).toEqual([
-      { kind: "diag", code: "E1577", message: "uncaught rejection in work of route -", see: "k.deploy", frames: [] },
+      {
+        kind: "diag",
+        code: "E1577",
+        message: expect.stringMatching(/^uncaught rejection in work of route -: Error #[0-9a-f]{8}/),
+        see: "k.deploy",
+        frames: [],
+      },
     ]);
     expect(side.stops()).toBe(0);
     expect(side.rejections()).toBe(1);

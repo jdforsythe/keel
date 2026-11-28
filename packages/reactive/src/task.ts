@@ -68,7 +68,10 @@ const toCtx = (ctx: Ctx, reason: unknown): void =>
  * `simulate` its work is work in flight, named `task`.
  */
 export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>): void {
-  if (serverRender.on) return;
+  if (serverRender.on) {
+    serverRender.work = true;
+    return;
+  }
   if (serverProcess.on || serverProcess.here()) throw refused("E1209", serverProcess.message);
   const home = scopeNode();
   if (home === null) throw refused("E1203", OUTSIDE);

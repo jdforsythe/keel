@@ -1,4 +1,5 @@
-import { effect, owner } from "@keel/reactive";
+import { owner } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { on, prop } from "@keel/runtime-dom/ops";
 import type { Value } from "@keel/runtime-dom/ops";
 import { appendChildren } from "../internal/appendChildren.ts";

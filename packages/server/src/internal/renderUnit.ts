@@ -23,6 +23,7 @@ export function renderUnit(
   const out: { value: unknown; error: { e: unknown } | null } = { value: undefined, error: null };
   serverMode.on = true;
   serverRender.on = true;
+  serverRender.work = false;
   serverMode.nothing = false;
   made.on = true;
   made.from = made.seq;

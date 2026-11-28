@@ -47,7 +47,11 @@ describe("a failure at an arbitrary point of a request's life", () => {
             {
               kind: "diag",
               code: "E1577",
-              message: `uncaught rejection in work of route ${FLOATING[target]}`,
+              message: expect.stringMatching(
+                new RegExp(
+                  `^uncaught rejection in work of route ${FLOATING[target].replace(".", "\\.")}: Error #[0-9a-f]{8}`,
+                ),
+              ),
               see: "k.deploy",
               frames: [],
             },

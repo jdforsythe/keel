@@ -1,6 +1,6 @@
 import type { Field } from "@keel/forms";
 import type { Computed } from "@keel/reactive";
-import { effect } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { Handler } from "@keel/runtime-dom";
 import { prop } from "@keel/runtime-dom/ops";
 import { appendChildren } from "../internal/appendChildren.ts";

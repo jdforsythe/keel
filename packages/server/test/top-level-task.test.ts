@@ -67,7 +67,7 @@ beforeAll(() => {
   );
   write(
     "node_modules/top-task/index.js",
-    'import { scope, task } from "@keel/reactive";\nimport { createCtx } from "@keel/ctx";\nexport const started = scope(() => task(createCtx({ mode: "sim" }), async () => { process.stdout.write("top-task-ran\\n"); }));\n',
+    'import { scope, task } from "@keel/reactive";\nimport { createCtx } from "@keel/ctx";\nexport const started = scope(() => task(createCtx({ mode: "real" }), async () => { process.stdout.write("top-task-ran\\n"); }), { detached: true });\n',
   );
   write("node_modules/top-task/index.d.ts", "export declare const started: unknown;\n");
   write("modules/app/shared.ts", 'import { started } from "top-task";\nexport const shared = started;\n');
