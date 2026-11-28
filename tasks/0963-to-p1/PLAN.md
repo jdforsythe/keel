@@ -1082,6 +1082,8 @@ State at the last checkpoint; each lane is a subagent in its worktree. The older
 
 - Checkpoint 344 of 2026-11-28: the chain's next: a builder on `lane-r-boundary` (RFC 0251): merges the main line (it predates six landed RFCs), takes `evaluate` from RFC 0255 and settles the four meeting points of that RFC's item 8, builds what remains against the written conformance, writes its code to RFC 0245's rules. After it: RFC 0248 `lane-r-sessions` (built, conformance complete).
 
+- Checkpoint 345 of 2026-11-28: `lane-gate12`'s first whole run after the merge with RFC 0255: 102 tasks, 6 failed; check and budgets green. A conformance fixture brought by the main line (`packages/testing/conformance/fixtures/e2e/node-app.ts:94`: a handler with `void (async () => defect('boom'))()`, floating under k.floating Forms 1) fails all 57 testing e2e cases: with a conformance-writer. Build faults with a fixer: `shellMount`'s ownerless scope in std-tauri and std-capacitor (E1208), the same in a household test, the server's `top-level-task` test missing its E1209 line, `keel docs k.cli` at 1,577 tokens of 1,500, two records for one parse error under `keel dev`, and the dev refresh not writing `surface.json` after a contract path edit within 2 s (it does on the main line: this lane's merge broke or slowed it). Then the whole runs again.
+
 ## Next action
 1. `git worktree list`, `git status --short`, `gh run list --branch jdforsythe/test-impl --limit 2`, `git log --oneline origin/jdforsythe/test-impl -1`. Read `docs/HANDOFF.md` whole and checkpoint 308. Check that subagents can run (the usage limit).
 2. Mend the local gate's tooling (approved, checkpoint 309): a small lane off the main line, one whole `pnpm gate` to prove it, merge, push.
