@@ -85,16 +85,27 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
   const entry = fs.realpathSync(input.entry);
   const answer = input.answer ?? ((): EvaluatorAnswer => REFUSED);
   if (input.signal?.aborted === true) return Promise.reject(input.signal.reason);
-  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluator-")));
-  const { file: bin, args } = command(entry, deadlineMs);
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, {
+  // Held before its working folder exists: an interrupt from here on removes both folders (liveEvaluators).
+  const held = liveEvaluators.hold([path.dirname(entry)]);
+  let cwd = "";
+  let child: ReturnType<typeof spawn>;
+  try {
+    cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluator-")));
+    held.dirs.push(cwd);
+    const { file: bin, args } = command(entry, deadlineMs);
+    child = spawn(bin, args, {
       cwd,
       env: evaluatorEnv(),
       stdio: ["pipe", "ignore", "ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    liveEvaluators.add(child, [cwd, path.dirname(entry)]);
+  } catch (e) {
+    liveEvaluators.release(held);
+    if (cwd !== "") fs.rmSync(cwd, { recursive: true, force: true });
+    return Promise.reject(e);
+  }
+  held.child = child;
+  return new Promise((resolve, reject) => {
     let file: string | undefined;
     let ended: EvaluateResult | undefined;
     let late = false;
@@ -195,7 +206,7 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       input.signal?.removeEventListener("abort", onAbort);
-      liveEvaluators.remove(child);
+      liveEvaluators.release(held);
       fs.rmSync(cwd, { recursive: true, force: true });
       if (aborted && ended === undefined) {
         reject(input.signal?.reason);
