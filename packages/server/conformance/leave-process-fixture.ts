@@ -202,10 +202,10 @@ export const quiet = loader(app, "app.home", { output: Data }, () => Promise.res
 `,
   "laundered.server.ts": `import { loader } from "@keel/router";
 import { app } from "./app.contract.ts";
-import { ok } from "@keel/schema";
+import { defect, ok } from "@keel/schema";
 import { Data } from "./Data.schema.ts";
 function drop(_x: unknown): void {}
-const save = (): Promise<void> => Promise.reject(new Error(${JSON.stringify(THROWN)}));
+const save = async (): Promise<void> => defect(${JSON.stringify(THROWN)});
 export const laundered = loader(app, "app.laundered", { output: Data }, () => {
   drop(save());
   return Promise.resolve(ok({ title: "laundered" }));

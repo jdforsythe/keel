@@ -15,6 +15,7 @@ const FILES: Record<string, string> = {
 export const startsTask = unsafe("the fixture decides from its environment whether it starts a task", () => process.env.FX_TASK === "start");
 `,
   "boot.ts": `import { createCtx } from "@keel/ctx";
+import "@keel/ctx/sim";
 import { task } from "@keel/reactive";
 import { startsTask } from "./unsafe/startsTask.ts";
 const ctx = createCtx({ mode: "sim", seed: 1 });

@@ -1,6 +1,6 @@
 // Spec: k.task, clause "With `work` a counter of calls whose promise rejects with `Error('sekrit')`, a top-level `task(ctx, work)` reached at run time only through a parameter (no E1209 at check) calls `work` zero times in `keel build` for a `node`, a `static` and a `client` deployable and in `keel dev` before its first request; each command exits 1 with one E1209 record on stdout naming the module, with no stack, and neither `sekrit` nor `Error:` appears in its output."
 // Seed 1337 (no generated inputs: the clause names its targets). Spawns the real binary over a temp project with `@keel/*` and `vite` linked, as dev-uncaught.test.ts does; every child is waited on to its exit and the `keel dev` child's process group is killed in a `finally`.
-// The module `modules/app/boot.ts` starts a task at its top level through a parameter, so `keel check` follows no call to it (k.task At evaluation): its work prints `work-ran-marker` and rejects with `Error('sekrit')`.
+// The module `modules/app/boot.ts` starts a task at its top level through a parameter, so `keel check` follows no call to it (k.task At evaluation): its work prints `work-ran-marker` and rejects with `Error('sekrit')`, raised by `AbortSignal.abort(e).throwIfAborted()` in its `async` body, since `throw` and `Promise.reject` are E1451 (k.errors Rules).
 // ASSUMPTION (spec silent): "one E1209 record" is one output line holding `E1209`, "naming the module" is that line holding `boot.ts`, and "no stack" is no line of the form `    at ...`.
 // ASSUMPTION (spec silent): `keel dev` evaluates the server side's app modules at its start, so the process exits without a request; a dev that waits for a first request fails this case by running past its time bound.
 // ASSUMPTION (spec silent): the clause's `work` counter is the marker on stdout; "calls `work` zero times" is no `work-ran-marker` in either stream.
@@ -22,11 +22,12 @@ const SECRET = "sekrit";
 const MESSAGE = "task where no page runs: await it, enqueue a job, use a runner, or start it in a page";
 
 const BOOT = `import { createCtx } from "@keel/ctx";
+import "@keel/ctx/sim";
 import { task } from "@keel/reactive";
 const ctx = createCtx({ mode: "sim", seed: 1 });
 const work = async (): Promise<void> => {
   console.log(${JSON.stringify(MARKER)});
-  await Promise.reject(new Error(${JSON.stringify(SECRET)}));
+  AbortSignal.abort(new Error(${JSON.stringify(SECRET)})).throwIfAborted();
 };
 function start(): void {
   task(ctx, work);

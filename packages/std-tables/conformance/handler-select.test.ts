@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers";
 // Seed: 1337.
 // @vitest-environment happy-dom
 // Assumptions: the table sits under a `Boundary` built with the `boundary` op inside the route's component, whose fallback is `#tt.fell` and records what it caught; the page holds the selection as in `select-all.test.ts`.
-import { type Signal, scope, signal } from "@keel/reactive";
+import { type Scope, type Signal, scope, signal } from "@keel/reactive";
 import { manifest } from "@keel/router";
 import { contract } from "@keel/router/contract";
 import type { Handler } from "@keel/runtime-dom";
@@ -13,7 +13,7 @@ import { s } from "@keel/schema";
 import { DataTable } from "@keel/std-tables";
 import { renderRoute } from "@keel/testing";
 import fc from "fast-check";
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { afterAll, describe, expect, expectTypeOf, test } from "vitest";
 import {
   CELLS,
   LOCALE,
@@ -29,14 +29,19 @@ import {
 } from "./fixtures.ts";
 
 const ROWS = makeRows(8);
+let root: Scope | undefined;
 const selection = (() => {
   let out: Signal<readonly number[]> | undefined;
-  scope(() => {
-    out = signal<readonly number[]>([]);
-  });
+  root = scope(
+    () => {
+      out = signal<readonly number[]>([]);
+    },
+    { detached: true },
+  );
   if (out === undefined) throw new Error("fixture: scope did not run");
   return out;
 })();
+afterAll(() => root?.dispose());
 const caught: unknown[] = [];
 let onSelect: Handler<[readonly (string | number)[]]> = () => {};
 const pickContract = contract("tt", { "tt.list": { path: "/tt", params: s.object({}), search: Search } });

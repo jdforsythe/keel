@@ -53,7 +53,7 @@ const api = service({ contract: apiContract });
 export default function Page(_props: unknown, ctx: Ctx) {
   task(ctx, async () => {
     const r = await api.ping({}, ctx);
-    Reflect.set(globalThis, "pinged", r.ok);
+    Reflect.set(globalThis, "pinged", r.ok ? "ok" : r.error.code);
   });
   return <Box as="main"><Text>web</Text></Box>;
 }
