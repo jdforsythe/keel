@@ -22,7 +22,8 @@ Each resolves k.persist's storage plus `close()` (k.persist Drivers). In `postgr
 
 **Conformance.**
 - Each driver, on a temporary SQLite file and on Postgres (PGlite, and a Postgres 17 service in CI), passes k.persist's storage clauses.
-- A SQLite storage whose `get` meets a driver error with `errcode` 1 rejects with a defect whose `cause.data` is `{ driver: 'sqlite', op: 'get', class: 'sqlite', errcode: 1 }`; a Postgres `set` meeting `code` `57P01` with `{ driver: 'postgres', op: 'set', class: '57', errcode: 0 }`, and one meeting `code` `dup key jane@x.com` with `class` `unknown`.
+- On a file `sqlite(url)` has opened, after a second `node:sqlite` connection to that file runs `drop table keel_kv`, the storage's `get('k')` rejects with a defect whose `cause` is `db.failed` with `data` `{ driver: 'sqlite', op: 'get', class: 'sqlite', errcode: 1 }`.
+- On `postgres(url, { clientFactory })`, the pool passing each call to PGlite until the storage resolves and then rejecting each `query`, its own and its connected clients', with `{ code: '57P01' }`, the storage's `set('k', 'v')` rejects with a defect whose `cause` is `db.failed` with `data` `{ driver: 'postgres', op: 'set', class: '57', errcode: 0 }`; rejecting with `{ code: 'dup key jane@x.com' }`, the `data` is `{ driver: 'postgres', op: 'set', class: 'unknown', errcode: 0 }` and neither the defect's message nor its `cause` holds `jane@x.com`.
 - Two processes on one SQLite file, each serving `createApp` on its driver, with overlapping actions on one store: one saves, the other is 409, and the file holds the first's snapshot.
 - A process killed with SIGKILL after an action's response restarts on the same database and serves the same stored snapshot byte for byte; its next commit's head is one higher.
 - For generated sequences of commits from two connections, the stored values equal a serial order of the commits that resolved `true`.

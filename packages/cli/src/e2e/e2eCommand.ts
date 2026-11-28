@@ -6,6 +6,7 @@ import { createCtx } from "@keel/ctx";
 import { buildCommand } from "../internal/buildCommand.ts";
 import { isError } from "../internal/isError.ts";
 import { makeDiag } from "../internal/makeDiag.ts";
+import { ownLibrary } from "../internal/ownLibrary.ts";
 import { projectFiles } from "../internal/projectFiles.ts";
 import { projectTopology } from "../internal/projectTopology.ts";
 import { vitestRun } from "../internal/vitestRun.ts";
@@ -35,7 +36,9 @@ const trailer = (ok: boolean, tests = 0, failed = 0, skipped = 0): OutRecord => 
  * `keel test --e2e [paths] [--engine] [--no-sandbox]` (k.e2e Files): with no e2e file, `ok test 0 tests` and nothing built; else
  * `keel build` (each unserved `client` deployable built with `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node`
  * one, k.e2e Build input), stopping on its failure; the browser check (E1734); then vitest over the e2e files alone.
- * The run report is `reports/tests/e2e.json`; no other file there changes.
+ * The run report is `reports/tests/e2e.json`; no other file there changes. In a library's own folder (`ownLibrary`,
+ * k.e2e Libraries) nothing of the folder is built and no `.keel/` artifact is written there: each `serve({ page })`
+ * builds its own host project inside its `.keel/e2e-host-<random>/`.
  *
  * Teardown (k.e2e-run): at its start the run sweeps what SIGKILLed runs left (`sweepRunFolders`), then makes its one
  * run folder and points `TMPDIR`, `TMP` and `TEMP` there for vitest, so every data folder, host, profile and trace of
@@ -63,27 +66,7 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
   if (files.length === 0) return [trailer(true)];
   if (io.build === undefined)
     return [makeDiag("T0001", "keel test --e2e runs the built app: run it from the keel binary"), trailer(false)];
-  const topology = projectTopology(projectFiles(io)) ?? {};
-  const deployables = Object.entries(topology);
-  const peers: Record<string, string> = {};
-  if (deployables.some(([, d]) => d.adapter === "client" && d.servedBy === undefined))
-    for (const [name, d] of deployables)
-      if (d.adapter === "node") peers[peerKey(name)] = `http://${name}.peer.keel.test`;
-  const saved = new Map(Object.keys(peers).map((k) => [k, process.env[k]]));
-  Object.assign(process.env, peers);
-  let built: readonly OutRecord[];
-  try {
-    const b = await buildCommand({ ...io, env: { ...io.env, ...peers } }, {});
-    built = b.records;
-    // A build that fails says why on stderr, as `keel build` does.
-    if (b.stderr !== undefined && b.stderr !== "" && built.some((r) => r.kind === "summary" && r.ok === false))
-      process.stderr.write(b.stderr);
-  } finally {
-    for (const [k, v] of saved) {
-      if (v === undefined) Reflect.deleteProperty(process.env, k);
-      else process.env[k] = v;
-    }
-  }
+  const built = ownLibrary(io.cwd) === undefined ? await projectBuild(io) : [];
   const diags = built.filter((r) => r.kind === "diag");
   const buildFailed = built.some((r) => isError(r) || (r.kind === "summary" && r.ok === false));
   if (buildFailed) return [...diags, trailer(false)];
@@ -149,5 +132,32 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
     rmSync(run, { recursive: true, force: true });
+  }
+}
+
+/**
+ * `keel build` of the project the run is in, each unserved `client` deployable built with
+ * `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node` one (k.e2e-run Build input); its records.
+ */
+async function projectBuild(io: Io): Promise<readonly OutRecord[]> {
+  const topology = projectTopology(projectFiles(io)) ?? {};
+  const deployables = Object.entries(topology);
+  const peers: Record<string, string> = {};
+  if (deployables.some(([, d]) => d.adapter === "client" && d.servedBy === undefined))
+    for (const [name, d] of deployables)
+      if (d.adapter === "node") peers[peerKey(name)] = `http://${name}.peer.keel.test`;
+  const saved = new Map(Object.keys(peers).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, peers);
+  try {
+    const b = await buildCommand({ ...io, env: { ...io.env, ...peers } }, {});
+    // A build that fails says why on stderr, as `keel build` does.
+    if (b.stderr !== undefined && b.stderr !== "" && b.records.some((r) => r.kind === "summary" && r.ok === false))
+      process.stderr.write(b.stderr);
+    return b.records;
+  } finally {
+    for (const [k, v] of saved) {
+      if (v === undefined) Reflect.deleteProperty(process.env, k);
+      else process.env[k] = v;
+    }
   }
 }
