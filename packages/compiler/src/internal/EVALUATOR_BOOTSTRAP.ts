@@ -6,6 +6,11 @@
  * - hands `ask` and `at` to the bundle's banner on `globalThis[Symbol.for('keel.evaluator')]`, which the banner takes
  *   and deletes: `ask(question)` writes the question as one JSON line to descriptor 3 and waits (a blocking read of
  *   descriptor 4) for the command's one-line answer; `at(file)` tells the command which entry file is being imported;
+ * - reads each global once while Node's own `WebAssembly` is still in place, and waits until each `compile` and
+ *   `instantiate` those reads started has settled: a global Node loads on its first read can start WebAssembly work
+ *   that continues after an `await` (Node 22 compiles undici's HTTP parser so when `fetch` is first read), and that
+ *   continuation must not meet the banner's `WebAssembly` view, whose refusal no code handles and which would end the
+ *   evaluator with exit 1;
  * - imports the entry and writes `{ t: 'result', json }`, its exports as JSON, or `{ t: 'failure', ... }`, the throw
  *   that ended it as a record: a banner refusal's `keelRefusal` (`what`, `frames`), Node's `ERR_ACCESS_DENIED` and `ERR_DLOPEN_DISABLED` and V8's
  *   code-generation `EvalError` as E1050 with their bundle positions, a thrown E code as it is, any other as E1049.
@@ -110,6 +115,21 @@ const recordOf = (e) => {
   if (code !== undefined && typeof code.value === 'string' && /^E[0-9]{4}$/.test(code.value)) return { code: code.value, message: text, frames };
   return { code: 'E1049', message: text.split(String.fromCharCode(LF))[0], frames };
 };
+const wasmOwn = own(globalThis, 'WebAssembly');
+if (wasmOwn !== undefined && wasmOwn.value !== null && typeof wasmOwn.value === 'object') {
+  const wasm = wasmOwn.value;
+  const started = [];
+  const tracked = (k) => ({ value: (...a) => { const p = Reflect.apply(wasm[k], wasm, a); started.push(p); return p; } });
+  Reflect.defineProperty(globalThis, 'WebAssembly', { ...wasmOwn, value: Object.create(wasm, { compile: tracked('compile'), instantiate: tracked('instantiate') }) });
+  for (const k of Reflect.ownKeys(globalThis)) {
+    if (typeof k === 'string' && k !== 'WebAssembly') try { Reflect.get(globalThis, k); } catch {}
+  }
+  for (let i = 0; i < started.length; i++) {
+    try { await started[i]; } catch {}
+    await new Promise((settled) => { setImmediate(settled); });
+  }
+  Reflect.defineProperty(globalThis, 'WebAssembly', wasmOwn);
+}
 let json;
 try {
   const m = await import(selfUrl);
