@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import type { MessagePort } from "node:worker_threads";
 import { Schedule, type SimCtx, createCtx } from "@keel/ctx";
 import { type RouteTable, isRouteTable } from "@keel/router";

@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, createCtx } from "@keel/ctx";
 import { browserCtx } from "@keel/ctx/internal";
 import type { RouteTable } from "@keel/router";

@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { fileEnds } from "./internal/e2e/fileEnds.ts";
 // The setup `keel test` runs before each test file (`@keel/testing/setup`; tooling's vitest config adds it in an app
 // too): under `KEEL_TEST=1` it reads the project's `.keel/a11y.json` and `tokens.ts` in the working directory once for

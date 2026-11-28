@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type SimCtx, createCtx } from "@keel/ctx";
 import type { JsonValue } from "@keel/schema";
 import type { Snapshot } from "@keel/store";

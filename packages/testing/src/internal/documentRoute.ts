@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, type Net, createCtx } from "@keel/ctx";
 import { browserCtx, holdOn } from "@keel/ctx/internal";
 import { scope } from "@keel/reactive";

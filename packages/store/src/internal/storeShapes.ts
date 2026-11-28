@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, createCtx } from "@keel/ctx";
 import { scope } from "@keel/reactive";
 import { isolate } from "../isolate.ts";
