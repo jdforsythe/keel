@@ -8,5 +8,5 @@ import { iso } from "./internal/iso.ts";
 export function addDays(d: PlainDate, days: number): Result<PlainDate, TemporalError> {
   const r = PlainDate.parse(Number.isInteger(days) ? iso(Date.parse(d) + days * 864e5).slice(0, 10) : "");
   if (r.ok) return ok(r.value);
-  return err(OutOfRange.make({ value: days }, "the date is outside years 0001 to 9999"));
+  return err(OutOfRange.causedBy(r.error, { value: days }, "the date is outside years 0001 to 9999"));
 }
