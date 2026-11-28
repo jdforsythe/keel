@@ -35,11 +35,14 @@ describe("k.ctx Reports: a task's rejection on a bare or sim ctx", () => {
   for (const [name, make] of makers) {
     test(`on ${name}, with no observer taking errors, a task's rejection with \`Error('x')\` writes one line \`keel.unexpected Error: x\` to \`console.error\`; with an \`['error']\` observer, none`, async () => {
       const reject = async (ctx: ReturnType<typeof createCtx>): Promise<void> => {
-        scope(() => {
-          task(ctx, async () => {
-            throw new Error("x");
-          });
-        });
+        scope(
+          () => {
+            task(ctx, async () => {
+              throw new Error("x");
+            });
+          },
+          { detached: true },
+        );
         await hops();
         await turn();
       };
@@ -60,11 +63,14 @@ describe("k.ctx Reports: a task's rejection on a bare or sim ctx", () => {
       fc.asyncProperty(fc.stringMatching(/^[a-z]{1,10}$/), async (msg) => {
         lines.length = 0;
         const ctx = createCtx({ mode: "sim", seed: SEED });
-        scope(() => {
-          task(ctx, async () => {
-            throw new Error(msg);
-          });
-        });
+        scope(
+          () => {
+            task(ctx, async () => {
+              throw new Error(msg);
+            });
+          },
+          { detached: true },
+        );
         await hops();
         await turn();
         expect(lines).toEqual([[`keel.unexpected Error: ${msg}`]]);

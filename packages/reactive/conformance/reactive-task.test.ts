@@ -37,9 +37,12 @@ afterEach(() => {
 /** A signal owned by a scope of its own, so it outlives the scope under test. */
 const sig0 = (): Signal<number> => {
   const out: Signal<number>[] = [];
-  scope(() => {
-    out.push(signal(0));
-  });
+  scope(
+    () => {
+      out.push(signal(0));
+    },
+    { detached: true },
+  );
   const [s] = out;
   if (s === undefined) throw new Error("fixture: no signal");
   return s;
@@ -51,16 +54,19 @@ describe("k.reactive: task", () => {
     const ctx = simCtx();
     const n = sig0();
     let reads = 0;
-    scope(() => {
-      effect(() => {
-        n.get();
-        reads++;
-      });
-      task(ctx, async (sig) => {
-        await ctx.clock.after(10, sig);
-        n.set(1);
-      });
-    });
+    scope(
+      () => {
+        effect(() => {
+          n.get();
+          reads++;
+        });
+        task(ctx, async (sig) => {
+          await ctx.clock.after(10, sig);
+          n.set(1);
+        });
+      },
+      { detached: true },
+    );
     expect(n.get()).toBe(0);
     expect(reads).toBe(1);
     await hops();
@@ -79,12 +85,15 @@ describe("k.reactive: task", () => {
       fc.asyncProperty(fc.integer({ min: 1, max: 500 }), fc.integer({ min: 0, max: 500 }), async (delay, by) => {
         const ctx = simCtx();
         const n = sig0();
-        scope(() => {
-          task(ctx, async (sig) => {
-            await ctx.clock.after(delay, sig);
-            n.set(1);
-          });
-        });
+        scope(
+          () => {
+            task(ctx, async (sig) => {
+              await ctx.clock.after(delay, sig);
+              n.set(1);
+            });
+          },
+          { detached: true },
+        );
         await hops();
         ctx.clock.advance(by);
         await hops();
@@ -100,13 +109,16 @@ describe("k.reactive: task", () => {
         const ctx = simCtx();
         const n = sig0();
         const seen: AbortSignal[] = [];
-        const s = scope(() => {
-          task(ctx, async (sig) => {
-            seen.push(sig);
-            await ctx.clock.after(delay, sig);
-            n.set(1);
-          });
-        });
+        const s = scope(
+          () => {
+            task(ctx, async (sig) => {
+              seen.push(sig);
+              await ctx.clock.after(delay, sig);
+              n.set(1);
+            });
+          },
+          { detached: true },
+        );
         await hops();
         expect(seen).toHaveLength(1);
         expect(seen[0]?.aborted).toBe(false);
@@ -126,14 +138,17 @@ describe("k.reactive: task", () => {
     const ctx = simCtx();
     const order: string[] = [];
     let sig: AbortSignal | undefined;
-    const s = scope(() => {
-      owner()?.onDispose(() => order.push(`hook aborted=${String(sig?.aborted)}`));
-      task(ctx, (given) => {
-        sig = given;
-        given.addEventListener("abort", () => order.push("abort"));
-        return new Promise<void>(() => {});
-      });
-    });
+    const s = scope(
+      () => {
+        owner()?.onDispose(() => order.push(`hook aborted=${String(sig?.aborted)}`));
+        task(ctx, (given) => {
+          sig = given;
+          given.addEventListener("abort", () => order.push("abort"));
+          return new Promise<void>(() => {});
+        });
+      },
+      { detached: true },
+    );
     await hops();
     s.dispose();
     expect(order).toEqual(["abort", "hook aborted=true"]);
@@ -142,12 +157,15 @@ describe("k.reactive: task", () => {
   test("`work` runs in a microtask after the call, not during it", async () => {
     const ctx = simCtx();
     let calls = 0;
-    scope(() => {
-      task(ctx, async () => {
-        calls++;
-      });
-      expect(calls).toBe(0);
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          calls++;
+        });
+        expect(calls).toBe(0);
+      },
+      { detached: true },
+    );
     expect(calls).toBe(0);
     await hops(2);
     expect(calls).toBe(1);
@@ -164,7 +182,7 @@ describe("k.reactive: task", () => {
           throw new Error("x");
         });
       },
-      { onError: (e) => seen.push(e) },
+      { detached: true, onError: (e) => seen.push(e) },
     );
     await hops();
     await turn();
@@ -178,11 +196,14 @@ describe("k.reactive: task", () => {
     const ctx = simCtx();
     const events: CtxEvent[] = [];
     observe(ctx, ["error"], (e) => events.push(e));
-    scope(() => {
-      task(ctx, async () => {
-        throw new Error("x");
-      });
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          throw new Error("x");
+        });
+      },
+      { detached: true },
+    );
     await hops();
     await turn();
     const errors = errorEvents(events);
@@ -214,7 +235,7 @@ describe("k.reactive: task", () => {
           () => {
             scope(() => nest(depth), { onError: (e) => inner.push(e) });
           },
-          { onError: (e) => outer.push(e) },
+          { detached: true, onError: (e) => outer.push(e) },
         );
         await hops();
         expect(inner).toHaveLength(1);
@@ -239,7 +260,7 @@ describe("k.reactive: task", () => {
         () => {
           task(ctx, work);
         },
-        withOnError ? { onError: (e) => seen.push(e) } : {},
+        withOnError ? { onError: (e) => seen.push(e), detached: true } : { detached: true },
       );
       await hops();
       s.dispose();
@@ -260,13 +281,16 @@ describe("k.reactive: task", () => {
         const ctx = simCtx();
         const events: CtxEvent[] = [];
         observe(ctx, ["error"], (e) => events.push(e));
-        const s = scope(() => {
-          task(ctx, async (sig) => {
-            await new Promise<void>((r) => sig.addEventListener("abort", () => r()));
-            for (let i = 0; i < delay; i++) await Promise.resolve();
-            throw new Error(msg);
-          });
-        });
+        const s = scope(
+          () => {
+            task(ctx, async (sig) => {
+              await new Promise<void>((r) => sig.addEventListener("abort", () => r()));
+              for (let i = 0; i < delay; i++) await Promise.resolve();
+              throw new Error(msg);
+            });
+          },
+          { detached: true },
+        );
         await hops();
         s.dispose();
         await hops(delay + 8);
@@ -296,7 +320,7 @@ describe("k.reactive: task", () => {
               }),
           );
         },
-        withOnError ? { onError: (e) => seen.push(e) } : {},
+        withOnError ? { onError: (e) => seen.push(e), detached: true } : { detached: true },
       );
       await hops();
       s.dispose();
@@ -323,7 +347,7 @@ describe("k.reactive: task", () => {
             }),
         );
       },
-      { onError: (e) => seen.push(e) },
+      { detached: true, onError: (e) => seen.push(e) },
     );
     await hops();
     s.dispose();
@@ -340,19 +364,22 @@ describe("k.reactive: task", () => {
         const ctx = simCtx();
         const events: CtxEvent[] = [];
         observe(ctx, ["error"], (e) => events.push(e));
-        const s = scope(() => {
-          task(
-            ctx,
-            (sig) =>
-              new Promise<void>((_, rej) => {
-                sig.addEventListener("abort", () => {
-                  let reason: unknown = sig.reason;
-                  for (let i = 0; i < depth; i++) reason = new Error(`wrap ${String(i)}`, { cause: reason });
-                  rej(reason);
-                });
-              }),
-          );
-        });
+        const s = scope(
+          () => {
+            task(
+              ctx,
+              (sig) =>
+                new Promise<void>((_, rej) => {
+                  sig.addEventListener("abort", () => {
+                    let reason: unknown = sig.reason;
+                    for (let i = 0; i < depth; i++) reason = new Error(`wrap ${String(i)}`, { cause: reason });
+                    rej(reason);
+                  });
+                }),
+            );
+          },
+          { detached: true },
+        );
         await hops();
         s.dispose();
         await hops();
@@ -369,17 +396,20 @@ describe("k.reactive: task", () => {
       const ctx = simCtx();
       const events: CtxEvent[] = [];
       observe(ctx, ["error"], (e) => events.push(e));
-      const s = scope(() => {
-        task(
-          ctx,
-          (sig) =>
-            new Promise<void>((_, rej) => {
-              sig.addEventListener("abort", () =>
-                rej(withCause ? new Error("other", { cause: new Error("unrelated") }) : new Error("other")),
-              );
-            }),
-        );
-      });
+      const s = scope(
+        () => {
+          task(
+            ctx,
+            (sig) =>
+              new Promise<void>((_, rej) => {
+                sig.addEventListener("abort", () =>
+                  rej(withCause ? new Error("other", { cause: new Error("unrelated") }) : new Error("other")),
+                );
+              }),
+          );
+        },
+        { detached: true },
+      );
       await hops();
       s.dispose();
       await hops();
@@ -406,7 +436,7 @@ describe("k.reactive: task", () => {
               }),
           );
         },
-        withOnError ? { onError: (e) => seen.push(e) } : {},
+        withOnError ? { onError: (e) => seen.push(e), detached: true } : { detached: true },
       );
       await hops();
       s.dispose();
@@ -424,19 +454,22 @@ describe("k.reactive: task", () => {
         const ctx = simCtx();
         const events: CtxEvent[] = [];
         observe(ctx, ["error"], (e) => events.push(e));
-        const s = scope(() => {
-          task(
-            ctx,
-            (sig) =>
-              new Promise<void>((_, rej) => {
-                sig.addEventListener("abort", () => {
-                  let reason: unknown = new DOMException("stopped", "AbortError");
-                  for (let i = 0; i < depth; i++) reason = new Error(`wrap ${String(i)}`, { cause: reason });
-                  rej(reason);
-                });
-              }),
-          );
-        });
+        const s = scope(
+          () => {
+            task(
+              ctx,
+              (sig) =>
+                new Promise<void>((_, rej) => {
+                  sig.addEventListener("abort", () => {
+                    let reason: unknown = new DOMException("stopped", "AbortError");
+                    for (let i = 0; i < depth; i++) reason = new Error(`wrap ${String(i)}`, { cause: reason });
+                    rej(reason);
+                  });
+                }),
+            );
+          },
+          { detached: true },
+        );
         await hops();
         s.dispose();
         await hops();
@@ -451,9 +484,12 @@ describe("k.reactive: task", () => {
     const ctx = simCtx();
     const events: CtxEvent[] = [];
     observe(ctx, ["error"], (e) => events.push(e));
-    scope(() => {
-      task(ctx, () => Promise.reject(new DOMException("stopped", "AbortError")));
-    });
+    scope(
+      () => {
+        task(ctx, () => Promise.reject(new DOMException("stopped", "AbortError")));
+      },
+      { detached: true },
+    );
     await hops();
     await turn();
     const errors = errorEvents(events);
@@ -476,9 +512,12 @@ describe("k.reactive: task", () => {
           const ctx = simCtx();
           const events: CtxEvent[] = [];
           observe(ctx, ["error"], (e) => events.push(e));
-          scope(() => {
-            task(ctx, () => Promise.reject(reason));
-          });
+          scope(
+            () => {
+              task(ctx, () => Promise.reject(reason));
+            },
+            { detached: true },
+          );
           await hops();
           await turn();
           const errors = errorEvents(events);
@@ -503,6 +542,7 @@ describe("k.reactive: task", () => {
         });
       },
       {
+        detached: true,
         onError: () => {
           calls++;
           throw new Error("again");
@@ -554,7 +594,12 @@ describe("k.reactive: task", () => {
               await Promise.resolve();
             });
           });
-        nest(depth);
+        scope(
+          () => {
+            nest(depth);
+          },
+          { detached: true },
+        );
         await hops();
         expect(made).toBeDefined();
         expect(seen).toBe(made);
@@ -595,8 +640,9 @@ describe('k.reactive Tasks: every such report has `data.at` `""`', () => {
                   onError: () => {
                     throw new Error(msg);
                   },
+                  detached: true,
                 }
-              : {},
+              : { detached: true },
           );
           await hops();
           if (how === "disposed") {

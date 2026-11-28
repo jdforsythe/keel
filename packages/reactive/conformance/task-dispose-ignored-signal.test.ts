@@ -41,21 +41,24 @@ describe("k.task Stopping: work that ignores `signal`", () => {
         let n: Signal<number> | undefined;
         let abortedAtResume: boolean | undefined;
         let result: unknown;
-        const s = scope(() => {
-          n = signal(0);
-          const count = n;
-          effect(() => {
-            count.get();
-            reads++;
-          });
-          task(ctx, async (sig) => {
-            await gate;
-            abortedAtResume = sig.aborted;
-            count.set(1);
-            result = 7;
-            return 7;
-          });
-        });
+        const s = scope(
+          () => {
+            n = signal(0);
+            const count = n;
+            effect(() => {
+              count.get();
+              reads++;
+            });
+            task(ctx, async (sig) => {
+              await gate;
+              abortedAtResume = sig.aborted;
+              count.set(1);
+              result = 7;
+              return 7;
+            });
+          },
+          { detached: true },
+        );
         await hops();
         const readsBefore = reads;
         s.dispose();

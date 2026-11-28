@@ -30,7 +30,7 @@ const nested = (depth: number, body: () => void) => {
     if (d === 0) body();
     else scope(() => level(d - 1));
   };
-  return scope(() => level(depth));
+  return scope(() => level(depth), { detached: true });
 };
 
 describe("k.task Stopping: after its owner stops", () => {
@@ -94,15 +94,18 @@ describe("k.task Stopping: after its owner stops", () => {
         const ctx = createCtx({ mode: "sim", seed: SEED });
         const gates: Array<() => void> = [];
         const writes: number[] = [];
-        const s = scope(() => {
-          task(ctx, async (sig) => {
-            for (let i = 0; i < steps; i++) {
-              await new Promise<void>((r) => gates.push(r));
-              if (sig.aborted) return;
-              writes.push(i);
-            }
-          });
-        });
+        const s = scope(
+          () => {
+            task(ctx, async (sig) => {
+              for (let i = 0; i < steps; i++) {
+                await new Promise<void>((r) => gates.push(r));
+                if (sig.aborted) return;
+                writes.push(i);
+              }
+            });
+          },
+          { detached: true },
+        );
         await hops();
         const stopAt = Math.min(stopAfter, steps);
         for (let i = 0; i < stopAt; i++) {

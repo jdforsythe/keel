@@ -27,18 +27,21 @@ describe("k.task Owners: `task` in work after its first `await` finds no scope",
         const ctx = createCtx({ mode: "sim", seed: SEED });
         const thrown: unknown[] = [];
         let w = 0;
-        scope(() => {
-          task(ctx, async () => {
-            for (let i = 0; i < awaits; i++) await Promise.resolve();
-            try {
-              task(ctx, async () => {
-                w++;
-              });
-            } catch (e) {
-              thrown.push(e);
-            }
-          });
-        });
+        scope(
+          () => {
+            task(ctx, async () => {
+              for (let i = 0; i < awaits; i++) await Promise.resolve();
+              try {
+                task(ctx, async () => {
+                  w++;
+                });
+              } catch (e) {
+                thrown.push(e);
+              }
+            });
+          },
+          { detached: true },
+        );
         await hops();
         await turn();
         expect(thrown, String(awaits)).toHaveLength(1);
@@ -55,14 +58,17 @@ describe("k.task Owners: `task` in work after its first `await` finds no scope",
     const events: CtxEvent[] = [];
     observe(ctx, ["error"], (e) => events.push(e));
     let w = 0;
-    scope(() => {
-      task(ctx, async () => {
-        await Promise.resolve();
+    scope(
+      () => {
         task(ctx, async () => {
-          w++;
+          await Promise.resolve();
+          task(ctx, async () => {
+            w++;
+          });
         });
-      });
-    });
+      },
+      { detached: true },
+    );
     await hops();
     await turn();
     const errors = events.filter((e) => e.kind === "error");
@@ -80,19 +86,22 @@ describe("k.task Owners: `task` in work after its first `await` finds no scope",
         let outer: Scope | undefined;
         let seen: Scope | undefined;
         let ran = 0;
-        scope(() => {
-          outer = owner();
-          task(ctx, async () => {
-            const o = owner();
-            for (let i = 0; i < awaits; i++) await Promise.resolve();
-            o?.run(() => {
-              task(ctx, async () => {
-                ran++;
-                seen = owner();
+        scope(
+          () => {
+            outer = owner();
+            task(ctx, async () => {
+              const o = owner();
+              for (let i = 0; i < awaits; i++) await Promise.resolve();
+              o?.run(() => {
+                task(ctx, async () => {
+                  ran++;
+                  seen = owner();
+                });
               });
             });
-          });
-        });
+          },
+          { detached: true },
+        );
         await hops();
         await turn();
         expect(

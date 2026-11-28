@@ -31,11 +31,14 @@ const messages = (): unknown[] =>
 
 async function rejectX(ctx: ReturnType<typeof createCtx>): Promise<void> {
   mount(() => clone(template('<div id="root"></div>')), document.createElement("div"), { ctx });
-  scope(() => {
-    task(ctx, async () => {
-      throw new Error("x");
-    });
-  });
+  scope(
+    () => {
+      task(ctx, async () => {
+        throw new Error("x");
+      });
+    },
+    { detached: true },
+  );
   for (let i = 0; i < 8; i++) await flush();
   await turn();
 }

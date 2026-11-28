@@ -43,17 +43,20 @@ describe("k.sim net: a task's fetch ends with its component", () => {
         observe(ctx, ["error"], (e) => events.push(e));
         const rejected: unknown[] = [];
         let seen: AbortSignal | undefined;
-        const s = scope(() => {
-          task(ctx, async (signal) => {
-            seen = signal;
-            try {
-              await ctx.net.fetch(new Request("https://sim.example.test/a", { signal }));
-            } catch (e) {
-              rejected.push(e);
-              throw e;
-            }
-          });
-        });
+        const s = scope(
+          () => {
+            task(ctx, async (signal) => {
+              seen = signal;
+              try {
+                await ctx.net.fetch(new Request("https://sim.example.test/a", { signal }));
+              } catch (e) {
+                rejected.push(e);
+                throw e;
+              }
+            });
+          },
+          { detached: true },
+        );
         await hops();
         s.dispose();
         await hops();

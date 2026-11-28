@@ -64,11 +64,14 @@ function mounted(ctx: ReturnType<typeof createCtx>, body: () => void) {
 describe("k.ctx Reports: a task's rejection with `Error('x')` on a client ctx", () => {
   const rejectX = (ctx: ReturnType<typeof createCtx>) => () => {
     mounted(ctx, () => {});
-    scope(() => {
-      task(ctx, async () => {
-        throw new Error("x");
-      });
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          throw new Error("x");
+        });
+      },
+      { detached: true },
+    );
   };
 
   test("with no observer calls `globalThis.reportError` once with an `Error` whose message is `Error: x`", async () => {
@@ -143,11 +146,14 @@ async function arise(origin: Origin, ctx: ReturnType<typeof createCtx>, msg: str
     });
   if (origin === "task-no-onError") {
     mounted(ctx, () => {});
-    scope(() => {
-      task(ctx, async () => {
-        throw new Error(msg);
-      });
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          throw new Error(msg);
+        });
+      },
+      { detached: true },
+    );
   } else if (origin === "task-after-dispose") {
     const m = mounted(ctx, () => {
       task(ctx, pending);
@@ -329,11 +335,14 @@ describe("k.ctx Reports: the very ctx given to `mount`", () => {
     const events: CtxEvent[] = [];
     observe(ctx, ["error"], (e) => events.push(e));
     mounted(ctx, () => {});
-    scope(() => {
-      task(ctx, async () => {
-        throw new Error("same");
-      });
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          throw new Error("same");
+        });
+      },
+      { detached: true },
+    );
     for (let i = 0; i < 8; i++) await flush();
     await turn();
     expect(errorEvents(events)).toHaveLength(1);
@@ -344,11 +353,14 @@ describe("k.ctx Reports: the very ctx given to `mount`", () => {
 describe("k.ctx Reports: only an observer naming `'error'` takes errors", () => {
   const rejectX = (ctx: ReturnType<typeof createCtx>) => async (): Promise<void> => {
     mounted(ctx, () => {});
-    scope(() => {
-      task(ctx, async () => {
-        throw new Error("x");
-      });
-    });
+    scope(
+      () => {
+        task(ctx, async () => {
+          throw new Error("x");
+        });
+      },
+      { detached: true },
+    );
     for (let i = 0; i < 8; i++) await flush();
     await turn();
   };
