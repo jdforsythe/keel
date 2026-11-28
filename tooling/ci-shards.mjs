@@ -27,18 +27,18 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { run } from "./output.ts";
 import {
+  SECONDS_PER_FILE,
+  SPLIT,
+  WORKERS,
   deal as dealUnits,
   label,
   mergeTimes,
   parseShardLog,
   readTimes,
-  SECONDS_PER_FILE,
-  SPLIT,
   units,
-  WORKERS,
 } from "./ci-plan.ts";
+import { run } from "./output.ts";
 import { dryRunJson } from "./turbo-dry.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -303,7 +303,7 @@ if (arg === "--verify") {
     for (const id of ids) {
       const { jobs } = JSON.parse(gh(["run", "view", id, "--json", "jobs"]));
       for (const job of jobs.filter((j) => j.name.startsWith("test-shard")))
-        logs.push(parseShardLog(gh(["run", "view", "--job", String(job.databaseId), "--log"])));
+        logs.push({ ...parseShardLog(gh(["run", "view", "--job", String(job.databaseId), "--log"])), run: id });
     }
     const times = mergeTimes(ids, logs);
     const out = path.join(root, "tooling/ci-shards.json");

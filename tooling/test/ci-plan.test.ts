@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  type Times,
   asTimes,
   deal,
   label,
@@ -8,7 +9,6 @@ import {
   parseShardLog,
   partSeconds,
   splitFiles,
-  type Times,
   units,
 } from "../ci-plan.ts";
 
@@ -139,6 +139,28 @@ describe("mergeTimes", () => {
       packages: { "@keel/std-db": 45, "@keel/std-postgres": 60 },
       files: { "@keel/cli": { "conformance/b.test.ts": 78.7, "test/a.test.ts": 9, "test/c.test.ts": 1 } },
       parallel: { "@keel/cli": 1.18 },
+    });
+  });
+  it("weighs a file a run with a cut part never finished as the other runs' most times that run's slowdown", () => {
+    const done = (seconds: number) => ({ seconds, cut: false });
+    const whole = [
+      {
+        run: "1",
+        tasks: { "@keel/cli 1/2": done(30), "@keel/cli 2/2": done(30) },
+        files: { "@keel/cli": { "a.test.ts": 10, "b.test.ts": 10, "c.test.ts": 20 } },
+      },
+    ];
+    const cut = [
+      { run: "2", tasks: { "@keel/cli 1/2": done(40) }, files: { "@keel/cli": { "a.test.ts": 15, "b.test.ts": 15 } } },
+      { run: "2", tasks: { "@keel/cli 2/2": { seconds: 50, cut: true } }, files: {} },
+    ];
+    // run 2 took 30 s for what run 1 took 20 s in: c.test.ts, which it never finished, weighs 20 x 1.5
+    expect(mergeTimes(["1", "2"], [...whole, ...cut]).files).toEqual({
+      "@keel/cli": { "a.test.ts": 15, "b.test.ts": 15, "c.test.ts": 30 },
+    });
+    // a run that cut nothing scales nothing
+    expect(mergeTimes(["1"], whole).files).toEqual({
+      "@keel/cli": { "a.test.ts": 10, "b.test.ts": 10, "c.test.ts": 20 },
     });
   });
   it("round-trips through asTimes, which refuses a malformed table", () => {

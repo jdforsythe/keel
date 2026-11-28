@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
  * Packages whose test task runs as several parts, each in its own shard, with the part count. `@keel/cli` runs builds
  * and TypeScript programs in most files; whole, it takes over an hour on the hosted runner.
  */
-export const SPLIT: Readonly<Record<string, number>> = { "@keel/cli": 6 };
+export const SPLIT: Readonly<Record<string, number>> = { "@keel/cli": 9 };
 
 /**
  * Packages whose test files run on at most this many vitest workers in a shard. `@keel/cli`'s property tests spawn
@@ -126,10 +126,14 @@ export function deal(all: readonly Unit[], n: number): Shard[] {
   return shards.map((s) => ({ seconds: s.seconds, units: s.units.sort((a, b) => label(a).localeCompare(label(b))) }));
 }
 
-/** One shard job's log, read: each task's seconds (`cut` when the log ends inside it) and each test file's seconds. */
+/**
+ * One shard job's log, read: each task's seconds (`cut` when the log ends inside it) and each test file's seconds;
+ * `run`, the CI run it belongs to, when the reader knows it.
+ */
 export type ShardLog = {
   tasks: Record<string, { seconds: number; cut: boolean }>;
   files: Record<string, Record<string, number>>;
+  run?: string;
 };
 
 /** The time stamp a GitHub Actions log line carries (after the job and step columns, or first), in ms. */
@@ -175,9 +179,53 @@ export function parseShardLog(text: string): ShardLog {
 const up = (x: number, places: number): number => Math.ceil(x * 10 ** places) / 10 ** places;
 
 /**
+ * How much slower a run with a cut part of a split package ran that package's files than the other runs: over the
+ * files it finished that another run also timed, the sum of its seconds over the sum of the others' most, at least 1.
+ * Each file of the package that run did not finish weighs its time from the other runs times that factor, the worst
+ * case of a file the cut run never timed. Keyed `<package>\0<file>`, for those files alone.
+ */
+function cutSlowdown(logs: readonly ShardLog[]): Record<string, number> {
+  const byRun = new Map<string, ShardLog[]>();
+  for (const [i, log] of logs.entries()) {
+    const key = log.run ?? `#${i}`;
+    byRun.set(key, [...(byRun.get(key) ?? []), log]);
+  }
+  const out: Record<string, number> = {};
+  for (const [run, own] of byRun) {
+    const cut = new Set(
+      own
+        .flatMap((l) => Object.entries(l.tasks).filter(([n, t]) => t.cut && / \d+\/\d+$/.test(n)))
+        .map(([n]) => n.replace(/ \d+\/\d+$/, "")),
+    );
+    for (const pkg of cut) {
+      const mine: Record<string, number> = {};
+      for (const l of own)
+        for (const [f, sec] of Object.entries(l.files[pkg] ?? {})) mine[f] = Math.max(mine[f] ?? 0, sec);
+      const others: Record<string, number> = {};
+      for (const [r, ls] of byRun)
+        if (r !== run)
+          for (const l of ls)
+            for (const [f, sec] of Object.entries(l.files[pkg] ?? {})) others[f] = Math.max(others[f] ?? 0, sec);
+      let a = 0;
+      let b = 0;
+      for (const [f, sec] of Object.entries(mine))
+        if (others[f] !== undefined) {
+          a += sec;
+          b += others[f] ?? 0;
+        }
+      const slow = b > 0 ? Math.max(1, a / b) : 1;
+      for (const f of Object.keys(others))
+        if (mine[f] === undefined) out[`${pkg}\u0000${f}`] = Math.max(out[`${pkg}\u0000${f}`] ?? 1, slow);
+    }
+  }
+  return out;
+}
+
+/**
  * The times from several runs' shard logs: per task and per file the most any run took (a cut task's seconds are the
  * least it takes, so they count too), and per split package the highest ratio of a finished part's seconds to the
- * sum of its files' seconds. Keys are sorted.
+ * sum of its files' seconds. A file a run with a cut part of its package did not finish weighs the most the other
+ * runs took times that run's slowdown (`cutSlowdown`). Keys are sorted.
  */
 export function mergeTimes(runs: readonly string[], logs: readonly ShardLog[]): Times {
   const packages: Record<string, number> = {};
@@ -200,6 +248,12 @@ export function mergeTimes(runs: readonly string[], logs: readonly ShardLog[]): 
       files[pkg] = all;
     }
   }
+  const slow = cutSlowdown(logs);
+  for (const [pkg, all] of Object.entries(files))
+    for (const f of Object.keys(all)) {
+      const k = slow[`${pkg}\u0000${f}`];
+      if (k !== undefined) all[f] = Math.round((all[f] ?? 0) * k * 10) / 10;
+    }
   for (const pkg of Object.keys(files)) if (parallel[pkg] === undefined) delete files[pkg];
   const sorted = <T>(o: Record<string, T>): Record<string, T> =>
     Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
