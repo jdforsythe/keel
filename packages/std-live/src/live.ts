@@ -88,7 +88,21 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
       denied.set(true);
       return sub.close();
     }
-    const done = r?.ok === true && r.value.got.ok && tx(opts.hydrate, r.value.got.value).ok;
+    let done = false;
+    if (r?.ok === true && r.value.got.ok) {
+      const hydrated = tx(opts.hydrate, r.value.got.value);
+      if (hydrated.ok) done = true;
+      else
+        switch (hydrated.error.code) {
+          // A value the hydrate transaction refuses is a failed read: nothing is committed and the read runs again.
+          case "schema.invalid":
+          case "store.invariant":
+          case "keel.conflict":
+            break;
+          case "store.undeclared":
+            defect("std.live: the calling scope does not declare the hydrate transaction", { cause: hydrated.error });
+        }
+    }
     fresh.set(done);
     delay = done ? FIRST_MS : delay;
     if (again) {
@@ -103,7 +117,13 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
       (x) => (x === t.signal.reason ? Rejected.make({}) : undefined),
     );
     delay = Math.min(delay * 2, MAX_MS);
-    if ((await wait).ok && sub.status() === "open") reread();
+    const waited = await wait;
+    if (!waited.ok)
+      switch (waited.error.code) {
+        case "live.rejected":
+          return;
+      }
+    if (sub.status() === "open") reread();
   };
   const sub = subscribe(ctx, origin, channel, params, (e) => {
     if (e.kind === "reset") fresh.set(false);
