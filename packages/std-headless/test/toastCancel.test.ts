@@ -1,21 +1,12 @@
 // @vitest-environment happy-dom
 // A status toast's expiry wait, cancelled before the toast's task runs, settles as the cancellation: no rejection
-// reaches the process.
+// is left for the run's stray-rejection check (T0001, k.failures Run time).
 import { render } from "@keel/testing";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { Toaster } from "../src/Toaster.ts";
-import { page, simCtx } from "./support.ts";
+import { page, shown, simCtx } from "./support.ts";
 
-const stray: unknown[] = [];
-const hold = (reason: unknown): void => void stray.push(reason);
-
-afterEach(() => {
-  process.off("unhandledRejection", hold);
-  stray.length = 0;
-});
-
-test("a status toast disposed in the render that showed it leaves no unhandled rejection", async () => {
-  process.on("unhandledRejection", hold);
+test("a status toast disposed in the render that showed it leaves no unhandled rejection", () => {
   const t = render(
     page((c) =>
       Toaster(
@@ -31,7 +22,6 @@ test("a status toast disposed in the render that showed it leaves no unhandled r
     ),
     { props: {}, ctx: simCtx() },
   );
+  expect(shown(t, "tc.toast.a")).toBe(true);
   t.dispose();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(stray).toEqual([]);
 });
