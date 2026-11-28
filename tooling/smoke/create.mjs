@@ -25,7 +25,11 @@ const UA = "pnpm/11.17.0 npm/? node/v22.15.0 darwin arm64";
 // Each bound is fixed time (docs/TESTING.md): an install, a check, a test run or a build, as long at scale 0.1.
 const STEP = fixedTime(600_000);
 
-/** Runs `cmd` in `cwd` (a shell line, as a person would type it), bounded; resolves `{ ok, out }`. */
+/**
+ * Runs `cmd` in `cwd` (a shell line, as a person would type it), bounded; resolves `{ ok, out }`. The created project is
+ * a developer's tree: its commands are not frozen by the CI this smoke runs in (k.derived Frozen); the workflow's own
+ * steps (`pullRequestPath`) set `CI` as a runner does.
+ */
 function sh(line, cwd, env = {}) {
   return new Promise((done) => {
     execFile(
@@ -33,7 +37,7 @@ function sh(line, cwd, env = {}) {
       ["-c", line],
       {
         cwd,
-        env: { ...process.env, npm_config_user_agent: UA, KEEL_AGENT: "1", ...env },
+        env: { ...process.env, npm_config_user_agent: UA, KEEL_AGENT: "1", CI: "", KEEL_FROZEN: "", ...env },
         timeout: STEP,
         maxBuffer: 64 * 1024 * 1024,
       },
@@ -114,7 +118,13 @@ async function pullRequestPath(dir, kind) {
   made.push(temp);
   const outputs = join(temp, "github-output");
   await writeFile(outputs, "");
-  const env = { BASE_REF: BASE, GITHUB_OUTPUT: outputs, RUNNER_TEMP: temp, GITHUB_EVENT_NAME: "pull_request" };
+  const env = {
+    CI: "true",
+    BASE_REF: BASE,
+    GITHUB_OUTPUT: outputs,
+    RUNNER_TEMP: temp,
+    GITHUB_EVENT_NAME: "pull_request",
+  };
   for (const { job, script } of workflowRuns(await readFile(join(dir, ".github", "workflows", "ci.yml"), "utf8"))) {
     if (script.startsWith("docker ")) continue;
     if (job !== "keel-paths" && job !== "review" && !(await readFile(outputs, "utf8")).includes(`${job}=true`))
