@@ -68,7 +68,8 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
   if (files.length === 0) return [trailer(true)];
   if (io.build === undefined)
     return [makeDiag("T0001", "keel test --e2e runs the built app: run it from the keel binary"), trailer(false)];
-  const { records: built, ids } = ownLibrary(io.cwd) === undefined ? await projectBuild(io) : { records: [], ids: undefined };
+  const { records: built, ids } =
+    ownLibrary(io.cwd) === undefined ? await projectBuild(io) : { records: [], ids: undefined };
   const diags = built.filter((r) => r.kind === "diag");
   const buildFailed = built.some((r) => isError(r) || (r.kind === "summary" && r.ok === false));
   if (buildFailed) return [...diags, trailer(false)];
@@ -143,9 +144,11 @@ async function e2eRun(input: Input, io: Io, seam: string | undefined): Promise<O
 
 /**
  * `keel build` of the project the run is in, each unserved `client` deployable built with
- * `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node` one (k.e2e-run Build input); its records.
+ * `KEEL_PEER_<NAME>=http://<name>.peer.keel.test` per `node` one (k.e2e-run Build input); its records and the ids it derived.
  */
-async function projectBuild(io: Io): Promise<{ readonly records: readonly OutRecord[]; readonly ids: string | undefined }> {
+async function projectBuild(
+  io: Io,
+): Promise<{ readonly records: readonly OutRecord[]; readonly ids: string | undefined }> {
   const topology = projectTopology(projectFiles(io)) ?? {};
   const deployables = Object.entries(topology);
   const peers: Record<string, string> = {};
