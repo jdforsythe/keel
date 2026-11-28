@@ -1,10 +1,9 @@
 import type { Ctx } from "@keel/ctx";
 import { task } from "@keel/reactive";
-import { attempt } from "@keel/schema";
 import type { OutboxResult } from "../OutboxResult.ts";
 import type { Config } from "./Config.ts";
-import { Failed } from "./Failed.schema.ts";
 import { apply } from "./apply.ts";
+import { clockWait } from "./clockWait.ts";
 import { fault } from "./fault.ts";
 import { field } from "./field.ts";
 import { flowOf } from "./flowOf.ts";
@@ -142,14 +141,12 @@ async function loop(ctx: Ctx, c: Config, signal: AbortSignal): Promise<void> {
           f.timer = timer;
           const wait = f.delay;
           // The retry is the outbox's task too: the wait ends at the delay, or at a new flush's abort of `timer`, which
-          // is `offline.failed` and ends it quietly; a clock that throws fails the task.
+          // is `offline.failed` and ends it quietly; a clock that throws fails the task, unless that value was
+          // reported already (`clockWait`), which ends it quietly too.
           c.root?.run(() =>
             task(ctx, async (again) => {
               again.addEventListener("abort", () => timer.abort());
-              const waited = await attempt(
-                () => ctx.clock.after(wait, timer.signal),
-                (x) => (x === timer.signal.reason ? Failed.make({}) : undefined),
-              );
+              const waited = await clockWait(ctx, c, wait, timer.signal);
               if (!waited.ok && waited.error.code === "offline.failed") return;
               await loop(ctx, c, again);
             }),

@@ -1,8 +1,9 @@
 import { type Ctx, supervise } from "@keel/ctx";
 import { task } from "@keel/reactive";
-import { type Result, attempt, err } from "@keel/schema";
+import { type Result, err } from "@keel/schema";
 import type { Config } from "./Config.ts";
 import { Failed } from "./Failed.schema.ts";
+import { clockWait } from "./clockWait.ts";
 import { flowOf } from "./flowOf.ts";
 
 /**
@@ -38,20 +39,8 @@ export async function persist(ctx: Ctx, c: Config): Promise<Result<null, ReturnT
       }),
     );
   // The bound's wait is cancelled when the write settles (an `err` here, not reported); a clock that throws is
-  // reported under the same supervisor and leaves the write unbounded.
-  const waited = supervise(
-    ctx,
-    "offline.storage",
-    () =>
-      attempt(
-        async () => {
-          await Promise.resolve();
-          await ctx.clock.after(10_000, stop.signal);
-        },
-        (x) => (x === stop.signal.reason ? Failed.make({}) : undefined),
-      ),
-    Failed.make({}),
-  );
+  // reported under the same supervisor, once per thrown value (`clockWait`), and leaves the write unbounded.
+  const waited = supervise(ctx, "offline.storage", () => clockWait(ctx, c, 10_000, stop.signal), Failed.make({}));
   const bound = waited.then((w) =>
     !w.ok && w.error.code === "offline.failed" ? ("unbounded" as const) : ("late" as const),
   );

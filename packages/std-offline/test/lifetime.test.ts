@@ -66,12 +66,15 @@ test("drain loads at most `limit` stored entries, the first in order", async () 
   const stored = ["a", "b", "c", "d"].map((t) => entry(ctx, t));
   await ctx.storage.set("keel.outbox.capped.outbox", JSON.stringify({ entries: stored }));
   const held: { got?: unknown[]; read?: () => unknown[] } = {};
-  const sc = scope(() => {
-    const o = outbox("capped.outbox", Api, { limit: 2 });
-    drain(ctx, o, { owner: OWNER });
-    held.got = [];
-    held.read = () => o.get("entries").map((e) => e.key);
-  });
+  const sc = scope(
+    () => {
+      const o = outbox("capped.outbox", Api, { limit: 2 });
+      drain(ctx, o, { owner: OWNER });
+      held.got = [];
+      held.read = () => o.get("entries").map((e) => e.key);
+    },
+    { detached: true },
+  );
   await settle();
   expect(held.read?.()).toEqual(stored.slice(0, 2).map((e) => e.key));
   sc.dispose();

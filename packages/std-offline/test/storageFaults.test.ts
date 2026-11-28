@@ -93,8 +93,9 @@ test("a throw in the flush that is not a storage write is the outbox task's fail
     await new Promise<void>((done) => setImmediate(done));
     expect(r).toEqual({ state: "queued" });
     expect(o.get("entries").map((e) => e.state)).toEqual(["queued"]);
-    // The flush is a task of the outbox's scope (k.reactive Tasks): its throw is the ctx's error, never the process's.
-    expect(errors).toEqual(["RangeError: clock"]);
+    // A clock that throws is the ctx's error, never the process's, and one thrown value is one `error` event however
+    // many of the outbox's waits it fails (std.outbox Other throws).
+    expect(errors).toHaveLength(1);
     expect(reasons).toEqual([]);
     stop();
   } finally {
