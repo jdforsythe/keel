@@ -17,8 +17,8 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D12: E1456 also covers promise arrays, unread promise bindings, `await` operands' comma operands, method shorthand, listener unions, and a project's `() => unknown` parameter. The fix is offered only where it awaits the promise itself. A rejection handler counts only when it has a function type, and it is E1452's catch to judge.
 
 - D13 (last review): one principle, k.failures' first sentence: a failure is either handled by code that reads it or reaches an owner that reports it; no form discards one. Floating promises leave k.errors for a new section, k.failures, and Tasks leave k.reactive for k.task: both sections were at the 3,100-token section budget. The map takes the two rows, at 1,658 of 1,660.
-- D14: a `Handler` that returns a failed `Result` (or a promise of one) reaches its Boundary as a throw would: `keel.unexpected`, the error's `code` as the message, the handler's `data.at`; `ok` renders nothing. Refusing it with E1453 would teach an A2 author that `() => attempt(save)` is wrong for no reason they can see. It would also send an agent told to make check pass to `() => { void attempt(save) }`, which hides the failure. Reporting it makes the shortest passing form the visible one, with no new concept. Where the type a callback meets drops its return, a returned `Result` is E1453.
-- D15: E1452's message is `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, and E1453's is `Result discarded: narrow on r.ok and handle r.error`. The first fix each names keeps the failure seen.
+- D14: a `Handler` that returns a failed `Result` (or a promise of one) reaches its Boundary as a throw would: `keel.unexpected`, the error's `code` as the message, the handler's `data.at`; `ok` renders nothing. Refusing it with E1453 would teach an A2 author that `() => attempt(save, expect)` is wrong for no reason they can see. It would also send an agent told to make check pass to `() => { void attempt(save, expect) }`, which hides the failure. Reporting it makes the shortest passing form the visible one, with no new concept. Where the type a callback meets drops its return, a returned `Result` is E1453.
+- D15: E1452's message is RFC 0242's, `catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)`, and E1453's is `Result discarded: narrow on r.ok and handle r.error`. The first fix each names keeps the failure seen.
 - D16: "reads" is defined once (k.failures Reading): the parameter is used as a call's argument or callee, returned, thrown, or assigned somewhere that is itself read. A scope's `onError` that does not read its error is E1456. Rejection handlers, `Promise.allSettled` and `Promise.any` are catches, so they belong to RFC 0242. Its E1452 (D4: no `unsafe` lift; D15: `.then(f, g)`, `allSettled`, `any`) refuses them wherever E1456 reads, so E1456 holds no rule for them.
 - D17: E1456 also covers:
   - a promise stored in a collection or object that nothing reads (`push`, `unshift`, `splice`, `Map.set`, `Set.add` and `Object.assign` judge their receiver or target as a binding);
@@ -45,7 +45,7 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D26: a carrier given to other code is a sink, whatever the parameter's type. `drop(save())` passes check on purpose: the rejection still reaches layer (b). No list of allowed callees, and no way for a library to declare that it takes a promise, because none is needed.
 - D27: one rule, k.failures Taking a failure: code that takes a failure out of its carrier reads it or is refused. It covers a `Result`'s failed branch (E1453), a scope's `onError` and an `'error'` observer (E1456). A `catch`, a rejection handler, `allSettled` and `any` are refused whole by RFC 0242's E1452.
 - D28: Reading is defined once, for a failure, not a carrier. It adds one way to read: a `KeelError`'s `code` compared with a literal or switched on.
-- D29: no fix writes an unread failure or code that does not compile. An empty `catch` gets no `attempt` rewrite: its fix removes the `try`. A reading `catch` keeps its binding as `attempted.error`, and a closing `throw e` becomes `return attempted`.
+- D29: no fix writes an unread failure or code that does not compile. The fixes of E1451 and E1452 are RFC 0242's (k.fixes): this RFC offers no `catch` fix of its own and writes no one-argument `attempt`.
 - D30: an owner reports a failed `Result` it is given: a task's resolved value as a `Handler`'s return (D14).
 - D31: an observer's throw is reported to the platform, never dropped, and never as an event. One that throws on an `error` event has not taken it.
 - D32: island-ness is by construction. During a server render each `effect` and `task` call records page work on its route level, so the level is an island whatever the component's root is. A level with page work and no element is E1259. `keel build`'s summary counts the component files with page work.
@@ -53,6 +53,10 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D34: after its signal aborted, a task's rejection named `AbortError` is the cancellation, as `signal.reason` is.
 - D35: the process mark is the realm's one; each `createApp` adds its request context and removes it on `close()`.
 - D36: the simulation is the entry `@keel/ctx/sim`, installed by evaluating it; `@keel/ctx` imports none of it. `createCtx` with mode `sim` and no entry throws E1609. `keel dev` reports a module that does not parse as one E1000 record and prints nothing of the bundler's error.
+- D37 (with the main line): a render throw's record is k.serverlog's, `render <id> threw: ` then the thrown value's form, its text only in a second record under dev or the `KEEL_LOG_THROWN` window. D6's scrubbed text gives way: one record form for every thrown value.
+- D38: E1577's message is k.serverlog's, `uncaught <exception|rejection> in work of route <id>: ` then the form. Process lives in k.deploy with that form; k.deploy's and k.cli's clauses quote the message's start.
+- D39: the production entry's startup catch hands an E1209 refusal (in the thrown value or its `cause` chain) to `markServer`'s one record and any other throw to `startFailed` (k.deploy Refusals at start).
+- D40: k.deploy and k.cli read `implemented` while this RFC's clauses wait for their rungs; the ledger raises them.
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
 
@@ -315,28 +319,23 @@ onClick={async () => {
 }}
 ```
 What check says at each step:
-1. E1452 at `try`, `catch in app code: let it reach the Boundary, or attempt(fn) and narrow r.ok`, with a fix, since the clause reads `e` and ends in `throw e`:
+1. E1452 at `try`, `catch in app code: cleanup is try/finally, an expected failure is attempt(fn, expect)`, with k.fixes' fix, since the clause ends in `throw e` and its other statements never name `e`:
 ```tsx
 onClick={async () => {
   const before = list.get()
   list.set(next)
-  const attempted = await attempt(() => save(next))
-  if (!attempted.ok) { list.set(before); return attempted }
+  let done = false
+  try { await save(next); done = true } finally { if (!done) { list.set(before) } }
 }}
 ```
-That is the correct form. The handler returns the failed `Result`, and its Boundary reports it (D14).
-2. Had the agent written `if (!attempted.ok) { list.set(before); return }`: E1453 at `attempted`, `Result's failure not read: return r, or use r.error`. The shortest passing edit is ` attempted` after `return`, which is the correct one.
-3. Had the author written `try { await save(next) } catch {}`: E1452 whose fix leaves `await save(next)`. Check never writes `if (!attempted.ok) {}`.
-4. In a function declared `Promise<void>`, `return attempted` does not compile, so no fix is offered. The form there is cleanup with no catch, which RFC 0242's k.errors names:
-```ts
-let kept = false
-try { await save(next); kept = true } finally { if (!kept) list.set(before) }
-```
+That is the correct form when the failure is a bug: the state is put back and the throw reaches the Boundary unchanged.
+2. Where a failure of `save` is expected (another device changed the list), the author names it: `const attempted = await attempt(() => save(next), (x) => (x instanceof Stale ? Changed.make({}) : undefined))`. Had they then written `if (!attempted.ok) { list.set(before); return }`: E1453 at `attempted`, `Result's failure not read: return r, or use r.error`. The shortest passing edit is ` attempted` after `return`, and the handler's Boundary reports it (D14); comparing `attempted.error.code` with `'list.changed'` and showing a notice also reads it (D28).
+3. Had the author written `try { await save(next) } catch {}`: E1452 with no fix, since only the author knows which failures the empty clause meant to take (k.fixes). Check never writes `if (!attempted.ok) {}`.
 
 **Islands (D32).** The compiler's mark was by position: it bound the root template element of a component calling `effect` or `task`, and app code cannot write a template element, so a leaf with a `task` and a `<Text>` root was served static and its task never ran, with check and build green. Now the kernel's own `effect` and `task` calls record page work on the route level being rendered, so no position is missed. The compiler's `data-k` stays for bindings and handlers. A level with page work that renders no element cannot carry `data-k-island`: E1259, at the render and at check. Cost to an author: a static page with one task ships the runtime and its level's components, as a page with one handler does. The author is told by `counts.pageWork` in `keel build`'s summary. Rejected: a warning per component, which is noise on code that is right; and E1259 for every root the compiler cannot bind, which would make authors wrap a leaf in an element to start a task.
 
 **Builder notes.**
-- `@keel/check`: E1453 for a `Result` whose failure nothing reads (flow-insensitive: no read of `r.error` by Reading and no use of `r` at sink 2, 3 or 4); Reading's `code` comparison in `readsParam.ts`; E1456 for an `'error'` observer, by `observe`'s symbol; the three fixes of D29, each checked to compile before it is offered; E1259 at check; the explain texts of E1453, E1456 and E1259. No new rule for a call's argument. Comments citing "k.failures rule N" cite k.floating.
+- `@keel/check`: E1453 for a `Result` whose failure nothing reads (flow-insensitive: no read of `r.error` by Reading and no use of `r` at sink 2, 3 or 4); Reading's `code` comparison in `readsParam.ts`; E1456 for an `'error'` observer, by `observe`'s symbol; no `catch` fix of its own (D29); E1259 at check; the explain texts of E1453, E1456 and E1259. No new rule for a call's argument. Comments citing "k.failures rule N" cite k.floating.
 - `@keel/reactive`: a task's failed `Result`; `AbortError` after the abort; the mark's set of request contexts.
 - `@keel/ctx`: an observer's throw reported; the sim entry and E1609; the size budget is met again by the split, not re-based.
 - `@keel/runtime-dom`: the `unhandledrejection` listener, removed on dispose.
@@ -344,7 +343,7 @@ try { await save(next); kept = true } finally { if (!kept) list.set(before) }
 - `@keel/cli`: E1577 for a command's stray rejection; E1000 under `keel dev` with the bundler's text held back; `counts.pageWork`.
 - Apps and examples: the sweep for E1453's new form (`if (!r.ok) return`), each fixed by passing the failure on.
 
-**Waits on RFC 0242's merge.** `save().then(() => {}, () => {})`, `await save().then(undefined, () => undefined)`, `Promise.allSettled` and `Promise.any` pass check in this lane until then; k.failures' clause on them (the `unsafe` and library catches) and k.floating's `unsafe` catch clause are red until the merge. E1451's fix limit (D29) is built on RFC 0242's E1451. `defect` as the way a reading branch raises a bug comes with it too.
+**With RFC 0242.** `.then(f, g)`, `Promise.allSettled`, `Promise.any` and a `catch` are E1452 in app code, a library's files and `unsafe` ranges (k.errors Rules); E1451's and E1452's fixes are k.fixes'; `attempt` takes `expect`; a reading branch raises a bug with `defect`.
 
 ## Alternatives
 - **Refuse a promise given to a parameter typed `unknown` or a type parameter.** It needs an allowed list for honest calls, and typing the parameter `Promise<unknown>` passes it. Layer (b) reports the rejection either way (D26).
