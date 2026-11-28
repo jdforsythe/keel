@@ -95,6 +95,7 @@ async function steps(
   const loaded = await importDeps(io.cwd, files);
   // The artifacts derive from the app's sources and its libraries' files (k.library In an app), as the plugin's do.
   const r = compile([...files, ...librarySources(io.cwd)], topology === undefined ? {} : { topology });
+  const ids = `${canonicalJson({ data: r.artifacts["ids.json"], hash: r.hashes["ids.json"] })}\n`;
   const std = stdArtifact(files);
   // The tokens' color schemes and `choice` themes, for a node deployable's first paint (k.schemes); no `tokens.ts`,
   // one scheme and no themes.
@@ -156,7 +157,7 @@ async function steps(
     : bundle === undefined
       ? undefined
       : () => bundle(io.cwd, frozen);
-  if (failed || half === undefined) return { records: done(diags), writes };
+  if (failed || half === undefined) return { records: done(diags), writes, ids };
   // The disk half reads what the engine wrote, so the writes land first (`Io.build`).
   io.apply?.(writes);
   const ran = await half();
@@ -178,6 +179,7 @@ async function steps(
       writes: [],
       stderr: post.stderr,
       code: post.code,
+      ids,
     };
   const sh = host.build(io.cwd, plan);
   const all = [...diags, ...post.diagnostics, ...sh.diagnostics];
@@ -192,5 +194,5 @@ async function steps(
           ),
         ]
       : done(all, sh.code);
-  return { records, writes: [], stderr: post.stderr + sh.stderr, code: Math.max(post.code, sh.code) };
+  return { records, writes: [], stderr: post.stderr + sh.stderr, code: Math.max(post.code, sh.code), ids };
 }

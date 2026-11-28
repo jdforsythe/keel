@@ -39,6 +39,7 @@ const WATCHDOG = fileURLToPath(new URL("./watchdog.ts", import.meta.url));
 const NODE_FETCH = new URL("./node-fetch.mjs", import.meta.url).href;
 const NODE_FETCH_SETUP = fileURLToPath(new URL("./node-fetch-setup.ts", import.meta.url));
 const TEST_TMP_SETUP = fileURLToPath(new URL("./test-tmp-setup.ts", import.meta.url));
+const TEST_ENV_SETUP = fileURLToPath(new URL("./test-env-setup.ts", import.meta.url));
 const TEST_TMP_GLOBAL = fileURLToPath(new URL("./test-tmp-global.ts", import.meta.url));
 
 /** One line per finished test file: its path and its seconds (setup, import and tests). */
@@ -126,6 +127,7 @@ export function keelConfig(config: ViteUserConfig = {}): ViteUserConfig {
         WATCHDOG,
         NODE_FETCH_SETUP,
         TEST_TMP_SETUP,
+        TEST_ENV_SETUP,
         ...(typeof own === "string" ? [own] : own),
         ...keelTest.setup,
       ],
