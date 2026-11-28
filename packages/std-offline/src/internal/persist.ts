@@ -1,4 +1,5 @@
 import { type Ctx, supervise } from "@keel/ctx";
+import { task } from "@keel/reactive";
 import { type Result, attempt, err } from "@keel/schema";
 import type { Config } from "./Config.ts";
 import { Failed } from "./Failed.schema.ts";
@@ -25,28 +26,41 @@ export async function persist(ctx: Ctx, c: Config): Promise<Result<null, ReturnT
     },
     Failed.make({}),
   );
-  // The write after a late landing is the last one tried: when it fails too, storage keeps what landed last.
-  void written.then(async (w) => (w.ok && gone ? (await persist(ctx, c)).ok : false));
-  const bound = new Promise<Result<null, ReturnType<typeof Failed.make>>>((late) => {
-    // The bound's wait is cancelled when the write settles (an `err` here, not reported); a clock that throws is
-    // reported under the same supervisor and leaves the write unbounded.
-    void supervise(
-      ctx,
-      "offline.storage",
-      () =>
-        attempt(
-          async () => {
-            await Promise.resolve();
-            await ctx.clock.after(10_000, stop.signal);
-          },
-          (x) => (x === stop.signal.reason ? Failed.make({}) : undefined),
-        ),
-      Failed.make({}),
-    ).then((waited) => {
-      if (!waited.ok) return;
-      gone = true;
-      late(err(Failed.make({})));
-    });
-  });
-  return Promise.race([written, bound]).finally(() => stop.abort());
+  // The write after a late landing is the last one tried, a task of the outbox's scope: when it fails too (reported
+  // by its supervisor), storage keeps what landed last.
+  if (c.live)
+    c.root?.run(() =>
+      task(ctx, async () => {
+        const w = await written;
+        if ((!w.ok && w.error.code === "offline.failed") || !gone) return;
+        const again = await persist(ctx, c);
+        if (!again.ok && again.error.code === "offline.failed") return;
+      }),
+    );
+  // The bound's wait is cancelled when the write settles (an `err` here, not reported); a clock that throws is
+  // reported under the same supervisor and leaves the write unbounded.
+  const waited = supervise(
+    ctx,
+    "offline.storage",
+    () =>
+      attempt(
+        async () => {
+          await Promise.resolve();
+          await ctx.clock.after(10_000, stop.signal);
+        },
+        (x) => (x === stop.signal.reason ? Failed.make({}) : undefined),
+      ),
+    Failed.make({}),
+  );
+  const bound = waited.then((w) => (!w.ok && w.error.code === "offline.failed" ? ("unbounded" as const) : ("late" as const)));
+  try {
+    const won = await Promise.race([written, bound]);
+    const answer = won === "unbounded" ? await written : won;
+    if (answer !== "late") return answer;
+    gone = true;
+    return err(Failed.make({}));
+  } finally {
+    stop.abort();
+    await bound;
+  }
 }

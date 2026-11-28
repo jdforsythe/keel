@@ -1,5 +1,6 @@
 import { type Ctx, supervise } from "@keel/ctx";
-import type { JsonValue } from "@keel/schema";
+import { type JsonValue, attempt } from "@keel/schema";
+import { Cancelled } from "./Cancelled.schema.ts";
 import type { Job } from "../Job.type.ts";
 import { Thrown } from "./Thrown.schema.ts";
 
@@ -19,21 +20,22 @@ export async function runOnce(
   if (!parsed.ok) return "keel.fields";
   const t = new AbortController();
   a.signal.addEventListener("abort", () => t.abort(), { once: true });
-  const raced = await supervise(
-    ctx,
-    "jobs.run",
-    () =>
-      Promise.race([
-        j.fn(parsed.value, ctx, a.signal),
-        ctx.clock.after(j.timeoutMs, t.signal).then(() => "timeout" as const),
-      ]),
-    Thrown.make({}),
+  // Both sides answer as a `Result`, so the race drops no rejection. The run's own `Result` rides in an object so
+  // `supervise` hands it back whole; the bound's wait is cancelled (`jobs.cancelled`) once the run has answered.
+  const run = supervise(ctx, "jobs.run", async () => ({ got: await j.fn(parsed.value, ctx, a.signal) }), Thrown.make({}));
+  const bound = attempt(
+    () => ctx.clock.after(j.timeoutMs, t.signal),
+    (x) => (x === t.signal.reason ? Cancelled.make({}) : undefined),
   );
+  const raced = await Promise.race([run, bound]);
   t.abort();
+  await bound;
   if (!raced.ok) return raced.error.code;
-  if (raced.value === "timeout") {
+  if (raced.value === undefined) {
     a.abort();
     return "jobs.timeout";
   }
+  const r = raced.value.got;
+  if (!r.ok) return r.error.code;
   return undefined;
 }

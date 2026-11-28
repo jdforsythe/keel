@@ -39,6 +39,13 @@ const listeners = sharedListeners();
  */
 const ending = new Map<string, Promise<unknown>>();
 
+/** `client`'s end, as a `Result`: a driver that fails to end a connection already lost is `errors.unreachable`. */
+const endOf = (client: pg.Client) =>
+  attempt(
+    () => client.end(),
+    (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
+  );
+
 const count = (l: Listener): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
 
 /**
@@ -61,7 +68,7 @@ function open(url: string): Listener {
     const all = [...follows.values()].flatMap((set) => [...set]);
     follows.clear();
     for (const f of all) if (f.listening) f.on({ kind: "lost" });
-    void client.end();
+    ending.set(url, endOf(client));
   };
   client.on("error", lost);
   client.on("end", lost);
@@ -86,13 +93,13 @@ function open(url: string): Listener {
     }
   };
   const l: Listener = {
-    ready: listening(),
+    ready: (ending.get(url) ?? Promise.resolve()).then(listening),
     follows,
     done: false,
     end: () => {
       l.done = true;
       if (listeners.get(url) === l) listeners.delete(url);
-      void client.end();
+      ending.set(url, endOf(client));
     },
   };
   return l;

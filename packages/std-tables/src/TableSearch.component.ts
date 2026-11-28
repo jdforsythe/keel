@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { effect, owner, signal, task } from "@keel/reactive";
+import { effect, owner, signal } from "@keel/reactive";
 import { type Href, navigate } from "@keel/router";
 import { Input } from "@keel/ui";
 import type { Field } from "./Field.ts";
@@ -41,14 +41,13 @@ export function TableSearch<T, S extends Field<T>, F extends Field<T>>(
     },
     { writes: [shown] },
   );
+  // The component's scope owns each wait and its navigation: a failed one reaches the table's Boundary.
   const timer = debounced(
-    ctx.clock,
+    ctx,
     () => props.delay ?? 300,
     () => {
       sent = q.slice(0, Q_MAX);
-      const go = (): Promise<void> => navigate(props.href(withQuery(props.search, sent)), { replace: true });
-      // The component's scope owns the navigation: a failed one reaches the table's Boundary.
-      at?.run(() => task(ctx, go));
+      return navigate(props.href(withQuery(props.search, sent)), { replace: true });
     },
   );
   at?.onDispose(() => timer.cancel());
