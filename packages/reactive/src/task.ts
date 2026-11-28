@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { driven, report } from "@keel/ctx/internal";
+import { isResult } from "@keel/schema/internal";
 import type { Node } from "./internal/Node.ts";
 import { rt } from "./internal/rt.ts";
 import { serverProcess } from "./internal/serverProcess.ts";
@@ -28,27 +29,41 @@ const refused = (code: "E1203" | "E1209", message: string): Error & { code: stri
     see: "k.task",
   });
 
-/** The cancellation (k.task Failures): `reason` itself, or an error whose `cause` chain, 8 deep, reaches it. */
+/**
+ * The cancellation (k.task Failures): `reason` itself, or an object named `AbortError` (a library's word for having
+ * stopped as told), or an error whose `cause` chain, 8 deep, reaches either.
+ */
 const cancelled = (error: unknown, reason: unknown): boolean => {
   let e = error;
   for (let i = 0; i <= 8; i++) {
     if (e === reason) return true;
     if (typeof e !== "object" || e === null) return false;
+    if (Reflect.get(e, "name") === "AbortError") return true;
     e = Reflect.get(e, "cause");
   }
   return false;
 };
 
+/** A failed `Result`'s error code, the message its report carries (k.failures Owners' results). */
+const failedCode = (v: unknown): string | undefined => (isResult(v) && !v.ok ? v.error.code : undefined);
+
+/** A rejection's text: a failed `Result`'s code as it is, any other reason by `String`. */
+const textOf = (reason: unknown): string => (reason instanceof FailedResult ? reason.message : String(reason));
+
+/** The reason a task's failed `Result` is reported with: an `Error` whose message is the error's code. */
+class FailedResult extends Error {}
+
 /** One ctx `error` event in the router's form (k.ctx Reports): `keel.unexpected`, the reason as text. */
 const toCtx = (ctx: Ctx, reason: unknown): void =>
-  report(ctx, { kind: "error", error: { code: "keel.unexpected", message: String(reason), data: { at: "" } } });
+  report(ctx, { kind: "error", error: { code: "keel.unexpected", message: textOf(reason), data: { at: "" } } });
 
 /**
  * Browser work the running scope owns (k.task): `work` starts in a microtask, untracked, with that scope as
  * `owner()` until its first `await`; disposing the scope aborts `signal` before its `onDispose` hooks run. A throw or
  * rejection goes to the nearest `onError` from the scope up (a Boundary's among them); with none, once the scope is
  * disposed, or when that `onError` throws, it is one ctx `error` event; a rejection after the abort with `signal.reason`,
- * or an error whose `cause` chain reaches it, is the cancellation and is not reported. Nothing reaches the process. While a server renders a document a
+ * an `AbortError`, or an error whose `cause` chain reaches either, is the cancellation and is not reported; a resolved
+ * failed `Result` is reported as a rejection, its code as the message. Nothing reaches the process. While a server renders a document a
  * task does not run; anywhere else on a server it throws E1209 before `work`. E1203 outside a scope. Under
  * `simulate` its work is work in flight, named `task`.
  */
@@ -92,6 +107,11 @@ export function task(ctx: Ctx, work: (signal: AbortSignal) => Promise<unknown>):
       rt.reaction = prev.reaction;
     }
     driven.get(ctx.clock)?.task?.(running);
-    running.then(done, failed);
+    running.then((value) => {
+      // Work that resolves to a failed `Result` is reported as a rejection is, its code as the message.
+      const code = failedCode(value);
+      if (code === undefined) done();
+      else failed(new FailedResult(code));
+    }, failed);
   });
 }

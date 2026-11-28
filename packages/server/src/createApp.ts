@@ -144,7 +144,8 @@ export function createApp(opts: AppOptions): Promise<ServerApp> {
 
 async function startApp(opts: AppOptions): Promise<ServerApp> {
   // A task in a request's work is server work: E1209 (k.task), with its message.
-  serverProcess.here = () => serving.getStore() !== undefined;
+  const inRequest = (): boolean => serving.getStore() !== undefined;
+  serverProcess.apps.add(inRequest);
   serverProcess.message = TASK_WHERE_NO_PAGE;
   installServerDom();
   noteRequestSecrets();
@@ -398,6 +399,7 @@ async function startApp(opts: AppOptions): Promise<ServerApp> {
       return r.ok ? r.value : lastResort(req);
     },
     close: async () => {
+      serverProcess.apps.delete(inRequest);
       sv.lifecycle.abort();
       unbind();
       unsupervise();
