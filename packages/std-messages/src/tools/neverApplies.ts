@@ -16,7 +16,11 @@ const CATEGORIES = ["zero", "one", "two", "few", "many"];
 /** The plural categories `locale` selects (`pluralCategories`); `undefined` for a tag that is no `Locale`. */
 function selected(locale: string): readonly string[] | undefined {
   const r = Locale.parse(locale);
-  return r.ok ? pluralCategories(r.value) : undefined;
+  if (r.ok) return pluralCategories(r.value);
+  switch (r.error.code) {
+    case "schema.invalid":
+      return undefined;
+  }
 }
 
 /**
