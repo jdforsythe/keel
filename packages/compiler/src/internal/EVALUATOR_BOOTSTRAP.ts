@@ -115,20 +115,15 @@ const recordOf = (e) => {
   if (code !== undefined && typeof code.value === 'string' && /^E[0-9]{4}$/.test(code.value)) return { code: code.value, message: text, frames };
   return { code: 'E1049', message: text.split(String.fromCharCode(LF))[0], frames };
 };
-const wasmOwn = own(globalThis, 'WebAssembly');
-if (wasmOwn !== undefined && wasmOwn.value !== null && typeof wasmOwn.value === 'object') {
-  const wasm = wasmOwn.value;
-  const started = [];
-  const tracked = (k) => ({ value: (...a) => { const p = Reflect.apply(wasm[k], wasm, a); started.push(p); return p; } });
-  Reflect.defineProperty(globalThis, 'WebAssembly', { ...wasmOwn, value: Object.create(wasm, { compile: tracked('compile'), instantiate: tracked('instantiate') }) });
-  for (const k of Reflect.ownKeys(globalThis)) {
-    if (typeof k === 'string' && k !== 'WebAssembly') try { Reflect.get(globalThis, k); } catch {}
-  }
-  for (let i = 0; i < started.length; i++) {
-    try { await started[i]; } catch {}
-    await new Promise((settled) => { setImmediate(settled); });
-  }
-  Reflect.defineProperty(globalThis, 'WebAssembly', wasmOwn);
+const W = own(globalThis, 'WebAssembly');
+if (W !== undefined) {
+  const w = W.value;
+  const ps = [];
+  const t = (k) => ({ value: (...a) => { const p = w[k](...a); ps.push(p); return p; } });
+  Reflect.defineProperty(globalThis, 'WebAssembly', { ...W, value: Object.create(w, { compile: t('compile'), instantiate: t('instantiate') }) });
+  for (const k of Reflect.ownKeys(globalThis)) try { if (k !== 'WebAssembly') globalThis[k]; } catch {}
+  for (let i = 0; i < ps.length; i++) { try { await ps[i]; } catch {} await new Promise(setImmediate); }
+  Reflect.defineProperty(globalThis, 'WebAssembly', W);
 }
 let json;
 try {
