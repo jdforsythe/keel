@@ -6,5 +6,9 @@ import { Rejected } from "../../internal/Rejected.schema.ts";
  */
 export function allowed<A>(ctx: Ctx, member: (at: A) => boolean, at: A): boolean {
   const asked = supervise(ctx, "channels.member", () => member(at) === true, Rejected.make({}));
-  return asked.ok && asked.value;
+  if (asked.ok) return asked.value;
+  switch (asked.error.code) {
+    case "channels.rejected":
+      return false;
+  }
 }

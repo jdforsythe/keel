@@ -171,10 +171,12 @@ export function channelRoute<P, M, S>(
           if (checked !== undefined && ctx.clock.now() - checked < STANDS_MS) return verdict(event, true);
           return (async (): Promise<void> => {
             const now = await supervise(ctx, "channels.member", () => currentUser(), Rejected.make({}));
-            if (!now.ok) {
-              verdict(event, false);
-              return;
-            }
+            if (!now.ok)
+              switch (now.error.code) {
+                case "channels.rejected":
+                  verdict(event, false);
+                  return;
+              }
             checked = ctx.clock.now();
             verdict(event, now.value === user);
           })();
@@ -184,16 +186,22 @@ export function channelRoute<P, M, S>(
       if (out) return;
       // The wrapper object keeps a returned promise from being awaited by `supervise`: only a synchronous throw is taken.
       const asked = supervise(ctx, "channels.member", () => ({ answer: member() }), Rejected.make({}));
-      if (!asked.ok) return verdict(event, false);
+      if (!asked.ok)
+        switch (asked.error.code) {
+          case "channels.rejected":
+            return verdict(event, false);
+        }
       const m = asked.value.answer;
       return typeof m === "boolean"
         ? judge(event, m)
         : (async (): Promise<void> => {
             const isMember = await supervise(ctx, "channels.member", () => m, Rejected.make({}));
-            if (!isMember.ok) {
-              verdict(event, false);
-              return;
-            }
+            if (!isMember.ok)
+              switch (isMember.error.code) {
+                case "channels.rejected":
+                  verdict(event, false);
+                  return;
+              }
             await judge(event, isMember.value);
           })();
     };
@@ -261,7 +269,12 @@ export function channelRoute<P, M, S>(
     decl,
     (body, { url, caller, user, stores }, ctx) => {
       const p = paramsOf(channel.params, url);
-      if (!p.ok || !allowed(ctx, member, { caller, user, params: p.value.value, stores })) return err(denied);
+      if (!p.ok)
+        switch (p.error.code) {
+          case "schema.invalid":
+            return err(denied);
+        }
+      if (!allowed(ctx, member, { caller, user, params: p.value.value, stores })) return err(denied);
       const key = instance(p.value.key);
       for (const sk of hubOf(ctx).sinks) if (sk.key === key) sk.post(body.message);
       return ok({});
