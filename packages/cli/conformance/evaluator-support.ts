@@ -66,6 +66,7 @@ export const HOUSEHOLD_ENV: Readonly<Record<string, string>> = {
   KEEL_SECRET: "keel-evaluator-conformance-secret-0123456789",
   BETTER_AUTH_SECRET: "keel-evaluator-conformance-auth-secret-0123456789",
   KEEL_POSTGRES_URL: "pglite:data/postgres",
+  AUTH_FIXTURE: "dev", // the household app gives its signing secret only when this is set (its own `dev` script is `AUTH_FIXTURE=dev keel dev`)
 };
 
 /**
