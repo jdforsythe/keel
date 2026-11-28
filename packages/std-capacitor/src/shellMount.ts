@@ -1,6 +1,7 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import type { Ctx } from "@keel/ctx";
+import { scope, task } from "@keel/reactive";
 import { mountRequests } from "@keel/router/internal";
 
 /**
@@ -22,6 +23,9 @@ export function shellMount(
   },
 ): void {
   const origin = opts.origin?.origin;
+  // The shell's own scope, nested in its caller's (the entry's module root), owns its launch report and each return
+  // link: a failure is the ctx's `error` event. Called while no scope runs, it raises E1208.
+  const own = scope(() => undefined);
   const { link, launch } = mountRequests(ctx, {
     id: opts.id,
     origin,
@@ -39,11 +43,11 @@ export function shellMount(
     )
     .then((at) => {
       let repeat = at ?? undefined;
-      void launch(at === null ? null : at === undefined ? [] : [at]);
+      own.run(() => task(ctx, () => launch(at === null ? null : at === undefined ? [] : [at])));
       return App.addListener("appUrlOpen", (e) => {
         const again = e.url === repeat;
         repeat = undefined;
-        if (!again) void link(e.url);
+        if (!again) own.run(() => task(ctx, () => link(e.url)));
       });
     })
     .catch(() => undefined);

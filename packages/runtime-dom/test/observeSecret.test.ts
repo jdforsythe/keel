@@ -14,7 +14,7 @@ const PAGE = template(
 const setup = () => {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const got: CtxEvent[] = [];
-  observe(ctx, (e) => got.push(e));
+  observe(ctx, "*", (e) => got.push(e));
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = mount(

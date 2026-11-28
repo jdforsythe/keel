@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { markNoPage } from "@keel/reactive/internal";
 import { type Program, parseSync } from "oxc-parser";
 import { devAppOf } from "../unsafe/devAppOf.ts";
 import { compile } from "./compile.ts";
@@ -35,6 +36,7 @@ import { entryCode } from "./internal/entryCode.ts";
 import { evaluateProject } from "./internal/evaluateProject.ts";
 import { firstPaint } from "./internal/firstPaint.ts";
 import { guardP3 } from "./internal/guardP3.ts";
+import { holdStrays } from "./internal/holdStrays.ts";
 import { hostClient } from "./internal/hostClient.ts";
 import { indexHtml } from "./internal/indexHtml.ts";
 import { inspectMiddleware } from "./internal/inspectMiddleware.ts";
@@ -351,6 +353,12 @@ export default function (): {
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
   api: { derivedRoutes: (routes: unknown) => void };
 } {
+  // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
+  // rejection it leaves is the command's E1577 line (k.process Stray rejections).
+  if (process.env.KEEL_NO_PAGE === "1") {
+    markNoPage();
+    holdStrays();
+  }
   let root = process.cwd();
   /** The app's libraries (`appLibraries`), compiled as its own files; read again when a manifest changes. */
   let libraries: Library[] = [];
@@ -382,6 +390,8 @@ export default function (): {
   let schemesRead = false;
   let looksKey = "";
   let stale = true;
+  /** Whether no refresh has run yet: `keel dev`'s first reports E1209 through the command (`refresh`). */
+  let firstRefresh = true;
   let usageKeys = "";
   let warn: Warn = () => {};
   /** The latest evaluation's problems: each fails a build at its end (k.compiler Build-time evaluation). */
@@ -955,7 +965,11 @@ export default function (): {
       problems = [e.message];
       return;
     }
-    for (const p of r.problems) warn(`keel: ${p}`);
+    // At `keel dev`'s start a task the routes evaluation started is the command's own E1209 record (k.task Where it
+    // runs); a later edit that starts one warns here.
+    const shown = firstRefresh && command === "serve" ? r.problems.filter((p) => !p.startsWith("E1209 ")) : r.problems;
+    firstRefresh = false;
+    for (const p of shown) warn(`keel: ${p}`);
     problems = r.problems;
     const files = [...(r.inputs ?? []), ...(r.observe?.().reads ?? [])].map(onDisk);
     evaluatedFiles = new Set(files);

@@ -28,7 +28,7 @@ const small = fc.record({
 
 async function trace(ctx: SimCtx): Promise<unknown[]> {
   const out: unknown[] = [];
-  observe(ctx, (e) => out.push(e));
+  observe(ctx, "*", (e) => out.push(e));
   ctx.net.route("https://sim.example.test/*", (req) => {
     out.push(["route", req.url, ctx.clock.now()]);
     return new Response("ok");

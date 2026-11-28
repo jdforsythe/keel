@@ -17,6 +17,7 @@ export function flowOf(c: Config, ctx: Ctx): Flow {
     waits: new Map(),
     held: new Set(),
     kept: [],
+    clockFaults: new Set(),
   };
   c.flows.set(ctx, f);
   return f;

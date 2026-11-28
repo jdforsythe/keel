@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { EvaluateFailure } from "../EvaluateFailure.ts";
 import { compile } from "../compile.ts";
@@ -19,6 +20,7 @@ import { UNRESOLVED_MARK } from "./UNRESOLVED_MARK.ts";
 import { bundleFailure } from "./bundleFailure.ts";
 import { censusPlugin } from "./censusPlugin.ts";
 import { contractOf } from "./contractOf.ts";
+import { evaluationTemps } from "./evaluationTemps.ts";
 import { evaluatorAnswers } from "./evaluatorAnswers.ts";
 import { importMetaPlugin } from "./importMetaPlugin.ts";
 import { internalFailure } from "./internalFailure.ts";
@@ -32,6 +34,8 @@ import { withImportMeta } from "./withImportMeta.ts";
 // Build-time only (D24): the bundle below is resolved from the app root, which depends on these packages.
 const UI_CSS = "@keel/ui/css";
 const ROUTER = "@keel/router";
+/** The mark of a realm where no page runs, the compiler's own `@keel/reactive` (one mark per realm, k.task). */
+const NO_PAGE = fileURLToPath(import.meta.resolve("@keel/reactive/internal/no-page"));
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -139,9 +143,13 @@ function entrySource(
       `import * as keelStoreInternal from ${q(surface.store)};`,
       `import { surfaceRead } from ${q(surface.reader)};`,
     );
+  // No page runs in an evaluator (k.task Where it runs): the realm is marked before any app module evaluates, each a
+  // dynamic import below.
+  lines.push(`import { markNoPage as __keelMarkNoPage } from ${q(NO_PAGE)};`);
   if (tokensFile !== undefined) lines.push(`import { compileStyles, schemesOf } from ${q(UI_CSS)};`);
   if (routesFiles.length > 0) lines.push(`import { routesArtifact } from ${q(ROUTER)};`);
   lines.push(
+    "__keelMarkNoPage();",
     `const usages = ${JSON.stringify(usages)};`,
     "const problems = [];",
     "const internal = [];",
@@ -151,9 +159,10 @@ function entrySource(
     "let themes = [];",
     "const message = (e) => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e));",
     "const coded = (e) => e && typeof e === 'object' && 'code' in e && /^E[0-9]{4}$/.test(String(e.code));",
-    // A refusal is a record of its own (k.evaluator Placing); a diagnostic-shaped error keeps its code; any other throw
-    // ends the file it came from with `code`, naming it.
-    "const recordOf = (e, code, file) => { const r = __keelRefusalOf(e); if (r !== undefined) return { code: 'E1050', what: String(r.what), frames: r.frames }; if (coded(e)) { const m = message(e); return { code: String(e.code), message: m.startsWith(`${e.code} `) ? m.slice(String(e.code).length + 1) : m }; } return { code, message: `${file} failed to evaluate: ${message(e)}` }; };",
+    // A refusal is a record of its own (k.evaluator Placing); a diagnostic-shaped error keeps its code and its frames
+    // (an E1209 is placed at the module that started the task); any other throw ends the file it came from with
+    // `code`, naming it.
+    "const recordOf = (e, code, file) => { const r = __keelRefusalOf(e); if (r !== undefined) return { code: 'E1050', what: String(r.what), frames: r.frames }; if (coded(e)) { const m = message(e); return { code: String(e.code), message: m.startsWith(`${e.code} `) ? m.slice(String(e.code).length + 1) : m, frames: __keelFramesOf(e) }; } return { code, message: `${file} failed to evaluate: ${message(e)}` }; };",
     // From the compiler call, a codeless throw that is no refusal is an internal failure.
     "const report = (e) => { if (__keelRefusalOf(e) !== undefined || coded(e)) problems.push(recordOf(e)); else internal.push(message(e)); };",
   );
@@ -234,7 +243,10 @@ function entrySource(
  * Build-time evaluation): a diagnostic-shaped error keeps its `code`; `tokens.ts` throwing while it evaluates, or
  * exporting no tokens, is E1807 (k.ui); a contract file (`contractOf`, evaluated before its binding) throwing, or a
  * `routes.ts` throwing or exporting no `routes` or a `routes` that is no route table, is E1006 naming that file (the module contributes no routes); a syntax error in any evaluated app module is E1000 at its location, with no CSS or routes;
- * any other codeless throw from the compiler side rejects with E1049 (`internalFailure`), never an app code.
+ * any other codeless throw from the compiler side rejects with E1049 (`internalFailure`), never an app code. The
+ * evaluator's realm is marked no page (k.task Where it runs): a `task` there is E1209 at the project frame that
+ * started it; a rejection no code handled is one E1577 at its top project frame, `uncaught rejection in work of route
+ * -: ` then its form, with no thrown text (k.process Stray rejections).
  */
 export async function evaluateProject(input: {
   readonly root: string;
@@ -399,7 +411,9 @@ export async function evaluateProject(input: {
   const text = (js?.text ?? "").replace(UNRESOLVED_MARK, () => JSON.stringify(unresolved));
   // The bundle runs in an evaluator (k.evaluator), alone in a folder of its own; the command answers and records.
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "keel-evaluate-")));
+  evaluationTemps.add(dir);
   const asked = evaluatorAnswers();
+  const strays: ProblemRecord[] = [];
   let out: Awaited<ReturnType<typeof evaluate>>;
   try {
     const file = path.join(dir, "evaluate.mjs");
@@ -408,10 +422,14 @@ export async function evaluateProject(input: {
       kind: "data",
       entry: file,
       answer: asked.answer,
+      // A rejection the evaluation left is one E1577 at its top app frame, its form and no thrown text (k.process).
+      stray: (x) => {
+        strays.push({ code: "E1577", message: `uncaught rejection in work of route -: ${x.form}`, frames: x.frames });
+      },
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    evaluationTemps.remove(dir);
   }
   if (out instanceof EvaluateFailure) throw evaluatorFailure(out, map, root);
   const json: unknown = typeof out.default === "string" ? JSON.parse(out.default) : undefined;
@@ -428,7 +446,7 @@ export async function evaluateProject(input: {
   const routes = routeEntries(json.routes);
   const looks = isRecord(json.looks) ? json.looks : {};
   const schemes = Array.isArray(json.schemes) ? json.schemes.filter((x) => x === "light" || x === "dark") : ["light"];
-  const problems = [...new Set(placeRefusals(json.problems.flatMap(recordOf), map, root))];
+  const problems = [...new Set(placeRefusals([...json.problems.flatMap(recordOf), ...strays], map, root))];
   const observe = (): Observed => {
     const o = asked.observed();
     const links = pathLinks(root, result.metafile, o.reads);

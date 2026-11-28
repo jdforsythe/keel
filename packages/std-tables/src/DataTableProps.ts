@@ -1,4 +1,5 @@
 import type { Href } from "@keel/router";
+import type { Handler } from "@keel/runtime-dom";
 import type { Locale } from "@keel/std-i18n";
 import type { Columns } from "./Columns.type.ts";
 import type { Field } from "./Field.ts";
@@ -42,7 +43,7 @@ export type DataTableProps<T, S extends Field<T>, F extends Field<T>, W extends 
   (
     | {
         readonly selected: () => readonly Key[];
-        readonly onSelect: (keys: readonly Key[]) => void;
+        readonly onSelect: Handler<[readonly Key[]]>;
         readonly text: { readonly selectAll: string; readonly selectRow: (row: T) => string };
       }
     | { readonly selected?: never; readonly onSelect?: never }

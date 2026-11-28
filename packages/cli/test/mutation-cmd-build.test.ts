@@ -80,7 +80,7 @@ describe("build", () => {
       kind: "summary",
       ok: true,
       name: "build",
-      counts: { files: 0, artifacts: 6, errors: 0 },
+      counts: { files: 0, artifacts: 6, pageWork: 0, errors: 0 },
     });
   });
 

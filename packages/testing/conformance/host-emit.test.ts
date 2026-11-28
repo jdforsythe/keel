@@ -21,7 +21,7 @@ const setup = async (onEvent: (e: { at: number }) => void = () => undefined) => 
   const { log, code } = probe();
   const ctx = simCtx();
   const seen: CtxEvent[] = [];
-  observe(ctx, (e) => seen.push(e));
+  observe(ctx, "*", (e) => seen.push(e));
   const got: unknown[] = [];
   const fell: unknown[] = [];
   const root = host();

@@ -3,6 +3,7 @@
 |-|-|
 | k.topology | deployables, route table, runners, peers calls, local topology and dev watcher |
 | k.deploy | production entry, asset serving, storage per deployable and deploy files |
+| k.process | uncaught failures of a process, `/__keel/health`, refusals at start |
 | k.hosting | client and static build output, peers, allowed origins and `servedBy` |
 | k.compat | the `.keel/surface.json` file, what a change may accept and stored data checks |
 | k.shell | native shell context, drivers, origins, shell target, plugins and build |

@@ -35,6 +35,7 @@ type Callee =
   | "computed"
   | "effect"
   | "resource"
+  | "task"
   | "store";
 
 /** The TypeScript lib members followed, by interface. */
@@ -89,6 +90,7 @@ const KEEL: ReadonlyMap<string, ReadonlyMap<string, Callee>> = new Map([
       ["computed", "computed"],
       ["effect", "effect"],
       ["resource", "resource"],
+      ["task", "task"],
     ]),
   ],
   ["@keel/store", new Map<string, Callee>([["store", "store"]])],
@@ -99,7 +101,11 @@ const NAMES: ReadonlySet<string> = new Set([
   ...[...LIB.values()].flatMap((m) => [...m.keys()]),
   ...[...KEEL.values()].flatMap((m) => [...m.keys()]),
 ]);
-const MAKERS: ReadonlySet<string> = new Set(["scope", "signal", "computed", "effect", "resource", "store"]);
+const MAKERS: ReadonlySet<string> = new Set(["scope", "signal", "computed", "effect", "resource", "store", "task"]);
+/** E1203's message at a `task` that follows an `await` (k.task Owners), as the run time's refusal gives it. */
+const TASK_AFTER_AWAIT =
+  "task outside a scope: capture const o = owner() before the first await and call o.run(() => task(ctx, work))";
+
 /** The code a callee's use as a value is (k.unsafe One path), for the callees `valueUse` does not name itself. */
 const VALUE_CODE: ReadonlyMap<string, readonly [string, string]> = new Map([
   ["attempt", ["E1452", "k.expect"]],
@@ -592,7 +598,8 @@ export function calleeUses(
       else if (spreadBefore !== undefined) add("E1207", use.holder ?? spreadBefore, DETACHED, "k.reactive");
       else if (opts !== undefined && mayDetach(opts)) add("E1207", opts, DETACHED, "k.reactive");
     }
-    if (MAKERS.has(target) && afterAwait(use.call))
+    if (target === "task" && afterAwait(use.call)) add("E1203", ref, TASK_AFTER_AWAIT, "k.task");
+    else if (MAKERS.has(target) && afterAwait(use.call))
       add(
         target === "scope" ? "E1208" : "E1203",
         ref,

@@ -33,13 +33,25 @@ function sharedListeners(): Map<string, Listener> {
 }
 
 const listeners = sharedListeners();
+/**
+ * The end of each URL's last listening connection (`attempt`: it never rejects). The next connection of that URL opens
+ * once it has ended, so a URL has one listening connection at a time.
+ */
+const ending = new Map<string, Promise<unknown>>();
+
+/** `client`'s end, as a `Result`: a driver that fails to end a connection already lost is `errors.unreachable`. */
+const endOf = (client: pg.Client) =>
+  attempt(
+    () => client.end(),
+    (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
+  );
 
 const count = (l: Listener): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
 
 /**
  * The listening connection of `url`, opened outside the pool: `LISTEN keel_changes`, each notification handed to the
  * follows of its payload. Its error or end, unless the last follow stopped it, is `lost` once to every follow that was
- * listening, and the next `follow` opens a new one. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
+ * listening, and the next `follow` opens a new one once that one has ended. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
  * tells this process's listener from another's in `pg_stat_activity`.
  */
 function open(url: string): Listener {
@@ -56,7 +68,7 @@ function open(url: string): Listener {
     const all = [...follows.values()].flatMap((set) => [...set]);
     follows.clear();
     for (const f of all) if (f.listening) f.on({ kind: "lost" });
-    void client.end();
+    ending.set(url, endOf(client));
   };
   client.on("error", lost);
   client.on("end", lost);
@@ -74,20 +86,27 @@ function open(url: string): Listener {
         },
         (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
       );
-      up = r.ok;
+      if (r.ok) up = true;
+      else
+        switch (r.error.code) {
+          case "keel.unreachable":
+            up = false;
+        }
       return up;
     } finally {
       if (!up) lost();
     }
   };
+  // With no earlier connection of the URL still ending, this one connects at once.
+  const before = ending.get(url);
   const l: Listener = {
-    ready: listening(),
+    ready: before === undefined ? listening() : before.then(listening),
     follows,
     done: false,
     end: () => {
       l.done = true;
       if (listeners.get(url) === l) listeners.delete(url);
-      void client.end();
+      ending.set(url, endOf(client));
     },
   };
   return l;

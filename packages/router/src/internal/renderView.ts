@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { effect } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { boundary } from "@keel/runtime-dom/ops";
 import type { KeelError } from "@keel/schema";
 import type { View } from "./View.ts";

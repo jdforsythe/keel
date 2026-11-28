@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, createCtx } from "@keel/ctx";
 import { browserCtx } from "@keel/ctx/internal";
 import type { RouteTable } from "@keel/router";
@@ -137,7 +138,8 @@ export async function renderRoute<T extends RouteTable>(
   const intake = shell
     ? mountRequests(ctx, { id: shell === true ? "dev.keel.golden2" : shell.id, open, mounts })
     : null;
-  if (options.launch === undefined) void intake?.launch([]);
+  // The launch report the page would send at start; awaited with the first settle, so its failure fails the render.
+  const launched = options.launch === undefined ? intake?.launch([]) : undefined;
   try {
     router = createRouterWith(
       table,
@@ -191,6 +193,7 @@ export async function renderRoute<T extends RouteTable>(
   });
   try {
     await settle(document.body, () => undefined, busy, undefined, watchOf(outer));
+    await launched;
     check();
   } catch (error) {
     harness.dispose();

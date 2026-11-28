@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { ok } from "@keel/schema";
+import { defect, ok } from "@keel/schema";
 import { Digested } from "../../Digested.schema.ts";
 import type { Tokens } from "../Tokens.type.ts";
 import { EXPIRED } from "./EXPIRED.ts";
@@ -48,7 +48,9 @@ export function tokensOf(engine: Engine, now: () => number): Tokens {
       const exp = expiresAt === null ? "" : `exp=${expiresAt}$`;
       const token = SecretText.parse(text);
       const digest = Digested.parse(`$${engine.sim ? "sha256-sim" : "sha256"}$${exp}${b64(sha256(text))}`);
-      if (!token.ok || !digest.ok) return TTL;
+      // Both texts are built here in their schemas' forms, so a refusal is a bug.
+      if (!token.ok) defect("std.tokens: a minted token's text is not a SecretText", { cause: token.error });
+      if (!digest.ok) defect("std.tokens: a minted token's digest is not Digested", { cause: digest.error });
       return ok({ token: token.value, id: tokenId, digest: digest.value, expiresAt });
     },
     idOf: (token) => {

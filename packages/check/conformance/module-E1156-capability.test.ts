@@ -71,12 +71,12 @@ const IMP = "import { observe } from '@keel/ctx'\nimport type { Ctx } from '@kee
 test("calling observe in a module whose capabilities lack observe reports E1156 with a fix, and listing observe clears it", () => {
   fc.assert(
     fc.property(lowerId, (id) => {
-      const d = codesOf(mkObs(id, ["clock"], IMP, "observe(ctx, (e) => {})"), "E1156");
+      const d = codesOf(mkObs(id, ["clock"], IMP, "observe(ctx, '*', (e) => {})"), "E1156");
       expect(d.length).toBeGreaterThanOrEqual(1);
       expect(d[0]?.path).toBe(`modules/${id}/Watch.ts`);
       expect(typeof d[0]?.fix).toBe("string");
       expect(d[0]?.fix).toContain("observe");
-      expect(has(mkObs(id, ["observe"], IMP, "observe(ctx, (e) => {})"), "E1156")).toBe(false);
+      expect(has(mkObs(id, ["observe"], IMP, "observe(ctx, '*', (e) => {})"), "E1156")).toBe(false);
     }),
     { seed: SEED, numRuns: 20 },
   );
@@ -86,7 +86,7 @@ test("an observe not imported from @keel/ctx reports nothing", () => {
   fc.assert(
     fc.property(lowerId, (id) => {
       const head = "import type { Ctx } from '@keel/ctx'\nconst observe = (_c: unknown, _f: unknown) => 1";
-      expect(has(mkObs(id, ["clock"], head, "observe(ctx, (e) => {})"), "E1156")).toBe(false);
+      expect(has(mkObs(id, ["clock"], head, "observe(ctx, '*', (e) => {})"), "E1156")).toBe(false);
     }),
     { seed: SEED, numRuns: 20 },
   );

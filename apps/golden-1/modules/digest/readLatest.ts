@@ -13,5 +13,9 @@ export async function readLatest(ctx: Ctx): Promise<Digest> {
   const raw = await ctx.storage.get(LATEST_KEY);
   if (raw === null) return NONE;
   const parsed = Digest.parseJson(raw);
-  return parsed.ok ? parsed.value : NONE;
+  if (parsed.ok) return parsed.value;
+  switch (parsed.error.code) {
+    case "schema.invalid":
+      return NONE;
+  }
 }

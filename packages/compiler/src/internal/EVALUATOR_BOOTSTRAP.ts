@@ -14,12 +14,16 @@
  * - imports the entry and writes `{ t: 'result', json }`, its exports as JSON, or `{ t: 'failure', ... }`, the throw
  *   that ended it as a record: a banner refusal's `keelRefusal` (`what`, `frames`), Node's `ERR_ACCESS_DENIED` and `ERR_DLOPEN_DISABLED` and V8's
  *   code-generation `EvalError` as E1050 with their bundle positions, a thrown E code as it is, any other as E1049.
+ * - holds each rejection no code handled (k.process Stray rejections) as `{ t: 'stray', form, frames }`: the value's
+ *   class and a fingerprint of its text (`strayForm`'s form, never the text) and its bundle positions; after the
+ *   import one turn passes before the result, so a rejection the evaluation left arrives first;
  * - writes `{ t: 'idle' }` when Node's loop empties (`beforeExit`), which tells Node's exit 13 for a top-level await
  *   that can never settle from a `process.exit(13)` the code called.
  * The command ends the evaluator when the record arrives. Written as one raw string: the code holds no template
  * literal and no backslash escape but the line feed of `send`, written as a character code.
  */
 export const EVALUATOR_BOOTSTRAP = String.raw`
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import { pathToFileURL } from 'node:url';
@@ -40,6 +44,9 @@ const pid = process.pid;
 const nap = new Int32Array(new SharedArrayBuffer(4));
 const wait = Atomics.wait;
 const EvalErrorReal = EvalError;
+const ErrorReal = Error;
+const later = setImmediate;
+const PromiseReal = Promise;
 const hasOwn = Object.hasOwn;
 const LF = 10;
 const die = () => { try { Reflect.apply(kill, process, [pid, 'SIGKILL']); } catch {} };
@@ -115,6 +122,30 @@ const recordOf = (e) => {
   if (code !== undefined && typeof code.value === 'string' && /^E[0-9]{4}$/.test(code.value)) return { code: code.value, message: text, frames };
   return { code: 'E1049', message: text.split(String.fromCharCode(LF))[0], frames };
 };
+const formOf = (e) => {
+  let name = 'value';
+  let text = '';
+  try {
+    if (e instanceof ErrorReal) {
+      name = e.constructor.name || 'Error';
+      text = e.name + ': ' + e.message;
+    } else text = String(e);
+  } catch {
+    text = '';
+  }
+  return name + ' #' + createHash('sha256').update(text).digest('hex').slice(0, 8);
+};
+process.on('unhandledRejection', (e) => {
+  let frames = [];
+  try {
+    frames = e !== null && (typeof e === 'object' || typeof e === 'function') ? framesOf(Reflect.get(e, 'stack')) : [];
+  } catch {
+    frames = [];
+  }
+  let form = 'value';
+  try { form = formOf(e); } catch {}
+  send({ t: 'stray', form, frames });
+});
 const W = own(globalThis, 'WebAssembly');
 if (W !== undefined) {
   const w = W.value;
@@ -128,6 +159,7 @@ if (W !== undefined) {
 let json;
 try {
   const m = await import(selfUrl);
+  await new PromiseReal((settled) => later(settled));
   try { json = stringify(fromEntries(entries(m))); }
   catch (e) { send({ t: 'failure', code: 'E1049', message: 'its exports are not data: ' + recordOf(e).message, frames: [] }); }
 } catch (e) {

@@ -28,6 +28,7 @@ import { projectTopology } from "./projectTopology.ts";
 import { shellPolicy } from "./shellPolicy.ts";
 import { summary } from "./summary.ts";
 
+import { pageWorkCount } from "./pageWorkCount.ts";
 /** Artifacts `compile` derives on its own (plus `std.json`); `routes.json` needs `routes.ts` evaluated, which the Vite plugin does. */
 const ARTIFACTS = ["a11y.json", "deps.json", "ids.json", "styles.json"] as const;
 
@@ -146,6 +147,7 @@ async function steps(
     summary("build", all, {
       files: files.length,
       artifacts,
+      pageWork: pageWorkCount(files),
       errors: Math.max(all.filter(isError).length, code === 0 ? 0 : 1),
     }),
   ];
@@ -161,7 +163,8 @@ async function steps(
   // The disk half reads what the engine wrote, so the writes land first (`Io.build`).
   io.apply?.(writes);
   const ran = await half();
-  // A Vite build evaluates the routes again: a line for a file the check's evaluation already reported is dropped.
+  // A Vite build evaluates the routes again: a line for a file the check's evaluation already reported is dropped, and
+  // so is a stray rejection's E1577 with the same message, located or not (k.process Stray rejections: one record).
   const same = (d: OutRecord): boolean =>
     late.some(
       (l) =>
@@ -169,6 +172,7 @@ async function steps(
         d.kind === "diag" &&
         l.code === d.code &&
         (l.path === d.path ||
+          (l.code === "E1577" && l.message === d.message) ||
           (typeof l.path === "string" && typeof d.path === "string" && d.path.endsWith(`/${l.path}`))),
     );
   const post = { ...ran, diagnostics: ran.diagnostics.filter((d) => !same(d)) };

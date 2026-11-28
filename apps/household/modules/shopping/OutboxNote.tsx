@@ -1,6 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { For, If } from "@keel/runtime-dom";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { type OutboxEntry, resolve } from "@keel/std-offline";
 import { tx } from "@keel/store";
 import { Box, Button, Heading, Text } from "@keel/ui";
@@ -18,7 +18,11 @@ export const uses = [hydrate];
 /** Why a failed entry failed: its item is gone (the API answered 404), another member queued it, or anything else. */
 const reasonOf = (entry: OutboxEntry): "gone" | "otherMember" | "refused" => {
   const error = Refusal.parse(entry.error);
-  if (!error.ok) return "refused";
+  if (!error.ok)
+    switch (error.error.code) {
+      case "schema.invalid":
+        return "refused";
+    }
   if (error.value.data.status === 404) return "gone";
   return error.value.code === "offline.owner" ? "otherMember" : "refused";
 };
@@ -42,9 +46,17 @@ export default function OutboxNote(props: Infer<typeof Props>, ctx: Ctx) {
   };
   const mine = async (entry: OutboxEntry) => {
     const r = await resolve(ctx, listOutbox, entry.key, "mine");
-    const items = r !== false && r.state === "sent" ? Items.parse(r.value) : undefined;
-    // A list the page cannot take is left: the next live read replaces the copy.
-    if (items?.ok === true && !tx(hydrate, items.value).ok) return;
+    if (r === false || r.state !== "sent") return;
+    const items = Items.parse(r.value);
+    if (!items.ok)
+      switch (items.error.code) {
+        // A list the page cannot take is left: the next live read replaces the copy.
+        case "schema.invalid":
+          return;
+      }
+    // A parsed list, under `uses`, on a copy with no invariant: a refusal is a bug.
+    const hydrated = tx(hydrate, items.value);
+    if (!hydrated.ok) defect("shopping.copy.hydrate refused a parsed list", { cause: hydrated.error });
   };
   return (
     <If when={refused().length > 0}>

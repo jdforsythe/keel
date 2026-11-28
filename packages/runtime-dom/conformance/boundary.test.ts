@@ -3,9 +3,9 @@ import { effect, signal } from "@keel/reactive";
 import { Boundary, mount } from "@keel/runtime-dom";
 import { boundary, clone, on, template } from "@keel/runtime-dom/ops";
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "A throw during a child's render renders the nearest enclosing Boundary's fallback; content outside that boundary is unchanged and no outer fallback renders."
-// Spec: k.errors, clause "After a catch, no effect created in the failed subtree runs again."
-// Spec: k.errors, clause "`reset()` re-renders the children; if they throw again the fallback renders again with the new error."
+// Spec: k.fallbacks, clause "A throw during a child's render renders the nearest enclosing Boundary's fallback; content outside that boundary is unchanged and no outer fallback renders."
+// Spec: k.fallbacks, clause "After a catch, no effect created in the failed subtree runs again."
+// Spec: k.fallbacks, clause "`reset()` re-renders the children; if they throw again the fallback renders again with the new error."
 // Property seed: 1337.
 // Covered elsewhere: ok/err/attempt/s.result (packages/schema/conformance/result.test.ts),
 // throwing transaction (packages/store/conformance/throws.test.ts).
@@ -66,7 +66,7 @@ const setup = (o: Opts) => {
 
 const q = (host: Element, sel: string): Element | null => host.querySelector(sel);
 
-describe("k.errors: Boundary", () => {
+describe("k.fallbacks: Boundary", () => {
   it("Boundary is exported from @keel/runtime-dom", () => {
     expect(Boundary).toBeDefined();
   });

@@ -6,4 +6,6 @@ export interface Hub {
   readonly sinks: Set<Sink>;
   stop: (() => void) | undefined;
   watch: StoreWatch | undefined;
+  /** The delivery of the last `committed` report of the storage watch, supervised as `channels.storage`. */
+  delivering: Promise<unknown> | undefined;
 }

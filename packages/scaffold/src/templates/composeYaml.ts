@@ -1,7 +1,7 @@
 import { peerKey } from "@keel/compiler/hosting/peerKey";
 /**
- * `deploy/compose.yaml` (k.deploy Deploy files): a service per `node` deployable (sorted), published on host ports from
- * 8080 up, and a named volume per one with a volume (`'file'` and `'sqlite'` storage); each peer's `KEEL_PEER_<NAME>` is
+ * `deploy/compose.yaml` (k.deploy Deploy files): a service per `node` deployable (sorted), restarted unless stopped
+ * (`restart: unless-stopped`), published on host ports from 8080 up, and a named volume per one with a volume (`'file'` and `'sqlite'` storage); each peer's `KEEL_PEER_<NAME>` is
  * its service URL. `KEEL_ORIGIN`, `KEEL_SECRET` and `KEEL_DATABASE_URL` (required for `'postgres'`; for `'sqlite'` passed
  * through when set, the driver's default file otherwise) come from the environment and are never written here, as do
  * the names `env` gives a deployable (k.server-deps Environment), each required, after the k.deploy keys, sorted.
@@ -21,6 +21,7 @@ export function composeYaml(
       "    build:",
       "      context: ..",
       `      dockerfile: deploy/${name}/Dockerfile`,
+      "    restart: unless-stopped",
       "    ports:",
       `      - "${8080 + i}:8080"`,
       "    environment:",

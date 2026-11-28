@@ -12,7 +12,8 @@
  * `Error` whose message starts with `what` and whose `keelRefusal` holds `what` and the bundle positions of its
  * caller's frames, taken with `Error`'s own capture and Keel's limit and formatter, whatever the code set them to.
  * `__keelRefusalOf(e)` is a throw's refusal (`what`, `frames`): a view's, or Node's `ERR_ACCESS_DENIED` and
- * `ERR_DLOPEN_DISABLED` and V8's code-generation `EvalError` (Below the views), its frames read from its stack.
+ * `ERR_DLOPEN_DISABLED` and V8's code-generation `EvalError` (Below the views), its frames read from its stack
+ * (`__keelFramesOf(e)`: the bundle positions of a thrown value's stack, none when it has no readable stack).
  * Last, `__keelPrepare()` prepares the evaluator's global object in place: each own name `HOST_VIEWS` does not list as
  * pure becomes an accessor whose getter gives its view (`process`, `console`, `navigator`, `WebAssembly`; `global`
  * and `globalThis` the object itself) or refuses (a function at its call, any other value at the read), and whose
@@ -56,6 +57,19 @@ const __keelRefuse = (what) => {
 };
 const __keelEvalErrorReal = EvalError;
 const __keelPermission = { FileSystemRead: 'reading a file outside the evaluation', FileSystemWrite: 'writing a file', ChildProcess: 'starting a process', WorkerThreads: 'starting a worker', Addon: 'loading an addon', WASI: 'WASI', Inspector: 'the inspector' };
+const __keelFramesOf = (e) => {
+  const frames = [];
+  try {
+    for (const l of String(e.stack).split(String.fromCharCode(10)).slice(1)) {
+      const i = l.indexOf(__keelSelfUrl);
+      const m = i < 0 ? null : /^:(\d+):(\d+)/.exec(l.slice(i + __keelSelfUrl.length));
+      if (m !== null) frames.push([Number(m[1]), Number(m[2])]);
+    }
+  } catch {
+    return [];
+  }
+  return frames;
+};
 const __keelRefusalOf = (e) => {
   if (e === null || typeof e !== 'object') return undefined;
   const own = Reflect.getOwnPropertyDescriptor(e, 'keelRefusal');
@@ -65,13 +79,7 @@ const __keelRefusalOf = (e) => {
   else if (e.code === 'ERR_DLOPEN_DISABLED') what = 'loading an addon';
   else if (e instanceof __keelEvalErrorReal && /code generation from strings/i.test(String(e.message))) what = 'code from a string';
   if (what === undefined) return undefined;
-  const frames = [];
-  for (const l of String(e.stack).split(String.fromCharCode(10)).slice(1)) {
-    const i = l.indexOf(__keelSelfUrl);
-    const m = i < 0 ? null : /^:(\d+):(\d+)/.exec(l.slice(i + __keelSelfUrl.length));
-    if (m !== null) frames.push([Number(m[1]), Number(m[2])]);
-  }
-  return { what, frames };
+  return { what, frames: __keelFramesOf(e) };
 };
 const __keelIsRefusal = (e) => e !== null && typeof e === 'object' && Reflect.getOwnPropertyDescriptor(e, 'keelRefusal') !== undefined;
 const __keelAsk = (q) => {

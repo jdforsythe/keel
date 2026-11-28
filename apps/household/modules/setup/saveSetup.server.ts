@@ -15,6 +15,10 @@ export const saveSetup = action(
     if (!r.ok) return err(r.error);
     // The page the guard sent the member from, when `next` names one of this app's pages; else the page stays.
     const back = pageHref(routes, URL.parse(url)?.searchParams.get("next") ?? "");
-    return ok(back.ok ? back.value : null);
+    if (back.ok) return ok(back.value);
+    switch (back.error.code) {
+      case "keel.notFound":
+        return ok(null);
+    }
   },
 );

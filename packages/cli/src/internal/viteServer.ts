@@ -6,20 +6,42 @@ import { pathToFileURL } from "node:url";
 import type { DevServer } from "./DevServer.ts";
 import { devPoll } from "./devPoll.ts";
 import { isRecord } from "./isRecord.ts";
+import { taskRefusal } from "./taskRefusal.ts";
 
 const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined);
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
-/** Replaces the `info`, `warn`, `warnOnce` and `error` of Vite's `logger` with ones that write `msg` with no ANSI. */
-const plainLogger = (logger: unknown): void => {
-  if (!isRecord(logger)) return;
+/** A Keel E1000 record inside a bundler message: its `path:line:col` and its text. */
+const PARSE = /\bE1000 ([^\s:]+:\d+:\d+) ([^\n]*)/;
+
+/**
+ * Replaces the `info`, `warn`, `warnOnce` and `error` of Vite's `logger` with ones that write `msg` with no ANSI. A
+ * message holding an E1000 record (a module that does not parse, k.cli Dev errors) is written as that one record,
+ * `E1000 <path>:<line>:<col> <text>`, once until `changed` is told its file changed; nothing of the bundler's own
+ * error (stack, code frame, absolute path) is written; a path under `cwd` is written from it. Returns `changed`.
+ */
+const plainLogger = (logger: unknown, cwd: string): ((file: string) => void) => {
+  const told = new Set<string>();
+  if (!isRecord(logger)) return () => undefined;
   for (const name of ["info", "warn", "warnOnce", "error"]) {
     const write = logger[name];
     if (typeof write !== "function") continue;
-    Reflect.set(logger, name, (msg: unknown, ...rest: unknown[]): unknown =>
-      write.call(logger, typeof msg === "string" ? msg.replace(ANSI, "") : msg, ...rest),
-    );
+    Reflect.set(logger, name, (msg: unknown, ...rest: unknown[]): unknown => {
+      // Paths in the project are written from its root (docs/OUTPUT.md): no absolute path reaches a line.
+      const text = typeof msg === "string" ? msg.replace(ANSI, "").replaceAll(`${cwd}/`, "") : msg;
+      const parse = typeof text === "string" ? PARSE.exec(text) : null;
+      if (parse === null) return write.call(logger, text, ...rest);
+      const record = `E1000 ${parse[1]} ${parse[2]}`;
+      if (!told.has(record)) {
+        told.add(record);
+        process.stdout.write(`${record}\n`);
+      }
+      return undefined;
+    });
   }
+  return (file) => {
+    for (const r of told) if (r.startsWith(`E1000 ${file}:`)) told.delete(r);
+  };
 };
 
 /** `name` of `owner` as a function called on `owner`; throws when the project's Vite lacks it. */
@@ -67,8 +89,18 @@ export async function viteServer(
   const version = field(mod, "version");
   const poll = devPoll(process.env.KEEL_DEV_POLL);
   if (poll === undefined) throw new Error("KEEL_DEV_POLL must be 1, 0 or unset");
+  // `keel dev` reports a task its start load refuses as one E1209 record (k.task Where it runs): Vite's own log of
+  // that evaluation error, a raw stack, is left out; every other line goes through as Vite writes it.
+  const logger = typeof field(mod, "createLogger") === "function" ? method(mod, "createLogger")() : undefined;
+  if (isRecord(logger)) {
+    const error = method(logger, "error");
+    Reflect.set(logger, "error", (msg: unknown, opts: unknown): void => {
+      if (taskRefusal(field(opts, "error"), cwd) === undefined) error(msg, opts);
+    });
+  }
   const server: unknown = await create({
     root: cwd,
+    ...(logger === undefined ? {} : { customLogger: logger }),
     server: {
       strictPort: true,
       ...(port === undefined ? {} : { port }),
@@ -77,7 +109,15 @@ export async function viteServer(
     },
   });
   const config = field(server, "config");
-  if (plain) plainLogger(field(config, "logger"));
+  if (plain) {
+    const changed = plainLogger(field(config, "logger"), cwd);
+    // A module's E1000 is written once per change of its file (k.cli Dev errors).
+    const watcher = field(server, "watcher");
+    if (typeof field(watcher, "on") === "function")
+      method(watcher, "on")("change", (at: unknown) => {
+        if (typeof at === "string") changed(at.startsWith(`${cwd}/`) ? at.slice(cwd.length + 1) : at);
+      });
+  }
   const info = method(field(config, "logger"), "info");
   const listen = method(server, "listen");
   const closeVite = method(server, "close");
@@ -88,6 +128,8 @@ export async function viteServer(
     return closeVite();
   };
   const printUrls = method(server, "printUrls");
+  const ssrLoad =
+    typeof field(server, "ssrLoadModule") === "function" ? method(server, "ssrLoadModule") : () => undefined;
   const shortcuts =
     typeof field(server, "bindCLIShortcuts") === "function" ? method(server, "bindCLIShortcuts") : undefined;
   // Vite's file watcher; a server without one (`server.watch: null`) sees no change, so nothing refreshes.
@@ -131,6 +173,7 @@ export async function viteServer(
     shortcuts: () => {
       shortcuts?.({ print: true });
     },
+    load: (id) => Promise.resolve(ssrLoad(id)),
     onChange: (listener) => {
       on?.("all", (event: unknown, file: unknown) => {
         if (typeof event === "string" && typeof file === "string") listener(event, file);

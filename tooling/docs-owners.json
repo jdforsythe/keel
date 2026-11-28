@@ -24,6 +24,8 @@
     "k.escapes",
     "k.expect",
     "k.evidence",
+    "k.failures",
+    "k.floating",
     "k.identity",
     "k.realm",
     "k.inspect",
@@ -45,7 +47,7 @@
   "@keel/compiler": ["k.bundle", "k.compiler", "k.evaluator"],
   "@keel/ctx": ["k.ctx", "k.data", "k.owner", "k.persist", "k.sim"],
   "@keel/forms": ["k.forms"],
-  "@keel/reactive": ["k.reactive"],
+  "@keel/reactive": ["k.reactive", "k.task"],
   "@keel/router": [
     "k.api",
     "k.contract",
@@ -60,7 +62,7 @@
     "k.router",
     "k.routes"
   ],
-  "@keel/runtime-dom": ["k.component", "k.defaults", "k.runtime"],
+  "@keel/runtime-dom": ["k.component", "k.defaults", "k.fallbacks", "k.runtime"],
   "@keel/scaffold": [
     "k.create",
     "k.create-folder",
@@ -77,6 +79,7 @@
     "k.hosting",
     "k.leave",
     "k.place",
+    "k.process",
     "k.resume",
     "k.server",
     "k.serverlog",

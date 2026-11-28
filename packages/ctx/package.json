@@ -15,6 +15,10 @@
     "./node": {
       "types": "./src/node/index.ts",
       "default": "./src/node/index.ts"
+    },
+    "./sim": {
+      "types": "./src/sim/index.ts",
+      "default": "./src/sim/index.ts"
     }
   },
   "publishConfig": {
@@ -30,6 +34,10 @@
       "./node": {
         "types": "./dist/src/node/index.d.ts",
         "default": "./dist/src/node/index.js"
+      },
+      "./sim": {
+        "types": "./dist/src/sim/index.d.ts",
+        "default": "./dist/src/sim/index.js"
       }
     }
   },

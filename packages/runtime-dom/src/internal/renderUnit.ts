@@ -1,4 +1,5 @@
-import { effect, owner as running, scope } from "@keel/reactive";
+import { owner as running, scope } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { Catcher } from "./Catcher.ts";
 import type { Claim } from "./Claim.ts";
 import { Mismatch } from "./Mismatch.ts";

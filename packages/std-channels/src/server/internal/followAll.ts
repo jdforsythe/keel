@@ -38,13 +38,15 @@ export async function followAll(
     () => ctx.clock.after(LISTEN_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
   ).then(() => "late" as const);
-  const won = await Promise.race([
-    supervise(ctx, "channels.follow", () => listening, Rejected.make({})).then((r) => (r.ok ? "on" : "refused")),
-    timeout,
-  ]);
+  // The follow answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
+  const heard = supervise(ctx, "channels.follow", () => listening, Rejected.make({}));
+  const won = await Promise.race([heard, timeout]);
   timer.abort();
-  if (won === "on") return stopAll;
-  late = true;
-  stopAll();
-  return undefined;
+  await timeout;
+  if (won === "late" || (!won.ok && won.error.code === "channels.rejected")) {
+    late = true;
+    stopAll();
+    return undefined;
+  }
+  return stopAll;
 }

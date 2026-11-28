@@ -46,6 +46,8 @@ export type Analysis = {
   consts: Map<string, Expression>;
   /** `effect(...)` calls. */
   effects: Span[];
+  /** Each `task(...)` call: a component that starts one runs again on the client, an island (k.task Hydration). */
+  tasks: Span[];
   /** Calls whose callee is a plain identifier (`Button({ … })`), in source order. */
   calls: CallExpression[];
 };

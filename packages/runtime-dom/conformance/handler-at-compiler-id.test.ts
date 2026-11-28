@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "A handler registered with `on(element, …)` on an element whose `id` is set at runtime throws with `data.at` the `data-k` of its nearest ancestor that has one, else `\"\"`; `attr(el, \"data-k\", …)` sets nothing."
+// Spec: k.fallbacks, clause "A handler registered with `on(element, …)` on an element whose `id` is set at runtime throws with `data.at` the `data-k` of its nearest ancestor that has one, else `\"\"`; `attr(el, \"data-k\", …)` sets nothing."
 // Seed 1337
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
 import { mount } from "@keel/runtime-dom";
@@ -13,7 +13,7 @@ const LT = template('<ul data-k="list.0"></ul>');
 function observed() {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   return { ctx, events };
@@ -66,7 +66,7 @@ async function run(type: Kind, withAncestor: boolean) {
   return out;
 }
 
-describe("k.errors: a handler registered with on(element, ...) on an element whose id is set at runtime throws with data.at the data-k of its nearest ancestor that has one, else the empty string", () => {
+describe("k.fallbacks: a handler registered with on(element, ...) on an element whose id is set at runtime throws with data.at the data-k of its nearest ancestor that has one, else the empty string", () => {
   for (const type of ["click", "focus", "mouseenter"] as const) {
     it(`${type}: data.at is the nearest ancestor's data-k, never the runtime id`, async () => {
       const r = await run(type, true);

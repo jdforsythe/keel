@@ -2,7 +2,7 @@ import type { Ctx } from "@keel/ctx";
 import { computed, signal } from "@keel/reactive";
 import { navigate } from "@keel/router";
 import { For, If } from "@keel/runtime-dom";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { Combobox, Dialog, Disclosure, Listbox, Menu, Tabs } from "@keel/std-headless";
 import { localeName } from "@keel/std-i18n";
 import { formatMessage } from "@keel/std-messages";
@@ -69,15 +69,17 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
     const keys = new Set(picked.get());
     const chosen = props.data.recipes.filter((r) => keys.has(r.id)).map((r) => ({ id: r.id, title: r.title }));
     const added = tx(addToList, { recipes: chosen });
-    if (!added.ok) return;
+    // Recipes the catalog loaded, under `uses`: a refusal is a bug.
+    if (!added.ok) defect("recipes.addToList refused loaded recipes", { cause: added.error });
     const raised = tx(raiseToast, {
       text: formatMessage(props.data.text.addedToList, { n: chosen.length }, props.params.locale),
     });
-    if (!raised.ok) return;
+    if (!raised.ok) defect("recipes.raiseToast refused a message", { cause: raised.error });
   };
   const clear = (close: () => void): void => {
     const cleared = tx(clearList, {});
-    if (cleared.ok) close();
+    if (!cleared.ok) defect("recipes.clearList refused", { cause: cleared.error });
+    close();
   };
 
   const recipesPanel = (): Node => (
@@ -171,7 +173,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
             ]}
             onSelect={(key) => {
               const locale = key === "open" ? props.params.locale : key;
-              void navigate(recipes.href("recipes.show", { locale, recipeId: row.id }));
+              return navigate(recipes.href("recipes.show", { locale, recipeId: row.id }));
             }}
           />
         )}
@@ -262,7 +264,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
           onInput={(t) => typed.set(t)}
           options={() => found.get()}
           onChange={(recipeId) => {
-            void navigate(recipes.href("recipes.show", { locale: props.params.locale, recipeId }));
+            return navigate(recipes.href("recipes.show", { locale: props.params.locale, recipeId }));
           }}
           empty={() => props.data.text.findEmpty}
         />
@@ -295,7 +297,7 @@ export default function CatalogPage(props: Infer<typeof Props>, ctx: Ctx) {
               selected={() => [props.search.currency ?? "any"]}
               onChange={(keys) => {
                 const [key] = keys;
-                void navigate(href(refine("favorite", key === undefined || key === "any" ? {} : { currency: key })));
+                return navigate(href(refine("favorite", key === undefined || key === "any" ? {} : { currency: key })));
               }}
             />
           ),

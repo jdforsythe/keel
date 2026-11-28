@@ -80,8 +80,8 @@ async function setup() {
   const B = await start(b);
   const seenA: CtxEvent[] = [];
   const seenB: CtxEvent[] = [];
-  observe(a, (e) => void seenA.push(e));
-  observe(b, (e) => void seenB.push(e));
+  observe(a, "*", (e) => void seenA.push(e));
+  observe(b, "*", (e) => void seenB.push(e));
   return { a, b, A, B, seenA, seenB, arrived, gate };
 }
 

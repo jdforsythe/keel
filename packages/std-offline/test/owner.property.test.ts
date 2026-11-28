@@ -16,8 +16,9 @@ import { outcomeOf } from "../src/internal/outcomeOf.ts";
 const Api = contract("app", {
   "app.add": { method: "POST", path: "/add", body: s.object({ t: s.string(), write: Write }), output: s.object({}) },
 });
+// Microtask turns enough for every entry's post, storage write and the outbox's task around each to finish.
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 400; i++) await Promise.resolve();
+  for (let i = 0; i < 4000; i++) await Promise.resolve();
 };
 type Kind = "a" | "b" | "origin" | "none" | "number";
 const extra = (k: Kind): Record<string, unknown> =>

@@ -41,7 +41,7 @@ const mixed = page(
   comp(
     `${UI}${DEFECT}`,
     "Mixed",
-    "  const go = () => {\n    console.error('net::ERR_INTERNET_DISCONNECTED')\n    void (async () => defect('late'))()\n  }\n  return (\n    <Box as=\"main\">\n      <Button id=\"a.mixed.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
+    "  const go = async () => {\n    console.error('net::ERR_INTERNET_DISCONNECTED')\n    return defect('late')\n  }\n  return (\n    <Box as=\"main\">\n      <Button id=\"a.mixed.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
   ),
 );
 const islandPage = (name: string, path: string, listId: string, count: number, code: string): Page =>
@@ -164,15 +164,24 @@ go.textContent = 'Go'
 const out = doc.createElement('p')
 out.id = 'a.offsite.out'
 out.textContent = 'idle'
-go.addEventListener('click', async () => {
+const reach = async () => {
   const win = doc.defaultView
-  if (win === null) return
+  if (win === null) return undefined
   const r = await attempt(
     () => win.fetch(['https:/', 'example.org', 'x'].join('/')),
     (x) => (x instanceof TypeError ? keelError.unreachable.make({}) : undefined),
   )
   out.textContent = r.ok ? 'reached' : 'failed'
+  return r
+}
+const pending: Promise<unknown>[] = []
+go.addEventListener('click', () => {
+  pending.push(reach())
 })
+const settled = async (): Promise<void> => {
+  await Promise.all(pending)
+}
+go.dataset.settled = typeof settled
 node.parentElement?.append(go, out)`,
     "import { type Infer, attempt, keelError } from '@keel/schema'",
   ),

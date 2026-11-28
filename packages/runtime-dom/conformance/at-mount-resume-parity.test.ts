@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "The same component and the same click report the same `data.at` under `mount` and after `resume`, for a handler's throw, for a binding's throw (the element the binding writes) and for the component's own `effect` throw (`\"\"`), when the handler's write makes the computed they read throw."
+// Spec: k.fallbacks, clause "The same component and the same click report the same `data.at` under `mount` and after `resume`, for a handler's throw, for a binding's throw (the element the binding writes) and for the component's own `effect` throw (`\"\"`), when the handler's write makes the computed they read throw."
 // Seed 1337
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
 import { computed, effect, signal } from "@keel/reactive";
@@ -51,7 +51,7 @@ const Handler = (): Node => {
 function observed() {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   return { ctx, events };
@@ -95,7 +95,7 @@ async function atAfterResume(C: () => Node): Promise<unknown> {
   return at;
 }
 
-describe("k.errors: the same component and the same click report the same data.at under mount and after resume", () => {
+describe("k.fallbacks: the same component and the same click report the same data.at under mount and after resume", () => {
   it("for a handler's throw, data.at is the same under mount and after resume (the handler's element)", async () => {
     const m = await atUnderMount(Handler);
     const r = await atAfterResume(Handler);

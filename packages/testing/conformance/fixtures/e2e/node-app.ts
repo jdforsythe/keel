@@ -61,14 +61,14 @@ export const PAGES = {
       "_props: Infer<typeof Props>, ctx: Ctx",
     ),
   },
-  /** A button whose handler calls the page's own API through a service (app code may not `fetch`); a network failure it gets back is an `async` function's defect (k.defects), its message naming the `TypeError`, unhandled in the page. */
+  /** A button whose handler calls the page's own API through a service (app code may not `fetch`); a network failure it gets back is logged to the console, its message naming the `TypeError`. */
   offline: {
     name: "offline",
     path: "/offline",
     source: comp(
-      `${UI}${CTX}${DEFECT}import { client } from './client.ts'\n`,
+      `${UI}${CTX}import { client } from './client.ts'\n`,
       "Offline",
-      '  const go = async () => {\n    const got = await client.env({}, ctx)\n    if (!got.ok) defect(\'TypeError: the request failed\', { cause: got.error })\n  }\n  return (\n    <Box as="main">\n      <Button id="a.offline.go" onClick={() => { void go() }}>Go</Button>\n    </Box>\n  )\n',
+      '  const go = async () => {\n    const got = await client.env({}, ctx)\n    if (!got.ok) console.error(\'TypeError: the request failed: net::ERR_INTERNET_DISCONNECTED\', got.error.code)\n  }\n  return (\n    <Box as="main">\n      <Button id="a.offline.go" onClick={go}>Go</Button>\n    </Box>\n  )\n',
       EMPTY,
       "_props: Infer<typeof Props>, ctx: Ctx",
     ),
@@ -80,7 +80,7 @@ export const PAGES = {
     source: comp(
       `${UI}${STORE}import { LiveSet } from './LiveSet.schema.ts'\nimport { LiveText } from './LiveText.schema.ts'\n`,
       "Live",
-      "  const t = store(LiveText, { text: 'before' }, { id: 'a.liveText' })\n  const set = transaction(t, 'a.liveSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = () => {\n    const r = tx(set, { text: 'after' })\n    if (!r.ok) return\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.live.text\">{t.get('text')}</Text>\n      <Button id=\"a.live.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
+      "  const t = store(LiveText, { text: 'before' }, { id: 'a.liveText' })\n  const set = transaction(t, 'a.liveSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = () => {\n    const r = tx(set, { text: 'after' })\n    if (!r.ok) return r\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.live.text\">{t.get('text')}</Text>\n      <Button id=\"a.live.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
     ),
   },
   /** A click handler that rejects with an `Error` `boom` (an `async` function's defect, k.defects) and a page that never reads it. */
@@ -90,7 +90,7 @@ export const PAGES = {
     source: comp(
       `${UI}${DEFECT}`,
       "Boom",
-      '  return (\n    <Box as="main">\n      <Button id="a.boom.go" onClick={() => { void (async () => defect(\'boom\'))() }}>Go</Button>\n    </Box>\n  )\n',
+      '  return (\n    <Box as="main">\n      <Button id="a.boom.go" onClick={async () => defect(\'boom\')}>Go</Button>\n    </Box>\n  )\n',
     ),
   },
   /** A click handler that calls `console.warn('late')`. */
@@ -140,7 +140,7 @@ export const PAGES = {
     source: comp(
       `${UI}${STORE}${CTX}import { LiveSet } from './LiveSet.schema.ts'\nimport { LiveText } from './LiveText.schema.ts'\nimport { geo } from './geo.ts'\n`,
       "Connect",
-      "  const t = store(LiveText, { text: 'idle' }, { id: 'a.connectText' })\n  const set = transaction(t, 'a.connectSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = async () => {\n    const got = await geo.x({}, ctx)\n    const r = tx(set, { text: got.ok && got.value.ok ? 'ok' : 'blocked' })\n    if (!r.ok) return\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.connect.text\">{t.get('text')}</Text>\n      <Button id=\"a.connect.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
+      "  const t = store(LiveText, { text: 'idle' }, { id: 'a.connectText' })\n  const set = transaction(t, 'a.connectSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = async () => {\n    const got = await geo.x({}, ctx)\n    const r = tx(set, { text: got.ok ? (got.value.ok ? 'ok' : 'blocked') : got.error.code.slice(0, 0) + 'blocked' })\n    if (!r.ok) return r\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.connect.text\">{t.get('text')}</Text>\n      <Button id=\"a.connect.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
       EMPTY,
       "_props: Infer<typeof Props>, ctx: Ctx",
     ),
@@ -152,7 +152,7 @@ export const PAGES = {
     source: comp(
       `${UI}${STORE}${CTX}import { LiveSet } from './LiveSet.schema.ts'\nimport { LiveText } from './LiveText.schema.ts'\nimport { geo } from './geo.ts'\n`,
       "Pref",
-      "  const t = store(LiveText, { text: 'idle' }, { id: 'a.prefText' })\n  const set = transaction(t, 'a.prefSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = async () => {\n    const got = await geo.y({ body: {} }, ctx)\n    const r = tx(set, { text: got.ok && got.value.ok ? 'ok' : 'blocked' })\n    if (!r.ok) return\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.pref.text\">{t.get('text')}</Text>\n      <Button id=\"a.pref.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
+      "  const t = store(LiveText, { text: 'idle' }, { id: 'a.prefText' })\n  const set = transaction(t, 'a.prefSet', LiveSet, (_st, p) => ({ text: p.text }))\n  const go = async () => {\n    const got = await geo.y({ body: {} }, ctx)\n    const r = tx(set, { text: got.ok ? (got.value.ok ? 'ok' : 'blocked') : got.error.code.slice(0, 0) + 'blocked' })\n    if (!r.ok) return r\n  }\n  return (\n    <Box as=\"main\">\n      <Text id=\"a.pref.text\">{t.get('text')}</Text>\n      <Button id=\"a.pref.go\" onClick={go}>Go</Button>\n    </Box>\n  )\n",
       EMPTY,
       "_props: Infer<typeof Props>, ctx: Ctx",
     ),

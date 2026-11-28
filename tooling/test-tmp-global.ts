@@ -82,13 +82,20 @@ export function sweepStaleRoots(outer: string, now: number = Date.now()): number
   return removed;
 }
 
+/** The run root this process made, held on the process's global object: a config's projects each run this setup. */
+const HELD = Symbol.for("keel.test-tmp.root");
+
 export default function setup(): () => void {
+  // A second project of the same run shares the first one's root, and that one's teardown removes it.
+  if (typeof Reflect.get(globalThis, HELD) === "string") return () => {};
   const outer = tmpdir();
   sweepStaleRoots(outer);
   const root = mkdtempSync(join(outer, "keel-run-"));
+  Reflect.set(globalThis, HELD, root);
   const before = process.env.TMPDIR;
   process.env.TMPDIR = root;
   return () => {
+    Reflect.deleteProperty(globalThis, HELD);
     if (before === undefined) Reflect.deleteProperty(process.env, "TMPDIR");
     else process.env.TMPDIR = before;
     const left = readdirSync(root);

@@ -1,5 +1,5 @@
 import type { Ctx } from "@keel/ctx";
-import { ok } from "@keel/schema";
+import { defect, ok } from "@keel/schema";
 import type { AccountsParams } from "./AccountsParams.schema.ts";
 import { AccountsText } from "./AccountsText.schema.ts";
 import { accountsApi } from "./accountsApi.ts";
@@ -12,5 +12,16 @@ import { accountsApi } from "./accountsApi.ts";
 export async function readAccount(params: AccountsParams, user: string, ctx: Ctx) {
   const text = await AccountsText.load(params.locale);
   const me = await accountsApi.me(user === "" ? {} : { user }, ctx);
-  return ok(me.ok ? { text, email: me.value.email } : { text });
+  if (me.ok) return ok({ text, email: me.value.email });
+  switch (me.error.code) {
+    // Signed out, or the api did not answer: the page shows no email.
+    case "api.status":
+    case "api.network":
+    case "api.timeout":
+      return ok({ text });
+    // The call takes no input of its own and the api answers its contract: either is a bug.
+    case "api.input":
+    case "api.decode":
+      return defect("the accounts me call failed", { cause: me.error });
+  }
 }

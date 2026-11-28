@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { TASK_WHERE_NO_PAGE } from "@keel/reactive/internal";
 import ts from "typescript";
 import type { Diagnostic } from "../types/Diagnostic.ts";
 import type { SourceFile } from "../types/SourceFile.ts";
 import type { Annotated } from "./Annotated.ts";
 import { CACHE_FORMAT } from "./CACHE_FORMAT.ts";
+import { FAILURE_NOT_READ } from "./FAILURE_NOT_READ.ts";
 import type { FormatSite } from "./FormatSite.ts";
 import { NESTED_RESULT_MESSAGE } from "./NESTED_RESULT_MESSAGE.ts";
+import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
 import type { TypeEntry } from "./TypeEntry.ts";
 import type { Typed } from "./Typed.ts";
 import { annotateProps } from "./annotateProps.ts";
@@ -14,6 +17,8 @@ import { applyEdits } from "./applyEdits.ts";
 import { calleeUses } from "./calleeUses.ts";
 import { dateReads } from "./dateReads.ts";
 import { errArgumentAt } from "./errArgumentAt.ts";
+import { failuresNotRead } from "./failuresNotRead.ts";
+import { floatingPromises } from "./floatingPromises.ts";
 import { formatLiterals } from "./formatLiterals.ts";
 import { handMadeErrors } from "./handMadeErrors.ts";
 import { importMetaDeclarations } from "./importMetaDeclarations.ts";
@@ -28,11 +33,14 @@ import { nestedResultTypes } from "./nestedResultTypes.ts";
 import { otherSpellings } from "./otherSpellings.ts";
 import { ownCode } from "./ownCode.ts";
 import { packageName } from "./packageName.ts";
+import { pageWorkWithoutElement } from "./pageWorkWithoutElement.ts";
 import { probeRecorder } from "./probeRecorder.ts";
 import { probesHold } from "./probesHold.ts";
 import { referenceDirectives } from "./referenceDirectives.ts";
 import { resultDiscards } from "./resultDiscards.ts";
+import { tasksOnServer } from "./tasksOnServer.ts";
 import { textNodes } from "./textNodes.ts";
+import { topologyFor } from "./topologyFor.ts";
 import { tsCode } from "./tsCode.ts";
 import { tsCompilerOptions } from "./tsCompilerOptions.ts";
 import { typeCache } from "./typeCache.ts";
@@ -357,8 +365,39 @@ function pass(
         ...(fix === "" ? {} : { fix }),
       });
     };
-    for (const at of resultDiscards(sf, checker))
-      push("E1453", at, "Result discarded: narrow on r.ok and handle r.error", "k.errors");
+    const discarded = resultDiscards(sf, checker);
+    for (const at of discarded) push("E1453", at, RESULT_DISCARDED, "k.errors");
+    // E1453 for a `Result` whose failure nothing reads, and E1456, in app code and a library's files; a library's
+    // diagnostic carries no fix (`check`).
+    if (isAppPath(file.path) || library.has(file.path))
+      for (const at of failuresNotRead(sf, checker)) push("E1453", at, FAILURE_NOT_READ, "k.failures");
+    if (isAppPath(file.path) || library.has(file.path))
+      for (const f of floatingPromises(sf, checker, new Set(discarded), (name) => {
+        const own = byName.get(norm(name));
+        return own !== undefined && (isAppPath(own.path) || library.has(own.path));
+      })) {
+        const pos = view.original(f.at);
+        if (pos < 0) continue;
+        const edits = (f.fix ?? []).map((e) => ({
+          start: view.original(e.start),
+          end: view.original(e.end),
+          text: e.text,
+        }));
+        const fix =
+          edits.length === 0 || edits.some((e) => e.start < 0 || e.end < 0)
+            ? ""
+            : unifiedDiff(file.path, file.source, applyEdits(file.source, edits));
+        out.push({
+          kind: "diag",
+          code: f.code,
+          path: file.path,
+          ...lineCol(file.source, pos),
+          message: f.message,
+          // A reader that does not read is k.failures Taking a failure; a dropped carrier is a k.floating form.
+          see: f.code === "E1456" && !/does not read/.test(f.message) ? "k.floating" : "k.failures",
+          ...(fix === "" ? {} : { fix }),
+        });
+      }
     for (const f of formatLiterals(sf, checker, ownerOf))
       out.push({
         kind: "format",
@@ -398,6 +437,59 @@ function pass(
       if (!inKernel(file.path))
         for (const o of handMadeErrors(sf, checker, ownerOf))
           if (!refused.has(o.getStart(sf))) push("E1458", o.getStart(sf), HAND_MADE, "k.expect");
+    }
+  }
+  // E1209 (k.task): a `task` call, by symbol, in app or library code that runs only on a server.
+  const judged = new Map<string, ts.SourceFile>();
+  const paths = new Map<string, string>();
+  for (const [name, file] of byName) {
+    const sf = program.getSourceFile(name);
+    if (sf === undefined) continue;
+    judged.set(sf.fileName, sf);
+    paths.set(sf.fileName, file.path);
+  }
+  // A deployable's `routes.ts`, of any target, is evaluated by its build: what it reaches, a build evaluates.
+  const routesEntry = (p: string): boolean => {
+    const m = /^(.*?)modules\/([^/]+)\/routes\.tsx?$/.exec(p);
+    if (m === null) return false;
+    const read = topologyFor(p, [...code, ...decls]);
+    const id = m[2] ?? "";
+    return Object.values(read?.topology ?? {}).some((d) => d.modules.includes(id));
+  };
+  // E1259 at check (k.runtime Page work): a route component with page work that returns no element.
+  for (const [fileName, offsets] of pageWorkWithoutElement(judged, checker)) {
+    const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
+    if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;
+    const original = views.get(`${base}/${file.path}`)?.original ?? ((p: number) => p);
+    for (const site of offsets) {
+      const pos = original(site);
+      if (pos < 0) continue;
+      const name = /^[A-Za-z_$][\w$]*/.exec(file.source.slice(pos))?.[0] ?? "component";
+      out.push({
+        kind: "diag",
+        code: "E1259",
+        path: file.path,
+        ...lineCol(file.source, pos),
+        message: `${name} starts page work but its route level renders no element`,
+        see: "k.runtime",
+      });
+    }
+  }
+  for (const [fileName, offsets] of tasksOnServer(judged, paths, checker, routesEntry)) {
+    const file = byName.get(fileName) ?? [...byName.values()].find((f) => paths.get(fileName) === f.path);
+    if (file === undefined || !(isAppPath(file.path) || library.has(file.path))) continue;
+    const original = views.get(`${base}/${file.path}`)?.original ?? ((p: number) => p);
+    for (const site of offsets) {
+      const pos = original(site.at);
+      if (pos < 0) continue;
+      out.push({
+        kind: "diag",
+        code: "E1209",
+        path: file.path,
+        ...lineCol(file.source, pos),
+        message: TASK_WHERE_NO_PAGE,
+        see: "k.task",
+      });
     }
   }
   const held = new Map(

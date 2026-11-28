@@ -50,7 +50,7 @@ async function run(throws: Throws, withErrorElement: boolean, mode: Mode) {
   });
   const ctx = createCtx({ mode: "sim", seed: SEED });
   const events: CtxEvent[] = [];
-  const stopObserving = observe(ctx, (e) => events.push(e));
+  const stopObserving = observe(ctx, ["error"], (e) => events.push(e));
   const history = memoryHistory("/");
   const router = createRouter(routes, { ctx, history, ...(mode === undefined ? {} : { mode }) });
   const host = document.createElement("div");

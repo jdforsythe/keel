@@ -12,19 +12,29 @@ export const Props = s.object({
   }),
 });
 
+/** The heading: a missing recipe's `notFound` text in the locale its cause holds, else the error's message. */
+const headingOf = (cause: unknown, message: string): string => {
+  const missing = RecipeNotFound.parse(cause);
+  if (missing.ok) return notFoundText(missing.value.data.locale);
+  switch (missing.error.code) {
+    // The cause is no `recipes.notFound`.
+    case "schema.invalid":
+      return message;
+  }
+};
+
 /**
  * `errorElement` of `recipes.show`: it gets no params, so a missing recipe's heading is the `notFound` text of the
  * locale its `recipes.notFound` cause holds; any other error's heading is its message.
  */
 export default function RecipeError(props: Infer<typeof Props>) {
-  const missing = RecipeNotFound.parse(props.error.cause);
   return (
     <Box as="section" id="recipes.errorBox" direction="column" gap="3" p="4" bg="card" border="error">
       <Text id="recipes.error.code" font="mono" fontSize="xs" fg="accent">
         {props.error.code}
       </Text>
       <Heading id="recipes.error" level={1} fontSize="2xl" m="0" fg="error">
-        {missing.ok ? notFoundText(missing.value.data.locale) : props.error.message}
+        {headingOf(props.error.cause, props.error.message)}
       </Heading>
     </Box>
   );

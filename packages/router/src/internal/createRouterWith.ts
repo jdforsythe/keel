@@ -39,6 +39,7 @@ import { owned } from "./owned.ts";
 import { pageHead } from "./pageHead.ts";
 import { publicError } from "./publicError.ts";
 import { renderView } from "./renderView.ts";
+import { reportRejection } from "./reportRejection.ts";
 import { rooted } from "./rooted.ts";
 import { routers } from "./routers.ts";
 import { runGuard } from "./runGuard.ts";
@@ -390,10 +391,10 @@ export function createRouterWith<T extends RouteTable>(
 
   const unsubscribe = history.onPop((url, key) => {
     popped = key ?? null;
-    void go(url, "pop", []);
+    reportRejection(ctx, go(url, "pop", []));
   });
-  void reread();
-  void go(history.current(), "initial", []);
+  reportRejection(ctx, reread());
+  reportRejection(ctx, go(history.current(), "initial", []));
 
   return {
     navigate,
@@ -425,7 +426,7 @@ export function createRouterWith<T extends RouteTable>(
             // A path the table has no page for (an API route, the identity mount) is the browser's to follow.
             if (u.origin !== new URL(document.baseURI).origin || match(u.pathname).route === null) return;
             e.preventDefault();
-            void go(`${u.pathname}${u.search}${u.hash}`, "push", []);
+            reportRejection(ctx, go(`${u.pathname}${u.search}${u.hash}`, "push", []));
           };
           document.addEventListener("click", onClick);
           me?.onDispose(() => document.removeEventListener("click", onClick));

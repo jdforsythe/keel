@@ -15,16 +15,34 @@ const JSON_ONLY = { accept: "application/json" };
 const talliesOf = (body: unknown): OutRecord[] | undefined => {
   const one = Tally.parse(body);
   if (one.ok) return [one.value];
-  const many = s.array(Tally).parse(body);
-  return many.ok ? many.value : undefined;
+  switch (one.error.code) {
+    // No lone tally: the body may be an array of them.
+    case "schema.invalid": {
+      const many = s.array(Tally).parse(body);
+      if (many.ok) return many.value;
+      switch (many.error.code) {
+        case "schema.invalid":
+          return undefined;
+      }
+    }
+  }
 };
 
 /** The `value` of the ok `results[id]` in a loader's answer; `undefined` for any other body. */
 const loaded = (body: unknown): unknown => {
   const answer = LoaderAnswer.parse(body);
-  if (!answer.ok || !Object.hasOwn(answer.value.results, answer.value.id)) return undefined;
+  if (!answer.ok)
+    switch (answer.error.code) {
+      case "schema.invalid":
+        return undefined;
+    }
+  if (!Object.hasOwn(answer.value.results, answer.value.id)) return undefined;
   const result = OkResult.parse(answer.value.results[answer.value.id]);
-  return result.ok ? result.value.value : undefined;
+  if (result.ok) return result.value.value;
+  switch (result.error.code) {
+    case "schema.invalid":
+      return undefined;
+  }
 };
 
 const done = (records: OutRecord[], counts: Record<string, number>, ok: boolean): Outcome => ({
@@ -96,14 +114,25 @@ export const command: StdOperation = {
           : get(url, { headers: cookie === undefined ? JSON_ONLY : { ...JSON_ONLY, cookie } }),
       (x) => (x instanceof Error ? Failed.make({ step: "fetch" }) : undefined),
     );
-    if (!sent.ok) return fail("report target unreachable");
+    if (!sent.ok)
+      switch (sent.error.code) {
+        case "report.failed":
+          return fail("report target unreachable");
+      }
     const res = sent.value;
     if (!res.ok) return fail(`report target answered ${res.status}`);
     const read = await attempt(
       (): Promise<unknown> => res.json(),
       (x) => (x instanceof Error ? Failed.make({ step: "json" }) : undefined),
     );
-    const body: unknown = read.ok ? read.value : undefined;
+    // A body that is no JSON is read as none: each form then answers E1056.
+    let body: unknown;
+    if (read.ok) body = read.value;
+    else
+      switch (read.error.code) {
+        case "report.failed":
+          body = undefined;
+      }
     if (route !== undefined) {
       const tallies = talliesOf(body) ?? talliesOf(loaded(body));
       return tallies === undefined
@@ -111,12 +140,22 @@ export const command: StdOperation = {
         : done(tallies, { tallies: tallies.length }, true);
     }
     const doc = InspectDoc.parse(body);
-    if (!doc.ok) return fail("not an inspect document");
+    if (!doc.ok)
+      switch (doc.error.code) {
+        case "schema.invalid":
+          return fail("not an inspect document");
+      }
     const sections = doc.value.sections ?? {};
     const tallies: OutRecord[] = [];
     for (const id of Object.keys(sections).sort()) {
       const section = s.object({ value: Tally }).parse(sections[id]);
-      if (section.ok && !("error" in section.value)) tallies.push(section.value.value);
+      if (!section.ok)
+        switch (section.error.code) {
+          // A section of another shape is skipped.
+          case "schema.invalid":
+            continue;
+        }
+      if (!("error" in section.value)) tallies.push(section.value.value);
     }
     return done(tallies, { tallies: tallies.length }, true);
   },

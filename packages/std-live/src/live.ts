@@ -1,5 +1,5 @@
 import { type Ctx, supervise } from "@keel/ctx";
-import { computed, owner, signal } from "@keel/reactive";
+import { computed, owner, signal, task } from "@keel/reactive";
 import { type KeelError, type Result, attempt, defect } from "@keel/schema";
 import { type Channel, subscribe } from "@keel/std-channels";
 import { type Transaction, tx } from "@keel/store";
@@ -47,6 +47,10 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
   let retry = new AbortController();
   let bound = new AbortController();
   let sig = new AbortController();
+  // Each read is a task of the caller's scope (k.reactive Tasks): leaving it aborts the read, and a throw reaches its Boundary.
+  const reread = (): void => {
+    if (alive) sc.run(() => task(ctx, read));
+  };
   const read = async (): Promise<void> => {
     retry.abort();
     if (reading) {
@@ -75,6 +79,8 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
     );
     const r = await Promise.race([pending, bounded]);
     b.abort();
+    // The bound settles once aborted; awaiting it leaves no promise of the race behind.
+    await bounded;
     reading = false;
     if (!alive) return;
     if (r?.ok === true && !r.value.got.ok && refused(r.value.got.error)) {
@@ -82,10 +88,27 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
       denied.set(true);
       return sub.close();
     }
-    const done = r?.ok === true && r.value.got.ok && tx(opts.hydrate, r.value.got.value).ok;
+    let done = false;
+    if (r?.ok === true && r.value.got.ok) {
+      const hydrated = tx(opts.hydrate, r.value.got.value);
+      if (hydrated.ok) done = true;
+      else
+        switch (hydrated.error.code) {
+          // A value the hydrate transaction refuses is a failed read: nothing is committed and the read runs again.
+          case "schema.invalid":
+          case "store.invariant":
+          case "keel.conflict":
+            break;
+          case "store.undeclared":
+            defect("std.live: the calling scope does not declare the hydrate transaction", { cause: hydrated.error });
+        }
+    }
     fresh.set(done);
     delay = done ? FIRST_MS : delay;
-    if (again) return void read();
+    if (again) {
+      reread();
+      return;
+    }
     if (done) return;
     const t = new AbortController();
     retry = t;
@@ -94,11 +117,17 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
       (x) => (x === t.signal.reason ? Rejected.make({}) : undefined),
     );
     delay = Math.min(delay * 2, MAX_MS);
-    if ((await wait).ok && sub.status() === "open") void read();
+    const waited = await wait;
+    if (!waited.ok)
+      switch (waited.error.code) {
+        case "live.rejected":
+          return;
+      }
+    if (sub.status() === "open") reread();
   };
   const sub = subscribe(ctx, origin, channel, params, (e) => {
     if (e.kind === "reset") fresh.set(false);
-    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") void read();
+    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") reread();
   });
   sc.onDispose(() => {
     alive = false;

@@ -20,7 +20,7 @@ const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const watched = (): { ctx: ReturnType<typeof createCtx>; events: CtxEvent[] } => {
   const ctx = createCtx({ seed: 1, mode: "sim" });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   return { ctx, events };

@@ -70,7 +70,8 @@ function command(entry: string, deadlineMs: number): { file: string; args: strin
 /**
  * Evaluate `entry` in an evaluator (k.evaluator): a Node child of its own, started as k.evaluator Start says, in a new
  * empty working folder removed when it ends. Each question its views ask arrives as a line on the child's descriptor
- * 3 and is answered by `answer` (refused without one) on its descriptor 4; its output streams are discarded. The
+ * 3 and is answered by `answer` (refused without one) on its descriptor 4; each rejection it holds goes to `stray`; its
+ * output streams are discarded. The
  * entry's result ends the child (`SIGKILL`), and the call resolves once the child has closed: to the entry's exports
  * as JSON, or to one `EvaluateFailure`: the throw that ended the entry, as the child recorded it; E1048 when no result
  * came within `deadlineMs` (or the child reached its processor-time limit) or Node ended it on a top-level await that
@@ -140,6 +141,8 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
         }
         answers?.write(`${JSON.stringify(a)}\n`);
       } else if (m.t === "at" && typeof m.file === "string") file = clean(m.file);
+      else if (m.t === "stray" && ended === undefined)
+        input.stray?.({ form: typeof m.form === "string" ? clean(m.form) : "value", frames: frameList(m.frames) });
       else if (m.t === "idle") idle = true;
       else if (m.t === "result" && ended === undefined) {
         let v: unknown;

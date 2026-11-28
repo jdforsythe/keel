@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { createCtx, register } from "@keel/ctx";
 import type { Ctx } from "@keel/ctx";
 import { err, ok } from "@keel/schema";

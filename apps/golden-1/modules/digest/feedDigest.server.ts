@@ -19,7 +19,11 @@ export const feedDigest = loader(digest, "digest.feed", {}, async function* ({ s
       () => ctx.clock.after(POLL_MS, signal),
       (x) => (signal.aborted && x === signal.reason ? FeedClosed.make({}) : undefined),
     );
-    if (!waited.ok) return;
+    if (!waited.ok)
+      switch (waited.error.code) {
+        case "digest.feedClosed":
+          return;
+      }
     const now = await readLatest(ctx);
     if (now.at !== last.at || now.open !== last.open || now.done !== last.done) {
       last = now;

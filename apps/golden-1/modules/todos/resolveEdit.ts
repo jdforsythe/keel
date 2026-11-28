@@ -1,4 +1,5 @@
 import type { Ctx } from "@keel/ctx";
+import { defect } from "@keel/schema";
 import { type Resolution, resolve } from "@keel/std-offline";
 import { tx } from "@keel/store";
 import { boardOutbox } from "./boardOutbox.ts";
@@ -14,10 +15,15 @@ import { editorStuck } from "./editorStuck.ts";
  * the outbox applied the choice.
  */
 export async function resolveEdit(ctx: Ctx, key: string, resolution: Resolution): Promise<boolean> {
+  // The chart's events take `{}`, hold no invariant and run under the panel's `uses`: a refused one is a bug.
   const refused = tx(editorChart.events.refused, {});
-  if (!refused.ok || (resolution === "mine" && editorStuck())) return false;
+  if (!refused.ok) defect("the editor chart refused its refused event", { cause: refused.error });
+  if (resolution === "mine" && editorStuck()) return false;
   const chosen = tx(resolution === "mine" ? editorChart.events.mine : editorChart.events.theirs, {});
-  if (!chosen.ok) return false;
+  if (!chosen.ok) defect("the editor chart refused a resolution event", { cause: chosen.error });
   const applied = await resolve(ctx, boardOutbox, key, resolution);
-  return applied !== false && editorFollow().ok;
+  if (applied === false) return false;
+  const followed = editorFollow();
+  if (!followed.ok) defect("the editor chart refused the outbox's outcome", { cause: followed.error });
+  return true;
 }

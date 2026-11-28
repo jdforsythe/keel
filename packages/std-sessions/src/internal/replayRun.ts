@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { bindStd } from "@keel/compiler/std/bindStd";
 import { createCtx } from "@keel/ctx";
 import type { JsonValue } from "@keel/schema";

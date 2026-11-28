@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { NetStep, createCtx } from "@keel/ctx";
 import { planSchemas } from "@keel/ctx/internal";
 import { gen } from "@keel/schema/gen";

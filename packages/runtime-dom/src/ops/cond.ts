@@ -1,4 +1,5 @@
-import { computed, effect, scope } from "@keel/reactive";
+import { computed, scope } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { Unit } from "../internal/Unit.ts";
 import { consumed } from "../internal/consumed.ts";
 import { current } from "../internal/current.ts";

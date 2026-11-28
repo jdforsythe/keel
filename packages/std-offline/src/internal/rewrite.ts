@@ -10,5 +10,9 @@ import { persist } from "./persist.ts";
  */
 export async function rewrite(ctx: Ctx, c: Config): Promise<boolean> {
   const r = await persist(ctx, c);
-  return r.ok;
+  if (r.ok) return true;
+  switch (r.error.code) {
+    case "offline.failed":
+      return false;
+  }
 }

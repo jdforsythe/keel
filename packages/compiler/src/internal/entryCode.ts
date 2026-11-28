@@ -33,7 +33,7 @@ const SHELLS = {
  * `/__keel/inspect`: once after mount, then at most once a second when it changed. An interval rather than an
  * `effect`, so the reporter is not part of the graph it reports. With `shell` (a `keel build --target` build, k.shell
  * Shell ctx) the ctx is `createCtx({ mode: 'shell', drivers })`, the drivers of that shell's std.shells package for
- * the build's `origin` (`KEEL_ORIGIN`; none passed when the build has none, k.shell Without a server) and `connect`, the other origins its `net` sends to (k.shell Origins); with `shell.id` the entry, before the router starts, calls that package's `shellMount` with the shell's `id`, the
+ * the build's `origin` (`KEEL_ORIGIN`; none passed when the build has none, k.shell Without a server) and `connect`, the other origins its `net` sends to (k.shell Origins); with `shell.id` the entry, before the router starts, calls that package's `shellMount`, in a module root of its own, with the shell's `id`, the
  * origin when there is one and, with `identity` (the project has `identity.ts`, k.return), the identity mount (its default export);
  * without it page links are delivered (k.links). With `identity` (the project has `identity.ts`) the entry imports
  * its default export and starts the router with `mount` its `path`, so no page matches at or under it (k.mount). Under
@@ -78,7 +78,10 @@ export function entryCode(
     ...(native === undefined ? [] : [`import { ${native[1]} as __keelDrivers } from ${q(native[0])};`]),
     ...(native === undefined || id === undefined
       ? []
-      : [`import { shellMount as __keelMount } from ${q(`${native[0]}/shellMount`)};`]),
+      : [
+          `import { shellMount as __keelMount } from ${q(`${native[0]}/shellMount`)};`,
+          `import { moduleRoot as __keelRoot } from ${q(`${REACTIVE}/internal`)};`,
+        ]),
     ...(identity ? [`import __keelIdentity from ${q(IDENTITY)};`] : []),
     ...imports,
     native === undefined
@@ -87,7 +90,9 @@ export function entryCode(
     ...(id === undefined
       ? []
       : [
-          `__keelMount(ctx, { id: ${q(id)}${given === undefined ? "" : `, origin: new URL(${q(given)})`}${identity ? ", mount: __keelIdentity" : ""} });`,
+          // A top-level statement in a module root, as the compiler runs one (k.reactive Module roots): the root owns
+          // what the shell's mount starts and lives as long as the page.
+          `__keelRoot(() => __keelMount(ctx, { id: ${q(id)}${given === undefined ? "" : `, origin: new URL(${q(given)})`}${identity ? ", mount: __keelIdentity" : ""} }));`,
         ]),
     ...(bind ? [`bindStd(ctx, ${JSON.stringify(std)});`] : []),
     ...(peers

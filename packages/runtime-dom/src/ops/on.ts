@@ -6,6 +6,7 @@ import { findById } from "../internal/findById.ts";
 import { guard } from "../internal/guard.ts";
 import { handlers } from "../internal/handlers.ts";
 import { stampOf } from "../internal/stampOf.ts";
+import type { Handler as KernelHandler } from "../types/Handler.ts";
 
 /**
  * Register `handler` for `type` on `target`: the element with that id in the current render, or the
@@ -14,7 +15,7 @@ import { stampOf } from "../internal/stampOf.ts";
  * Disposing the owning scope removes the registration. Throws and rejections go to the nearest Boundary with
  * `data.at` the id given, else (an element target) the compiler's `data-k` stamp on it or its nearest ancestor, else "".
  */
-export function on(target: string | Element, type: string, handler: (event: Event) => unknown): void {
+export function on(target: string | Element, type: string, handler: KernelHandler<[Event]>): void {
   const owner = current("on");
   const id = typeof target === "string" ? target : "";
   const el = typeof target === "string" ? findById(cx.nodes, target) : target;

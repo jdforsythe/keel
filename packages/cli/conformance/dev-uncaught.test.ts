@@ -1,5 +1,5 @@
-// k.leave, Process "The production entry (`server.mjs`, k.deploy) and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener, so a process that embeds it chooses its own. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>`, the route id of the request whose async context the failing work ran in, else `-`, with the error's `frames` (k.deploy) and no thrown text. In production the first one then stops the server listening, lets requests in flight finish for at most 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1, so a supervisor restarts it; a later one during that drain writes its record and changes nothing else. `keel dev` appends the thrown text, scrubbed and cut (k.serverlog), and keeps serving."
-// Spec: k.leave, clause "Under `keel dev` the same throw writes one E1577 holding the thrown text, and a later GET answers 200."
+// k.process, Process "The production entry (`server.mjs`) and `keel dev` handle every `uncaughtException` and `unhandledRejection`; `createApp` adds no process listener. Each writes one `diag` record E1577 `uncaught <exception|rejection> in work of route <id>: ` then the thrown value's form from `<class>` on (k.serverlog Thrown values), `<id>` the route of the request in whose async context the work failed, else `-`, with the error's `frames`. With full text on (k.serverlog: dev, or before `KEEL_LOG_THROWN`'s instant) the text follows in that record, scrubbed and cut; `keel dev` keeps serving. In production the first `uncaughtException` stops the server listening, lets requests in flight finish within 10,000 ms, calls `close()` (k.topology) and the storage driver's `close()`, and exits 1; an exception or rejection in that drain only writes its record. In production an `unhandledRejection` writes its record and the process keeps serving. `server.mjs` counts the rejections since it started; the 100th writes one `diag` E1594 `instance unhealthy after 100 uncaught rejections` and marks the instance unhealthy until it exits. The count and the limit take no configuration. Neither listener throws: a reason it cannot read (a `stack` getter that throws, a `Proxy`, a revoked one) gives a record with `frames` `[]`, and a rejection's is counted."
+// Spec: k.process, clause "Under `keel dev` the throw of `/late` and the rejection of `/float` each write one E1577 holding the thrown text, and a later GET answers 200."
 // Seed: 1337 (no generated inputs: every case is a fixed process scenario). Spawns the real binary over a temp project with
 // `vite` linked, as dev-port-0091.test.ts does; the port is one the OS just freed and every child's process group is killed.
 // The wait for the server is a bounded retry with a fixed pause, as in dev-port-0091.test.ts.
@@ -31,12 +31,17 @@ const answer = (title) => Promise.resolve(ok({ title }));
 const app = contract("app", {
   "app.home": { path: "/" },
   "app.late": { path: "/late" },
+  "app.float": { path: "/float" },
   "app.save": { path: "/save" },
 });
 
 const late = loader(app, "app.late", { output: Data }, () => {
   ${TIMER}(() => { throw new Error(${JSON.stringify(THROWN)}); }, 30);
   return answer("late");
+});
+const float = loader(app, "app.float", { output: Data }, () => {
+  new Promise((_, reject) => ${TIMER}(() => reject(new Error(${JSON.stringify(THROWN)})), 30));
+  return answer("float");
 });
 const quiet = loader(app, "app.home", { output: Data }, () => answer("quiet"));
 const save = action(app, "app.save", { input: Save }, (input) => {
@@ -46,6 +51,7 @@ const save = action(app, "app.save", { input: Save }, (input) => {
 export const routes = manifest(app, {
   "app.home": { component: Home, loader: quiet },
   "app.late": { component: Home, loader: late },
+  "app.float": { component: Home, loader: float },
   "app.save": { component: Home, POST: save },
 });
 `;
@@ -178,7 +184,7 @@ async function served(dev: Dev): Promise<boolean> {
   return false;
 }
 
-describe("k.leave Process: keel dev writes one E1577 holding the thrown text, scrubbed, and keeps serving", () => {
+describe("k.process Process: keel dev writes one E1577 holding the thrown text, scrubbed, and keeps serving", () => {
   test(
     "`/late` answers 200 and throws 30 ms later: one E1577 record holding the thrown text, and a later GET answers 200",
     async () => {
@@ -191,6 +197,23 @@ describe("k.leave Process: keel dev writes one E1577 holding the thrown text, sc
       const lines = dev.e1577();
       expect(lines).toHaveLength(1);
       expect(lines[0]).toContain("uncaught exception in work of route app.late");
+      expect(lines[0]).toContain(THROWN);
+    },
+    SLOW,
+  );
+
+  test(
+    "`/float` answers 200 and leaves a promise that rejects 30 ms later unawaited: one E1577 record holding the thrown text, and a later GET answers 200",
+    async () => {
+      const dev = await startDev();
+      expect(await served(dev), dev.text()).toBe(true);
+      expect(await statusOf(dev.port, "/float")).toBe(200);
+      expect(await dev.until(() => dev.e1577().length > 0)).toBe(true);
+      expect(await statusOf(dev.port, "/")).toBe(200);
+      expect(await statusOf(dev.port, "/float")).toBe(200);
+      expect(dev.child.exitCode).toBeNull();
+      const lines = dev.e1577();
+      expect(lines[0]).toContain("uncaught rejection in work of route app.float");
       expect(lines[0]).toContain(THROWN);
     },
     SLOW,

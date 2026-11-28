@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, createCtx } from "@keel/ctx";
 import { clip } from "./internal/clip.ts";
 import { fail } from "./internal/fail.ts";

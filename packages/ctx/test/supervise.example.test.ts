@@ -8,7 +8,7 @@ const T = s.error("m.t", s.object({})).make({});
 const sim = () => createCtx({ mode: "sim", seed: 1337 });
 const events = (ctx: ReturnType<typeof sim>): CtxEvent[] => {
   const got: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     got.push(e);
   });
   return got;

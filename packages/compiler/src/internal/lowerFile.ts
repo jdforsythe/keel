@@ -97,7 +97,7 @@ function unparen(e: Expression): Expression {
  * `cond`/`list`/`match`/`boundary` at a comment anchor. `styles` rewrites static style props of base elements
  * into `class` (D23). Every component runs in its own scope; a file exporting `uses` declares them in its
  * default-export component's scope (D26). An element with an event binding or a binding that reads client-writable
- * state, and each root element of a component calling `effect`, gets `data-k` in its template: islands (k.runtime,
+ * state, and each root element of a component calling `effect` or `task`, gets `data-k` in its template: islands (k.runtime,
  * rfc:0037); a bound k.ui base element with a literal `id` gets it as `data-k` (k.errors `data.at`). Only JSX ranges, `edits`, component parameters and bodies those need, intrinsic-only imports and
  * the generated header change; all other text is kept byte for byte.
  */
@@ -149,10 +149,10 @@ export function lowerFile(
   /** Element ids whose binding makes them part of an island (k.runtime): they get `data-k` in their template. */
   const bound = new Set<string>();
   const stateNames = new Set(a.reactive.map((r) => r.name));
-  /** True when the innermost component function around `pos` calls `effect`: its root elements are bound. */
+  /** True when the innermost component function around `pos` calls `effect` or `task`: its root elements are bound. */
   const effectful = (pos: number): boolean => {
     const f = componentFnAt(pos);
-    return f !== undefined && a.effects.some((e) => e.start >= f.start && e.end <= f.end);
+    return f !== undefined && [...a.effects, ...a.tasks].some((e) => e.start >= f.start && e.end <= f.end);
   };
   let uid = 0;
   const tmp = (p: string): string => `${ns}${p}${uid++}`;
