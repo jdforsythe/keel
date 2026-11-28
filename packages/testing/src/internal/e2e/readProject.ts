@@ -5,6 +5,7 @@ import type { Deployable } from "./Deployable.ts";
 import type { ProjectInfo } from "./ProjectInfo.ts";
 import { composeRequired } from "./composeRequired.ts";
 import { e2eError } from "./e2eError.ts";
+import { handedIds } from "./handedIds.ts";
 import { idHeads } from "./idHeads.ts";
 
 const SOURCE = /\.(?:ts|tsx)$/;
@@ -45,7 +46,8 @@ const read = (path: string): string | undefined => (existsSync(path) ? readFileS
 
 /**
  * A built project as `serve` needs it: its deployables from `topology.ts` (read, never run), the variables
- * `deploy/compose.yaml` marks required for each, and the ids its pages can show: `.keel/ids.json`'s, an id under one
+ * `deploy/compose.yaml` marks required for each, and the ids its pages can show: its derived `ids.json`'s (the one
+ * `keel test --e2e` handed over for its own project, `handedIds`, else `.keel/ids.json`), an id under one
  * of them, under the fixed head or tail of a template id its or its libraries' source writes (a keyed row, a
  * library component's own), and a form field's (`<formId>:<path>`). A project with no `topology.ts` is E1737.
  */
@@ -62,7 +64,7 @@ export function readProject(dir: string): ProjectInfo {
     storage: d.storage ?? "file",
     required: required.get(name) ?? [],
   }));
-  const idsText = read(join(dir, ".keel", "ids.json"));
+  const idsText = handedIds(dir) ?? read(join(dir, ".keel", "ids.json"));
   const parsed: unknown = idsText === undefined ? {} : JSON.parse(idsText);
   const data = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "data") : undefined;
   const ids = new Set(typeof data === "object" && data !== null ? Object.keys(data) : []);
