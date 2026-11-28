@@ -77,7 +77,8 @@ function command(entry: string, deadlineMs: number): { file: string; args: strin
  * can never settle (exit 13 after its loop emptied, which the child reports as `idle`); E1049 for any other end, a
  * result line that is no JSON, and a line past 64 MiB. Every text that crosses from the child loses its control
  * characters. `file` in those messages is the entry file the child last named (`at`), else the entry's own name. An
- * aborted `signal` ends the child and rejects with its reason.
+ * aborted `signal` ends the child and rejects with its reason. The command's exit, `SIGINT` or `SIGTERM` while it runs
+ * ends it and removes its working folder and the entry's (`liveEvaluators`).
  */
 export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
   const deadlineMs = input.deadlineMs ?? DEADLINE;
@@ -93,7 +94,7 @@ export function evaluate(input: EvaluateInput): Promise<EvaluateResult> {
       stdio: ["pipe", "ignore", "ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    liveEvaluators.add(child);
+    liveEvaluators.add(child, [cwd, path.dirname(entry)]);
     let file: string | undefined;
     let ended: EvaluateResult | undefined;
     let late = false;
