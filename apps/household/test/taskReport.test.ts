@@ -21,16 +21,23 @@ it("a task that throws while the outbox drains is reported once", async () => {
     lines.push(String(line));
   });
   const ctx = createCtx({ mode: "sim", seed: 1 });
-  const sc = scope(() => {
-    drain(ctx, box, { owner: "ada" });
-    task(ctx, async () => {
-      await ctx.clock.after(0);
-      throw new Error("x");
-    });
-  });
-  await settle();
-  ctx.clock.advance(1);
-  await settle();
-  expect(lines).toEqual(["keel.unexpected Error: x"]);
-  sc.dispose();
+  // A test's root (k.reactive Module roots): detached, and disposed when the test ends.
+  const sc = scope(
+    () => {
+      drain(ctx, box, { owner: "ada" });
+      task(ctx, async () => {
+        await ctx.clock.after(0);
+        throw new Error("x");
+      });
+    },
+    { detached: true },
+  );
+  try {
+    await settle();
+    ctx.clock.advance(1);
+    await settle();
+    expect(lines).toEqual(["keel.unexpected Error: x"]);
+  } finally {
+    sc.dispose();
+  }
 });
