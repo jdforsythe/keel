@@ -9,7 +9,9 @@ function declOf(sym: ts.Symbol | undefined, checker: ts.TypeChecker): ts.Declara
 /** Whether `call`'s callee is `name` of the kernel package whose folder `pkg` matches (`@keel/router`'s `manifest`). */
 function isKernel(call: ts.CallExpression, checker: ts.TypeChecker, name: string, pkg: RegExp): boolean {
   const d = declOf(checker.getSymbolAtLocation(call.expression), checker);
-  return d !== undefined && ts.isFunctionDeclaration(d) && d.name?.text === name && pkg.test(d.getSourceFile().fileName);
+  return (
+    d !== undefined && ts.isFunctionDeclaration(d) && d.name?.text === name && pkg.test(d.getSourceFile().fileName)
+  );
 }
 
 const ROUTER = /[\\/]router[\\/]/;
@@ -51,10 +53,7 @@ function pageWorkWithNoElement(fn: ts.FunctionLikeDeclaration, checker: ts.TypeC
   let element = false;
   const visit = (n: ts.Node): void => {
     if (n !== body && ts.isFunctionLike(n)) return;
-    if (
-      ts.isCallExpression(n) &&
-      (isKernel(n, checker, "effect", REACTIVE) || isKernel(n, checker, "task", REACTIVE))
-    )
+    if (ts.isCallExpression(n) && (isKernel(n, checker, "effect", REACTIVE) || isKernel(n, checker, "task", REACTIVE)))
       work = true;
     if (ts.isReturnStatement(n) && !noElement(n.expression)) element = true;
     ts.forEachChild(n, visit);

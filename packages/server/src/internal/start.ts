@@ -114,7 +114,10 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
       else if (++rejections === UNHEALTHY_AFTER) {
         unhealthy = true;
         line(
-          diagLine(format, { code: "E1594", message: `instance unhealthy after ${UNHEALTHY_AFTER} uncaught rejections` }),
+          diagLine(format, {
+            code: "E1594",
+            message: `instance unhealthy after ${UNHEALTHY_AFTER} uncaught rejections`,
+          }),
         );
       }
     },
@@ -187,16 +190,19 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
     // (k.contract). A `Host` it cannot read back (`[::ffff:127.0.0.1]:<port>`) reaches no route: refused as a foreign one
     // (k.contract Local routes); any other request it cannot read stays 400, as it answers alone. Each carries the
     // k.security headers (`startRefusal`).
-    const listener = getRequestListener((request, connection) => health(request, unhealthy) ?? app.fetch(request, connection), {
-      ...(host === undefined ? {} : { hostname: host }),
-      errorHandler: (e) =>
-        startRefusal(
-          e instanceof RequestError && e.message === "Invalid host header"
-            ? "host refused"
-            : new Response(null, { status: e instanceof RequestError ? 400 : 500 }),
-          https,
-        ),
-    });
+    const listener = getRequestListener(
+      (request, connection) => health(request, unhealthy) ?? app.fetch(request, connection),
+      {
+        ...(host === undefined ? {} : { hostname: host }),
+        errorHandler: (e) =>
+          startRefusal(
+            e instanceof RequestError && e.message === "Invalid host header"
+              ? "host refused"
+              : new Response(null, { status: e instanceof RequestError ? 400 : 500 }),
+            https,
+          ),
+      },
+    );
     // A request with no `Host` or an empty one, over HTTP/1.0 or HTTP/1.1, more than one, or one it cannot read as a host
     // and optional port reaches no route: 403 `keel.denied`, never 400 (k.contract Local routes, `readableHost`). Node's
     // own 400 for an HTTP/1.1 one is turned off so this answers it. A request the parser rejects is 400 with the

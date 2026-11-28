@@ -52,7 +52,9 @@ export async function persist(ctx: Ctx, c: Config): Promise<Result<null, ReturnT
       ),
     Failed.make({}),
   );
-  const bound = waited.then((w) => (!w.ok && w.error.code === "offline.failed" ? ("unbounded" as const) : ("late" as const)));
+  const bound = waited.then((w) =>
+    !w.ok && w.error.code === "offline.failed" ? ("unbounded" as const) : ("late" as const),
+  );
   try {
     const won = await Promise.race([written, bound]);
     const answer = won === "unbounded" ? await written : won;

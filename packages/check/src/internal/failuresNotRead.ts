@@ -71,8 +71,7 @@ export function failuresNotRead(sf: ts.SourceFile, checker: ts.TypeChecker): num
           (el) => el.dotDotDotToken !== undefined || (el.propertyName ?? el.name).getText(sf) === "error",
         );
         const reads = named.some(
-          (el) =>
-            ts.isIdentifier(el.name) && refsOf(el.name, sf, checker).some((r) => readsAt(r, sf, checker)),
+          (el) => ts.isIdentifier(el.name) && refsOf(el.name, sf, checker).some((r) => readsAt(r, sf, checker)),
         );
         if (!reads) out.push(n.name.getStart(sf));
       }

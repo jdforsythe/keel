@@ -78,4 +78,3 @@ export function readsAt(ref: ts.Node, sf: ts.SourceFile, checker: ts.TypeChecker
     n = p;
   }
 }
-

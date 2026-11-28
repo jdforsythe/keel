@@ -1,10 +1,10 @@
 import { Schedule } from "../Schedule.schema.ts";
 import type { SimCtx } from "../SimCtx.ts";
 import { E1604 } from "../internal/E1604.ts";
-import type { MakeSim } from "../internal/simSlot.ts";
 import { simClock } from "../internal/simClock.ts";
 import { simNet } from "../internal/simNet.ts";
 import { simRandom } from "../internal/simRandom.ts";
+import type { MakeSim } from "../internal/simSlot.ts";
 import { simStorage } from "../internal/simStorage.ts";
 
 /** A sim ctx's capabilities (k.sim): the schedule parsed (else E1604), its offline windows timed on the clock. */

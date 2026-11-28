@@ -13,9 +13,10 @@ import { takesErrors } from "./takesErrors.ts";
  * and goes to the platform's report as `String` of the thrown value (k.ctx Observers). A `nav` is kept as the ctx's current route even when nothing observes, and the first
  * `KEPT_ERRORS` `error` events after it are kept with it, each stamped `at` (`clock.now()`), so an observer added later gets them with their report time. A `fire` inside
  * `quiet` (kernel code moving the focus) is dropped. A `keel.unexpected` `error` that no observer naming `'error'` takes (receives without throwing) also
- * goes to the platform's report (`platformReport`, k.ctx Reports): `reportError` on a client ctx, `console.error` on any other. Kernel producers only.
+ * goes to the platform's report (`platformReport`, k.ctx Reports): `reportError` on a client ctx, `console.error` on any other; `platform` false for an
+ * event the platform has already reported (a page's unhandled rejection). Kernel producers only.
  */
-export function report(ctx: Ctx | undefined, event: CtxEvent): void {
+export function report(ctx: Ctx | undefined, event: CtxEvent, platform = true): void {
   if (ctx === undefined) return;
   // Kept for a new observer, stamped with the report time it replays them with.
   if (event.kind === "nav") {
@@ -41,6 +42,6 @@ export function report(ctx: Ctx | undefined, event: CtxEvent): void {
       platformReport(String(thrown), client);
     }
   // No observer taking errors took it: the platform's report does, so no error ends unseen (k.ctx Reports).
-  if (event.kind === "error" && event.error.code === "keel.unexpected" && !taken)
+  if (platform && event.kind === "error" && event.error.code === "keel.unexpected" && !taken)
     platformReport(event.error.message, client);
 }

@@ -1,7 +1,7 @@
 import { type Ctx, supervise } from "@keel/ctx";
 import { type JsonValue, attempt } from "@keel/schema";
-import { Cancelled } from "./Cancelled.schema.ts";
 import type { Job } from "../Job.type.ts";
+import { Cancelled } from "./Cancelled.schema.ts";
 import { Thrown } from "./Thrown.schema.ts";
 
 /**
@@ -22,7 +22,12 @@ export async function runOnce(
   a.signal.addEventListener("abort", () => t.abort(), { once: true });
   // Both sides answer as a `Result`, so the race drops no rejection. The run's own `Result` rides in an object so
   // `supervise` hands it back whole; the bound's wait is cancelled (`jobs.cancelled`) once the run has answered.
-  const run = supervise(ctx, "jobs.run", async () => ({ got: await j.fn(parsed.value, ctx, a.signal) }), Thrown.make({}));
+  const run = supervise(
+    ctx,
+    "jobs.run",
+    async () => ({ got: await j.fn(parsed.value, ctx, a.signal) }),
+    Thrown.make({}),
+  );
   const bound = attempt(
     () => ctx.clock.after(j.timeoutMs, t.signal),
     (x) => (x === t.signal.reason ? Cancelled.make({}) : undefined),
