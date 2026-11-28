@@ -546,7 +546,7 @@ function dockerBounded(args, ms) {
 
 /** Runs every shard of the source's `test-shard` job in one `node:<major>` container from a clean clone of the commit. */
 async function runSlow() {
-  const major = nodeMajor(source) ?? "22";
+  const major = nodeMajor(source) ?? "24";
   const image = `node:${major}`;
   const builtImage = `${slowContainer(short)}:built`;
   const name = slowContainer(short);
