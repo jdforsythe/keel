@@ -97,8 +97,10 @@ function open(url: string): Listener {
       if (!up) lost();
     }
   };
+  // With no earlier connection of the URL still ending, this one connects at once.
+  const before = ending.get(url);
   const l: Listener = {
-    ready: (ending.get(url) ?? Promise.resolve()).then(listening),
+    ready: before === undefined ? listening() : before.then(listening),
     follows,
     done: false,
     end: () => {

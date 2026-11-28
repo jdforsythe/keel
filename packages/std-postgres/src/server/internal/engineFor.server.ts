@@ -72,6 +72,8 @@ export function engineFor(value: string | undefined): Promise<Engine> {
     found.used = ++clock;
     return found.engine;
   }
+  // The room is made before this folder is listed, so the folders open before it are the ones that close.
+  const room = scheme === "pglite" ? evict() : Promise.resolve();
   let closer: (() => Promise<void>) | undefined;
   let settle = (): void => undefined;
   const settled = new Promise<void>((resolve) => {
@@ -80,7 +82,7 @@ export function engineFor(value: string | undefined): Promise<Engine> {
   const make = async (): Promise<Engine> => {
     try {
       if (scheme !== "pglite") return tracked(open, pgEngine(url));
-      const { PGlite } = await import("@electric-sql/pglite");
+      const [, { PGlite }] = await Promise.all([room, import("@electric-sql/pglite")]);
       const db = await PGlite.create({ dataDir: url.slice("pglite:".length), ...(await pgliteModules()) });
       closer = () => db.close();
       return tracked(open, await pgliteEngine(db));
