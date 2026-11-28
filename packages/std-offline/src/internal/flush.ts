@@ -83,8 +83,12 @@ async function loop(ctx: Ctx, c: Config, signal: AbortSignal): Promise<void> {
     apply(c.settle, payload);
     answer = out;
     const written = await persist(ctx, c);
-    if (!written.ok) lost = true;
-    return written.ok;
+    if (written.ok) return true;
+    switch (written.error.code) {
+      case "offline.failed":
+        lost = true;
+        return false;
+    }
   };
   const stateOf = (key: string) => c.store.get("entries").find((x) => x.key === key)?.state;
   let key = "";
