@@ -3,6 +3,7 @@
 // argument, a return, a throw, a `code` compared or switched on) or hands `r` on is clean; one that reads only `r.ok`
 // or `r.value`, or the error under `void`, is one E1453 at the binding's name. An `'error'` observer is judged by the
 // same Reading. Seed 1337.
+import { testTime } from "@keel/tooling/test-time";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { check } from "../src/index.ts";
@@ -45,26 +46,34 @@ const notRead = (source: string) =>
   );
 
 describe("E1453 at a Result whose failure nothing reads", () => {
-  it("is one at the binding's name exactly when the branch reads neither `r.error` nor `r`", () => {
-    fc.assert(
-      fc.property(name, fc.nat({ max: 14 }), (r, i) => {
-        const b = branches(r)[i];
-        if (b === undefined) return;
-        const body = `export async function f(other: string) {\n  const ${r} = await load()\n  ${b.text}\n}\n`;
-        const found = notRead(`${HEAD}${body}`);
-        expect(found, b.text).toHaveLength(b.reads ? 0 : 1);
-        if (!b.reads) expect(found[0]?.line, b.text).toBe(5);
-      }),
-      { seed: SEED, numRuns: 45 },
-    );
-  }, 60_000);
+  it(
+    "is one at the binding's name exactly when the branch reads neither `r.error` nor `r`",
+    () => {
+      fc.assert(
+        fc.property(name, fc.nat({ max: 14 }), (r, i) => {
+          const b = branches(r)[i];
+          if (b === undefined) return;
+          const body = `export async function f(other: string) {\n  const ${r} = await load()\n  ${b.text}\n}\n`;
+          const found = notRead(`${HEAD}${body}`);
+          expect(found, b.text).toHaveLength(b.reads ? 0 : 1);
+          if (!b.reads) expect(found[0]?.line, b.text).toBe(5);
+        }),
+        { seed: SEED, numRuns: 45 },
+      );
+    },
+    testTime(60_000),
+  );
 
-  it("counts a shorthand property, a named property, an array element and a spread as handing `r` on when the literal is read", () => {
-    for (const lit of ["{ r }", "{ r: r }", "[r]", "{ ...r }"]) {
-      const body = `export async function f() {\n  const r = await load()\n  if (r.ok) use(r.value)\n  return ${lit}\n}\n`;
-      expect(notRead(`${HEAD}${body}`), lit).toEqual([]);
-      const kept = `export async function f() {\n  const r = await load()\n  if (r.ok) use(r.value)\n  const kept = ${lit}\n  use(1)\n}\n`;
-      expect(notRead(`${HEAD}${kept}`), `${lit} unread`).toHaveLength(1);
-    }
-  }, 60_000);
+  it(
+    "counts a shorthand property, a named property, an array element and a spread as handing `r` on when the literal is read",
+    () => {
+      for (const lit of ["{ r }", "{ r: r }", "[r]", "{ ...r }"]) {
+        const body = `export async function f() {\n  const r = await load()\n  if (r.ok) use(r.value)\n  return ${lit}\n}\n`;
+        expect(notRead(`${HEAD}${body}`), lit).toEqual([]);
+        const kept = `export async function f() {\n  const r = await load()\n  if (r.ok) use(r.value)\n  const kept = ${lit}\n  use(1)\n}\n`;
+        expect(notRead(`${HEAD}${kept}`), `${lit} unread`).toHaveLength(1);
+      }
+    },
+    testTime(60_000),
+  );
 });

@@ -3,20 +3,19 @@ type Mark = { on: boolean; here: () => boolean; apps: Set<() => boolean>; messag
 
 const KEY = Symbol.for("keel.serverProcess");
 
-const isMark = (v: unknown): v is Mark =>
-  typeof v === "object" &&
-  v !== null &&
-  typeof Reflect.get(v, "on") === "boolean" &&
-  typeof Reflect.get(v, "here") === "function" &&
-  Reflect.get(v, "apps") instanceof Set;
-
-/** The realm's one mark under `Symbol.for("keel.serverProcess")`, made on first use. */
+/**
+ * The realm's one mark, made on first use: a `WeakMap` under `Symbol.for("keel.serverProcess")` keyed by the global
+ * object, so every copy of `@keel/reactive` reads the same mark.
+ */
 const shared = (): Mark => {
   const found: unknown = Reflect.get(globalThis, KEY);
-  if (isMark(found)) return found;
+  const marks: WeakMap<object, Mark> = found instanceof WeakMap ? found : new WeakMap<object, Mark>();
+  Reflect.set(globalThis, KEY, marks);
+  const kept = marks.get(globalThis);
+  if (kept !== undefined) return kept;
   const apps = new Set<() => boolean>();
   const made: Mark = { on: false, here: () => [...apps].some((inRequest) => inRequest()), apps, message: "" };
-  Reflect.set(globalThis, KEY, made);
+  marks.set(globalThis, made);
   return made;
 };
 

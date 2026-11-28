@@ -1,13 +1,5 @@
-import type { Schedule } from "../Schedule.schema.ts";
-import type { SimCtx } from "../SimCtx.ts";
+import type { MakeSim } from "./MakeSim.ts";
 import { realmShared } from "./realmShared.ts";
-
-/** What `@keel/ctx/sim` installs: a sim ctx's capabilities and plans for a seed, a schedule and the net's report. */
-export type MakeSim = (
-  seed: number,
-  schedule: unknown,
-  changed: (online: boolean) => void,
-) => { readonly ctx: SimCtx; readonly plans: Schedule["plans"] };
 
 /** The realm's slot (`Symbol.for("keel.ctx.sim")`), keyed by the global object, so every copy of `@keel/ctx` reads one. */
 const slot = realmShared<object, MakeSim>("keel.ctx.sim");
