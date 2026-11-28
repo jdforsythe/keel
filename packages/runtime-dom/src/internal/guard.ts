@@ -18,7 +18,7 @@ export function guard(owner: Owner, at: string, fn: KernelHandler): void {
     return;
   }
   if (isPromiseLike(out))
-    out.then(
+    Promise.resolve(out).then(
       (value: unknown) => failed(owner, at, value),
       (error: unknown) => report(owner, error, at),
     );

@@ -39,6 +39,8 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     made.ready = supervise(ctx, "channels.storage", () => started, Rejected.make({})).then((got) => {
       if (!got.ok) return false;
       made.stop = got.value;
+      // Every holder released it while it was starting: it stops as it starts listening.
+      if (holders.size === 0) got.value();
       return true;
     });
     hub.watch = made;
@@ -60,7 +62,7 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
   ).then(() => "late" as const);
   const won = await Promise.race([mine.ready.then((ok) => (ok ? "on" : "refused")), late]);
   timer.abort();
-  if (won.ok && won.value === "on") return release;
+  if (won === "on") return release;
   release();
   return undefined;
 }

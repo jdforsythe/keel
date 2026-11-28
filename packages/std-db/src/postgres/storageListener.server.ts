@@ -41,7 +41,7 @@ export function storageListener(url: URL, token: string): StorageListening {
     client.removeAllListeners();
     client.on("error", () => undefined);
     if (live !== client) {
-      void client.end();
+      hold(client.end());
       return;
     }
     live = undefined;
@@ -49,7 +49,7 @@ export function storageListener(url: URL, token: string): StorageListening {
     const gone = [...watchers];
     watchers.clear();
     if (lost) for (const on of gone) on({ kind: "lost" });
-    void client.end();
+    hold(client.end());
   };
   const open = async (settle: (client: pg.Client | undefined) => void): Promise<pg.Client> => {
     const client = new pg.Client({

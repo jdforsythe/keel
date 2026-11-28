@@ -35,13 +35,11 @@
     "prepack": "node ../../tooling/docs-pack.mjs"
   },
   "dependencies": {
-    "@keel/ctx": "workspace:*"
+    "@keel/ctx": "workspace:*",
+    "@keel/schema": "workspace:*"
   },
   "devDependencies": {
     "@keel/tooling": "workspace:*",
     "@types/node": "^22"
-  },
-  "dependencies": {
-    "@keel/schema": "workspace:*"
   }
 }

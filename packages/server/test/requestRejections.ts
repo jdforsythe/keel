@@ -68,7 +68,7 @@ export function processSide() {
   let rejections = 0;
   const before = new Map(EVENTS.map((e) => [e, listenersOf(e)]));
   // The production entry drains on an exception and counts a rejection (k.deploy Process): `stops` and `rejections`.
-  onUncaught({ format: "json", write: (l) => void records.push(l) }, "/srv/app/artifacts", false, (kind) => {
+  onUncaught({ format: "json", write: (l) => void records.push(l) }, "/srv/app/artifacts", () => false, (kind) => {
     if (kind === "exception") stops++;
     else rejections++;
   });

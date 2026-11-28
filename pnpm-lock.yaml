@@ -1608,6 +1608,9 @@ importers:
 
   packages/reactive:
     dependencies:
+      '@keel/ctx':
+        specifier: workspace:*
+        version: link:../ctx
       '@keel/schema':
         specifier: workspace:*
         version: link:../schema

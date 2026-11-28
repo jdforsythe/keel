@@ -43,7 +43,7 @@ export async function followAll(
     timeout,
   ]);
   timer.abort();
-  if (won.ok && won.value === "on") return stopAll;
+  if (won === "on") return stopAll;
   late = true;
   stopAll();
   return undefined;

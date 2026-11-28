@@ -3,9 +3,6 @@ import type { JsonValue } from "@keel/schema";
 import type { Job } from "../Job.type.ts";
 import { Thrown } from "./Thrown.schema.ts";
 
-/** The bound's answer when a job outlives its `timeoutMs`: the race's other side, as a `Result`. */
-const TIMED_OUT = err({ code: "jobs.timeout", message: "jobs.timeout", data: null });
-
 /**
  * One run of a job: its stored input parsed, `fn` raced against `timeoutMs` on `ctx.clock` (then `a` aborts) and supervised as `jobs.run` (k.supervise): any value it throws, a defect among them, is reported and is `jobs.thrown`. Resolves
  * undefined for `ok`, else the failure's code: the `err` code, `jobs.timeout`, `jobs.thrown`, or `keel.fields` and
