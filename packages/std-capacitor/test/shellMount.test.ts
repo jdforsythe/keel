@@ -5,10 +5,10 @@
 // admitted closes the browser; the launch link is handed over once.
 // The plugins are stood in for; a sim ctx's net answers the mount requests. Seed 1337 for the property.
 import { createCtx } from "@keel/ctx";
-import { identityMount } from "@keel/router";
-import fc from "fast-check";
 import { type Scope, scope } from "@keel/reactive";
+import { identityMount } from "@keel/router";
 import { isDefect } from "@keel/schema";
+import fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { shellMount } from "../src/shellMount.ts";
 

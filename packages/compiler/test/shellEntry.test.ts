@@ -47,7 +47,9 @@ describe("entryCode shell", () => {
   it("with the shell's id and no identity.ts calls shellMount with no mount and imports no identity", () => {
     const shell = { kind: "tauri", origin: "https://app.example", id: "dev.keel.app" } as const;
     const code = entryCode(["/r.ts"], "c.css", {}, {}, shell);
-    expect(code).toContain('__keelRoot(() => __keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example") }));');
+    expect(code).toContain(
+      '__keelRoot(() => __keelMount(ctx, { id: "dev.keel.app", origin: new URL("https://app.example") }));',
+    );
     expect(code).not.toContain("identity");
   });
 
