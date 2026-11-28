@@ -27,6 +27,7 @@ import { projectTopology } from "./projectTopology.ts";
 import { shellPolicy } from "./shellPolicy.ts";
 import { summary } from "./summary.ts";
 
+import { pageWorkCount } from "./pageWorkCount.ts";
 /** Artifacts `compile` derives on its own (plus `std.json`); `routes.json` needs `routes.ts` evaluated, which the Vite plugin does. */
 const ARTIFACTS = ["a11y.json", "deps.json", "ids.json", "styles.json"] as const;
 
@@ -131,6 +132,7 @@ async function steps(
     summary("build", all, {
       files: files.length,
       artifacts,
+      pageWork: pageWorkCount(files),
       errors: Math.max(all.filter(isError).length, code === 0 ? 0 : 1),
     }),
   ];
