@@ -1,3 +1,4 @@
+import { serverRender } from "@keel/reactive/internal";
 import type { Level } from "@keel/router/internal";
 import { E1255 } from "@keel/runtime-dom/internal";
 import type { JsonValue, KeelError } from "@keel/schema";
@@ -70,8 +71,16 @@ export function renderChain(input: ChainInput): Rendered {
     } finally {
       storeReads.note = null;
     }
-    if (typeof Element !== "undefined" && out instanceof Element && islandIn(out)) {
-      out.setAttribute("data-k-island", lvl.id);
+    // Page work recorded while the level rendered makes it an island whatever its root (k.runtime Page work); with no
+    // element to carry the mark it is E1259.
+    const work = serverRender.work;
+    const element = typeof Element !== "undefined" && out instanceof Element ? out : undefined;
+    if (work && element === undefined) {
+      const name = lvl.def.component?.name || lvl.id;
+      throw new Error(`E1259 ${name} starts page work but its route level renders no element`);
+    }
+    if (element !== undefined && (work || islandIn(element))) {
+      element.setAttribute("data-k-island", lvl.id);
       islands[lvl.id] = input.props(i);
       for (const id of used) touched.add(id);
     }

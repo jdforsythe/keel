@@ -42,5 +42,9 @@ export async function findRaces(group: SessionGroup, options: FindRacesOptions):
 const parse = (raw: unknown): unknown => {
   if (typeof raw !== "string") return raw;
   const parsed = s.json.parseJson(raw);
-  return parsed.ok ? parsed.value : undefined;
+  if (parsed.ok) return parsed.value;
+  switch (parsed.error.code) {
+    case "schema.invalid":
+      return undefined;
+  }
 };

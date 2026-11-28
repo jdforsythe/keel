@@ -254,7 +254,7 @@ test("Under `simulate` with `replay` of a `SimRun` of seed 1 whose schedule's `o
   let started = false;
   await simulate(
     async ({ ctx, run }) => {
-      observe(ctx, (e) => {
+      observe(ctx, "*", (e) => {
         if (started || ctx.clock.now() !== 100 || !JSON.stringify(e).includes('"net"')) return;
         started = true;
         setTimeout(() => void seen.push(ctx.clock.now()), 20);

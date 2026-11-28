@@ -14,8 +14,9 @@ import { makeDiag } from "./makeDiag.ts";
  * code file change while the last derivation failed and read none). Runs never overlap: a change during one ends its
  * evaluation (an abort signal) and runs one more after it. An event for a file whose bytes are those of its last event
  * (the watcher reports one write more than once) is no change. Each input outside the root is given to the watcher once. The root project's `routes.json` entries go to the
- * Vite plugin after each refresh (`derivedRoutes`), so one evaluation per change serves both. `print` gets its W1018
- * records, and an E1049 when a refresh itself fails.
+ * Vite plugin after each refresh (`derivedRoutes`), so one evaluation per change serves both. `print` gets its
+ * evaluations' problems but E1000, which the dev server reports, its W1018 records, and an E1049 when a refresh itself
+ * fails.
  */
 export function devRefresh(cwd: string, server: DevServer, print: (diags: readonly Diag[]) => void): void {
   const root = realpathSync(cwd);
@@ -67,7 +68,10 @@ export function devRefresh(cwd: string, server: DevServer, print: (diags: readon
         for (const f of added) watched.add(f);
         server.watch(added);
         if (r.routes !== null) server.derivedRoutes(r.routes);
-        if (r.diags.length > 0) print(r.diags);
+        // A module that does not parse is the dev server's to report, as its load meets it, once per change of the
+        // file (k.cli Dev errors): the refresh leaves its E1000 to it.
+        const diags = r.diags.filter((d) => d.code !== "E1000");
+        if (diags.length > 0) print(diags);
       } while (again);
     } catch (e) {
       print([makeDiag("E1049", errorText(e), { see: "k.compiler" })]);

@@ -5,6 +5,7 @@ import { STYLES_PATH } from "@keel/compiler/internal/entry/STYLES_PATH";
 import { bindStd } from "@keel/compiler/std/bindStd";
 import { onSupervised } from "@keel/ctx/internal";
 import { scope } from "@keel/reactive";
+import { TASK_WHERE_NO_PAGE, serverProcess } from "@keel/reactive/internal";
 import { routeTable } from "@keel/router";
 import { allowAt, compileRoutes, matchUrl } from "@keel/router/internal";
 import { heldMap } from "@keel/schema/internal";
@@ -142,6 +143,10 @@ export function createApp(opts: AppOptions): Promise<ServerApp> {
 }
 
 async function startApp(opts: AppOptions): Promise<ServerApp> {
+  // A task in a request's work is server work: E1209 (k.task), with its message.
+  const inRequest = (): boolean => serving.getStore() !== undefined;
+  serverProcess.apps.add(inRequest);
+  serverProcess.message = TASK_WHERE_NO_PAGE;
   installServerDom();
   noteRequestSecrets();
   refuseModuleWrites();
@@ -394,6 +399,7 @@ async function startApp(opts: AppOptions): Promise<ServerApp> {
       return r.ok ? r.value : lastResort(req);
     },
     close: async () => {
+      serverProcess.apps.delete(inRequest);
       sv.lifecycle.abort();
       unbind();
       unsupervise();

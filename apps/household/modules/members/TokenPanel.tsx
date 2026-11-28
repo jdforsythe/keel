@@ -1,7 +1,7 @@
 import type { Ctx } from "@keel/ctx";
 import { signal } from "@keel/reactive";
 import { For, If } from "@keel/runtime-dom";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { formatDate } from "@keel/std-temporal";
 import { Box, Button, Heading, Text } from "@keel/ui";
 import { ProfileText } from "./ProfileText.schema.ts";
@@ -21,15 +21,42 @@ export default function TokenPanel(props: Infer<typeof Props>, ctx: Ctx) {
   const failed = signal(false);
   const mint = async () => {
     const r = await membersApi.mint({ body: { days: 30 } }, ctx);
-    if (!r.ok) return failed.set(true);
+    if (!r.ok)
+      switch (r.error.code) {
+        case "api.status":
+        case "api.network":
+        case "api.timeout":
+          return failed.set(true);
+        case "api.input":
+        case "api.decode":
+          return defect("the members mint call failed", { cause: r.error });
+      }
     shown.set(r.value.token);
     const again = await membersApi.tokens({}, ctx);
-    if (again.ok) list.set(again.value.tokens);
+    if (again.ok) return list.set(again.value.tokens);
+    switch (again.error.code) {
+      // The new token shows; the list stays as it was until the next call answers.
+      case "api.status":
+      case "api.network":
+      case "api.timeout":
+        return;
+      case "api.input":
+      case "api.decode":
+        return defect("the members tokens call failed", { cause: again.error });
+    }
   };
   const revoke = async (id: string) => {
     const r = await membersApi.revoke({ params: { id } }, ctx);
-    if (r.ok) list.set(r.value.tokens);
-    else failed.set(true);
+    if (r.ok) return list.set(r.value.tokens);
+    switch (r.error.code) {
+      case "api.status":
+      case "api.network":
+      case "api.timeout":
+        return failed.set(true);
+      case "api.input":
+      case "api.decode":
+        return defect("the members revoke call failed", { cause: r.error });
+    }
   };
   return (
     <Box as="section" id="members.tokens" direction="column" gap="3">

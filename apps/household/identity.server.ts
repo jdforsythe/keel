@@ -88,7 +88,14 @@ async function handle(request: Request, ctx: Ctx, at: { readonly routes: RouteTa
   });
   const res = await remember(url.pathname, await auth.handler(sent), ctx);
   const back = pageHref(at.routes, url.searchParams.get("next") ?? "");
-  const next = back.ok ? back.value : undefined;
+  let next: string | undefined;
+  if (back.ok) next = back.value;
+  else
+    switch (back.error.code) {
+      // No `next`, or one naming no page of this app.
+      case "keel.notFound":
+        next = undefined;
+    }
   const kept = next === undefined ? {} : { next };
   const signUp = url.pathname === `${mount.path}/sign-up/email`;
   const signIn = url.pathname === `${mount.path}/sign-in/email`;

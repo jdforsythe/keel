@@ -33,7 +33,7 @@ describe("k.ctx a replayed nav or error carries at, its report time; a live one 
     report(ctx, err(1));
     clock.advance(60000);
     const got: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, "*", (e) => {
       got.push(e);
     });
     expect(got.map((e) => e.kind)).toEqual(["nav", "error"]);
@@ -44,7 +44,7 @@ describe("k.ctx a replayed nav or error carries at, its report time; a live one 
   test("an observer attached before the report gets live events without at", () => {
     const { ctx, clock } = simCtx();
     const got: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, "*", (e) => {
       got.push(e);
     });
     report(ctx, nav("/a"));
@@ -73,7 +73,7 @@ describe("k.ctx a replayed nav or error carries at, its report time; a live one 
           report(ctx, err(1));
           clock.advance(c);
           const got: CtxEvent[] = [];
-          observe(ctx, (e) => {
+          observe(ctx, "*", (e) => {
             got.push(e);
           });
           expect(atOf(got[0])).toBe(t0);

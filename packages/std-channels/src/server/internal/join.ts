@@ -10,8 +10,7 @@ import { withinRead } from "./withinRead.ts";
  */
 export function join(ctx: Ctx, hub: Hub, sink: Sink): () => void {
   hub.sinks.add(sink);
-  hub.stop ??= observe(ctx, (e) => {
-    if (e.kind !== "save") return;
+  hub.stop ??= observe(ctx, ["save"], (e) => {
     const reads = new Map<string, Promise<string | null | undefined>>();
     const read = (key: string): Promise<string | null | undefined> => {
       const hit = reads.get(key) ?? withinRead(ctx, ctx.storage.get(key));

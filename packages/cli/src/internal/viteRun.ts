@@ -25,7 +25,8 @@ export function viteRun(
   frozen = false,
 ): { code: number; tail: string; notes: string[] } | undefined {
   if (!existsSync(join(cwd, "vite.config.ts"))) return undefined;
-  const base = { ...process.env, NODE_ENV: "production", ...(frozen ? { KEEL_FROZEN: "1" } : {}) };
+  // No page runs in the build's process either: the plugin marks it (k.task Where it runs).
+  const base = { ...process.env, NODE_ENV: "production", KEEL_NO_PAGE: "1", ...(frozen ? { KEEL_FROZEN: "1" } : {}) };
   const env = deployable === undefined ? base : { ...base, KEEL_DEPLOYABLE: deployable };
   const tool = toolCommand(cwd, "vite", "vite", ["build"]);
   const r = spawnSync(tool.cmd, tool.args, { cwd, env, encoding: "utf8", stdio: "pipe" });

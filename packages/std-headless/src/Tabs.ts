@@ -1,5 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
 import { Box, type Child } from "@keel/ui";
 import { type KeyInput, Part, type PartStyle } from "@keel/ui/aria";
@@ -20,7 +21,7 @@ export function Tabs<K extends string>(
     readonly id: string;
     readonly tabs: () => readonly Option<K>[];
     readonly selected: () => K;
-    readonly onChange: (key: K) => void;
+    readonly onChange: Handler<[K]>;
     readonly orientation?: "vertical" | "horizontal";
     readonly tab?: (o: Option<K>, s: OptionState) => Child;
     readonly panel: (key: K) => Child;
@@ -30,7 +31,7 @@ export function Tabs<K extends string>(
 ): Node {
   const id = props.id;
   const l = listChart(id, "tab", props.tabs, ctx);
-  const onKey = (k: KeyInput): boolean => {
+  const onKey = (k: KeyInput): boolean | Promise<void> => {
     const down = props.orientation === "vertical";
     if (k.key === (down ? "ArrowDown" : "ArrowRight")) l.move("next", true);
     else if (k.key === (down ? "ArrowUp" : "ArrowLeft")) l.move("prev", true);
@@ -38,7 +39,8 @@ export function Tabs<K extends string>(
     else if (k.key === "End") l.move("last", true);
     else return false;
     const o = l.activeOption();
-    if (o !== undefined && o.disabled !== true) props.onChange(o.key);
+    // The app's `Handler` result goes back to the key: the runtime owns its promise.
+    if (o !== undefined && o.disabled !== true) return props.onChange(o.key) ?? true;
     return true;
   };
   return Box({
@@ -75,10 +77,10 @@ export function Tabs<K extends string>(
                 onKey,
                 onClick: () => {
                   const option = o.get();
-                  if (option === undefined || option.disabled === true) return;
+                  if (option === undefined || option.disabled === true) return undefined;
                   l.opened(l.indexOf(key));
                   l.jump(l.indexOf(key));
-                  props.onChange(key);
+                  return props.onChange(key);
                 },
                 children: () => content({ id: l.partId(key), current: o, slot: props.tab, state: s }),
               });

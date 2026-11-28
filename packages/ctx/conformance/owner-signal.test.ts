@@ -207,7 +207,7 @@ describe("k.owner: before the abort a dispatched event reaches `observe`; after 
     const ac = new AbortController();
     const ctx = createCtx({ mode: "real", seed: SEED, signal: ac.signal });
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => void seen.push(e));
+    observe(ctx, "*", (e) => void seen.push(e));
     nav.onLine = true;
     win.dispatchEvent(new Event("online"));
     expect(netEvents(seen)).toEqual([{ kind: "net", online: true }]);
@@ -218,7 +218,7 @@ describe("k.owner: before the abort a dispatched event reaches `observe`; after 
     const ac = new AbortController();
     const ctx = createCtx({ mode: "real", seed: SEED, signal: ac.signal });
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => void seen.push(e));
+    observe(ctx, "*", (e) => void seen.push(e));
     nav.onLine = false;
     win.dispatchEvent(new Event("offline"));
     expect(netEvents(seen)).toEqual([{ kind: "net", online: false }]);
@@ -230,7 +230,7 @@ describe("k.owner: before the abort a dispatched event reaches `observe`; after 
       const ac = new AbortController();
       const ctx = createCtx({ mode, seed: SEED, signal: ac.signal });
       const seen: CtxEvent[] = [];
-      observe(ctx, (e) => void seen.push(e));
+      observe(ctx, "*", (e) => void seen.push(e));
       ac.abort();
       nav.onLine = false;
       win.dispatchEvent(new Event("offline"));
@@ -245,7 +245,7 @@ describe("k.owner: before the abort a dispatched event reaches `observe`; after 
     const { win, nav } = host(true);
     const ctx = createCtx({ mode: "real", seed: SEED, signal: AbortSignal.abort() });
     const seen: CtxEvent[] = [];
-    observe(ctx, (e) => void seen.push(e));
+    observe(ctx, "*", (e) => void seen.push(e));
     nav.onLine = false;
     win.dispatchEvent(new Event("offline"));
     expect(netEvents(seen)).toEqual([]);
@@ -258,8 +258,8 @@ describe("k.owner: before the abort a dispatched event reaches `observe`; after 
     const ctxB = createCtx({ mode: "real", seed: SEED });
     const seenA: CtxEvent[] = [];
     const seenB: CtxEvent[] = [];
-    observe(ctxA, (e) => void seenA.push(e));
-    observe(ctxB, (e) => void seenB.push(e));
+    observe(ctxA, "*", (e) => void seenA.push(e));
+    observe(ctxB, "*", (e) => void seenB.push(e));
     a.abort();
     nav.onLine = false;
     win.dispatchEvent(new Event("offline"));

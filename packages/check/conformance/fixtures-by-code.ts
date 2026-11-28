@@ -564,6 +564,23 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
+  // E1209 (k.task Where it runs): a `task` call in a server-only file; the clean counterpart makes the call in a file a browser reaches.
+  E1209: {
+    bad: [
+      manifest("app"),
+      f(
+        "modules/app/load.server.ts",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const load = (ctx: Ctx) => task(ctx, async () => {})\n",
+      ),
+    ],
+    clean: [
+      manifest("app"),
+      f(
+        "modules/app/Work.ts",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nexport const Work = (ctx: Ctx) => task(ctx, async () => {})\n",
+      ),
+    ],
+  },
   E1208: {
     bad: [
       f(
@@ -741,9 +758,52 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
     clean: [
       f(
         "src/f.ts",
-        "import { ok, type KeelError, type Result } from '@keel/schema'\nconst save = (): Result<number, KeelError<'m.locked', null>> => ok(1)\nconst r = save()\nvoid r\n",
+        "import { ok, type KeelError, type Result } from '@keel/schema'\ndeclare function use(x: unknown): void\nconst save = (): Result<number, KeelError<'m.locked', null>> => ok(1)\nconst r = save()\nuse(r)\n",
       ),
     ],
+  },
+  E1259: {
+    // a component that starts page work and returns none (k.runtime Page work): no `return`, the body ends in a defect
+    bad: [
+      f(
+        "modules/m/module.ts",
+        "import { module } from '@keel/compiler'\nexport default module({ id: 'm', deps: [], capabilities: [], public: { exports: [] } })\n",
+      ),
+      f(
+        "modules/m/m.contract.ts",
+        "import { contract } from '@keel/router/contract'\nexport const m = contract('m', { 'm.page': { path: '/' } })\n",
+      ),
+      f(
+        "modules/m/routes.ts",
+        "import { manifest } from '@keel/router'\nimport { m } from './m.contract.ts'\nimport Clock from './Clock.tsx'\nexport const routes = manifest(m, { 'm.page': { component: Clock } })\n",
+      ),
+      f(
+        "modules/m/Clock.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nimport { defect } from '@keel/schema'\nexport default function Clock(props: object, ctx: Ctx): Node {\n  task(ctx, async () => {})\n  defect('no element')\n}\n",
+      ),
+    ],
+    clean: [
+      f(
+        "modules/m/module.ts",
+        "import { module } from '@keel/compiler'\nexport default module({ id: 'm', deps: [], capabilities: [], public: { exports: [] } })\n",
+      ),
+      f(
+        "modules/m/m.contract.ts",
+        "import { contract } from '@keel/router/contract'\nexport const m = contract('m', { 'm.page': { path: '/' } })\n",
+      ),
+      f(
+        "modules/m/routes.ts",
+        "import { manifest } from '@keel/router'\nimport { m } from './m.contract.ts'\nimport Clock from './Clock.tsx'\nexport const routes = manifest(m, { 'm.page': { component: Clock } })\n",
+      ),
+      f(
+        "modules/m/Clock.tsx",
+        "import { task } from '@keel/reactive'\nimport type { Ctx } from '@keel/ctx'\nimport { Text } from '@keel/ui'\nexport default function Clock(props: object, ctx: Ctx) {\n  task(ctx, async () => {})\n  return <Text>tick</Text>\n}\n",
+      ),
+    ],
+  },
+  E1456: {
+    bad: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  save()\n}\n")],
+    clean: [f("src/f.ts", "declare const save: () => Promise<void>\nexport async function f() {\n  await save()\n}\n")],
   },
   E1454: {
     bad: [

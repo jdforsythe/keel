@@ -31,7 +31,12 @@ export default function NearestMarket(props: Infer<typeof Props>, ctx: Ctx) {
         : props.text.marketTsukiji;
   const locate = async (): Promise<void> => {
     const at = await geo(ctx).position();
-    outcome.set(at.ok ? { status: "found", ...nearestMarket(at.value) } : { status: "unavailable" });
+    if (at.ok) outcome.set({ status: "found", ...nearestMarket(at.value) });
+    else
+      switch (at.error.code) {
+        case "geo.unavailable":
+          outcome.set({ status: "unavailable" });
+      }
   };
   const nearest = computed(() => {
     const o = outcome.get();
@@ -42,13 +47,7 @@ export default function NearestMarket(props: Infer<typeof Props>, ctx: Ctx) {
   return (
     <Box id="recipes.market" direction="column" gap="2">
       <Box direction="row">
-        <Button
-          id="recipes.market.find"
-          onClick={() => {
-            void locate();
-          }}
-          look="secondary"
-        >
+        <Button id="recipes.market.find" onClick={locate} look="secondary">
           {props.text.findMarket}
         </Button>
       </Box>

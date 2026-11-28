@@ -6,6 +6,7 @@ import { SECRET_FIELDS } from "./SECRET_FIELDS.ts";
 import { dispatch } from "./dispatch.ts";
 import { fireOf } from "./fireOf.ts";
 import { idOf } from "./idOf.ts";
+import { listenRejections } from "./listenRejections.ts";
 import { secretsOf } from "./secretsOf.ts";
 
 /** The input events reported to ctx observers (k.ctx Observers). */
@@ -27,6 +28,8 @@ export function createRoot(
 ): Root {
   let target = el;
   const types = new Map<string, (e: Event) => void>();
+  // A page's unhandled rejections reach this ctx's observers while the root lives (k.runtime Rejections).
+  const release = ctx === undefined ? () => undefined : listenRejections(ctx);
   const tap = (e: Event): void => {
     if (ctx === undefined || !observed(ctx) || told.has(e)) return;
     told.add(e);
@@ -65,6 +68,7 @@ export function createRoot(
       target = next;
     },
     dispose() {
+      release();
       for (const [t, l] of types) target?.removeEventListener(t, l);
       for (const t of taps) target?.removeEventListener(t, tap, true);
       types.clear();

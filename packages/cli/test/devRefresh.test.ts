@@ -6,14 +6,21 @@ import path from "node:path";
 import { tempDir } from "@keel/tooling/test-tmp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DevServer } from "../src/internal/DevServer.ts";
+import type { Diag } from "../src/internal/Diag.ts";
 import { devRefresh } from "../src/internal/devRefresh.ts";
+import { makeDiag } from "../src/internal/makeDiag.ts";
 
-type Views = { runs: number; files: string[]; routes: Readonly<Record<string, unknown>> | null | undefined };
-const views = vi.hoisted((): Views => ({ runs: 0, files: [], routes: undefined }));
+type Views = {
+  runs: number;
+  files: string[];
+  routes: Readonly<Record<string, unknown>> | null | undefined;
+  diags: Diag[];
+};
+const views = vi.hoisted((): Views => ({ runs: 0, files: [], routes: undefined, diags: [] }));
 vi.mock("@keel/cli/derive", () => ({
   devViews: () => {
     views.runs += 1;
-    return Promise.resolve({ diags: [], files: views.files, routes: views.routes });
+    return Promise.resolve({ diags: views.diags, files: views.files, routes: views.routes });
   },
 }));
 
@@ -23,6 +30,7 @@ beforeEach(() => {
   root = fs.realpathSync(tempDir(".tmp-devRefresh-", import.meta.dirname));
   outside = fs.realpathSync(tempDir(".tmp-devRefresh-out-", import.meta.dirname));
   views.runs = 0;
+  views.diags = [];
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
@@ -49,6 +57,7 @@ function stand(): {
     printUrls: () => undefined,
     info: () => undefined,
     shortcuts: () => undefined,
+    load: () => Promise.resolve(undefined),
     onChange: (l) => {
       listener = l;
     },
@@ -103,5 +112,20 @@ describe("devRefresh", () => {
     await settle();
     expect(views.runs).toBe(2);
     expect(s.handed).toEqual([]);
+  });
+
+  it("prints the refresh's problems but E1000, which the dev server reports as its load meets the module", async () => {
+    views.files = [];
+    views.routes = null;
+    views.diags = [
+      makeDiag("E1000", "syntax error: Unexpected token", { path: "modules/m/Page.tsx", line: 1, col: 7 }),
+      makeDiag("E1006", "routes.ts exports no routes", { path: "modules/m/routes.ts", line: 1, col: 1 }),
+    ];
+    const printed: string[] = [];
+    devRefresh(root, stand().server, (diags) => {
+      for (const d of diags) printed.push(d.code);
+    });
+    await settle();
+    expect(printed).toEqual(["E1006"]);
   });
 });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { SourceMap, type SourceMapPayload } from "node:module";
 import path from "node:path";
+import { PLACED_CODES } from "./PLACED_CODES.ts";
 import type { ProblemRecord } from "./ProblemRecord.ts";
 
 /** What follows a refusal's `<what>` and its place (`HOST_BANNER`). */
@@ -43,7 +44,8 @@ function packagePath(file: string): string {
  * (`E1050 <path>:<line>:<col> <what> at build time: ...`), a package's is named in its message
  * (`<what> at <package>/<path>:<line>:<col>: ...`, the file cut from its start with `...` when the two do not fit in
  * 86 units); a frame in no file on disk (a `data:` module, the banner) is skipped; with no such frame the message is
- * `<what> at build time: ...`. Any other record is `<code> <message>`.
+ * `<what> at build time: ...`. An E1209 or E1577 is `<code> <path>:<line>:<col> <message>` at the first of its frames
+ * in a project file, else `<code> <message>`. Any other record is `<code> <message>`.
  */
 export function placeRefusals(
   problems: readonly ProblemRecord[],
@@ -58,10 +60,16 @@ export function placeRefusals(
     if (isPayload(v)) source = new SourceMap(v);
     return source;
   };
-  return problems.map((p) => {
-    const what = p.what;
-    if (p.code !== "E1050" || what === undefined) return `${p.code} ${p.message ?? ""}`;
-    const frames = p.frames ?? [];
+  const inProject = (rel: string): boolean =>
+    !rel.startsWith("../") && !path.isAbsolute(rel) && !rel.split("/").includes("node_modules");
+  /**
+   * The first of `frames` in a file on disk (with `own`, in a project file), mapped: its project path or its package
+   * path, with line and column.
+   */
+  const placeOf = (
+    frames: readonly (readonly [number, number])[],
+    own = false,
+  ): { readonly rel: string; readonly abs: string; readonly line: number; readonly col: number } | undefined => {
     const sm = frames.length === 0 ? undefined : sourceMap();
     for (const [line, col] of frames) {
       const e = sm?.findEntry(line - 1, col - 1);
@@ -71,15 +79,26 @@ export function placeRefusals(
       const abs = path.resolve(root, file.startsWith("file:") ? new URL(file).pathname : file);
       if (!fs.existsSync(abs)) continue;
       const rel = path.relative(root, abs).split(path.sep).join("/");
-      const ownLine = e.originalLine + 1;
-      const ownCol = e.originalColumn + 1;
-      if (!rel.startsWith("../") && !path.isAbsolute(rel) && !rel.split("/").includes("node_modules"))
-        return `E1050 ${rel}:${ownLine}:${ownCol} ${what} at build time${REST}`;
-      let shown = `${packagePath(abs)}:${ownLine}:${ownCol}`;
-      const room = KEPT - what.length - " at ".length;
-      if (shown.length > room) shown = `...${shown.slice(shown.length - Math.max(room - 3, 1))}`;
-      return `E1050 ${what} at ${shown}${REST}`;
+      if (own && !inProject(rel)) continue;
+      return { rel, abs, line: e.originalLine + 1, col: e.originalColumn + 1 };
     }
-    return `E1050 ${what} at build time${REST}`;
+    return undefined;
+  };
+  return problems.map((p) => {
+    const what = p.what;
+    if (PLACED_CODES.has(p.code)) {
+      const at = placeOf(p.frames ?? [], true);
+      return at !== undefined
+        ? `${p.code} ${at.rel}:${at.line}:${at.col} ${p.message ?? ""}`
+        : `${p.code} ${p.message ?? ""}`;
+    }
+    if (p.code !== "E1050" || what === undefined) return `${p.code} ${p.message ?? ""}`;
+    const at = placeOf(p.frames ?? []);
+    if (at === undefined) return `E1050 ${what} at build time${REST}`;
+    if (inProject(at.rel)) return `E1050 ${at.rel}:${at.line}:${at.col} ${what} at build time${REST}`;
+    let shown = `${packagePath(at.abs)}:${at.line}:${at.col}`;
+    const room = KEPT - what.length - " at ".length;
+    if (shown.length > room) shown = `...${shown.slice(shown.length - Math.max(room - 3, 1))}`;
+    return `E1050 ${what} at ${shown}${REST}`;
   });
 }

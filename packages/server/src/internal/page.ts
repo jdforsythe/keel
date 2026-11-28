@@ -17,6 +17,7 @@ import { isAt } from "./isAt.ts";
 import { jsonResponse } from "./jsonResponse.ts";
 import { nearestErrorElement } from "./nearestErrorElement.ts";
 import { renderChain } from "./renderChain.ts";
+import { renderRefusal } from "./renderRefusal.ts";
 import { runLoaders } from "./runLoaders.ts";
 import { scrubbedError } from "./scrubbedError.ts";
 import { statusOf } from "./statusOf.ts";
@@ -105,10 +106,8 @@ export async function page(
     // A throw outside every route boundary: the root default alert, 500. The kernel's own E1255 is logged as itself;
     // any other thrown value as its records, by its form (k.serverlog Thrown values).
     const thrown = scrubbedError(rendered.error, r.rq).message;
-    const kernel = ran.thrown instanceof Error && ran.thrown.message === E1255;
-    const logged = kernel
-      ? [{ code: "E1255", message: E1255.slice(6) }]
-      : r.sv.thrown("keel.unexpected", `render ${id} threw: `, ran.thrown, ran.frames);
+    const kernel = renderRefusal(ran.thrown);
+    const logged = kernel ? [kernel] : r.sv.thrown("keel.unexpected", `render ${id} threw: `, ran.thrown, ran.frames);
     const fallback = renderChain({
       chain: [],
       params: {},
@@ -164,10 +163,10 @@ export async function page(
     return read.ok ? read.value : [];
   };
   if (caughtThrow !== null) {
-    const kernel = caughtThrow.value instanceof Error && caughtThrow.value.message === E1255;
+    const kernel = renderRefusal(caughtThrow.value);
     diags.push(
       ...(kernel
-        ? [{ code: "E1255", message: E1255.slice(6) }]
+        ? [kernel]
         : r.sv.thrown("keel.unexpected", `render ${id} threw: `, caughtThrow.value, framesOf(caughtThrow.value))),
     );
   }

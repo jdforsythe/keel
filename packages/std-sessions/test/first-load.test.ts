@@ -58,7 +58,7 @@ describe("first-load loader error", () => {
   test("the server's ctx keeps no error for a later observer", async () => {
     const { server } = await serve();
     const seen: CtxEvent[] = [];
-    const stop = observe(server, (e) => void seen.push(e));
+    const stop = observe(server, "*", (e) => void seen.push(e));
     stop();
     expect(seen.filter((e) => e.kind === "error")).toEqual([]);
   });

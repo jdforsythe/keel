@@ -164,3 +164,23 @@ describe("typeOfServiceBestEffort", () => {
     expect(socket.setTypeOfService).toBe(original);
   });
 });
+
+describe("realNet", () => {
+  test("subscribes at its first request, not when it is made, so a ctx made as a module evaluates calls no built-in", async () => {
+    vi.resetModules();
+    const { realNet } = await import("../src/internal/realNet.ts");
+    const n = node();
+    vi.stubGlobal("process", n.host);
+    vi.stubGlobal("fetch", async () => new Response("ok"));
+    try {
+      const net = realNet(() => undefined, undefined);
+      expect(n.asked).toEqual([]);
+      expect(n.subs).toEqual([]);
+      await net.fetch(new Request("https://a.example/"));
+      await net.fetch(new Request("https://a.example/"));
+      expect(n.subs.map((s) => s.name)).toEqual(["undici:client:connected"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

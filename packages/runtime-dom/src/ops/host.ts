@@ -1,5 +1,6 @@
 import { report as tell } from "@keel/ctx/internal";
-import { computed, effect } from "@keel/reactive";
+import { computed } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { HostEntry } from "../internal/HostEntry.ts";
 import { InvalidThrow } from "../internal/InvalidThrow.ts";
 import { current } from "../internal/current.ts";

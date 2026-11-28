@@ -1,18 +1,21 @@
-// @vitest-environment happy-dom
 // Seed 1337 (no generated input: one fixture, one spawned build, one spawned server). k.schemes Choice: in the
 // browser, `appearance(ctx)` knows the app's `choice` themes under every deployable kind. One project with a `client`
 // deployable `web`, a `static` one `site` and a `node` one `api`, each page reading `appearance(ctx).theme()` and
-// setting `slate` from a button; each built document is loaded into this DOM with its built script, and the click
-// must make `theme()` `slate` and `<html>` carry `data-k-theme="slate"`.
-import { type ChildProcess, spawn } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+// setting `slate` from a button; each built document runs with its built script in a realm of its own, a child `node`
+// process (appearance-built-child.ts), since this realm holds the test's own kernel packages and the bundle's copy here
+// would be E1765 (k.realm One copy). The click must make `theme()` `slate` and `<html>` carry `data-k-theme="slate"`.
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { fixedTime } from "@keel/tooling/test-time";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type Tree, cleanup, keel, materialize } from "../conformance/compat-support.ts";
 
 const SLOW = fixedTime(300_000);
+const CHILD = join(dirname(fileURLToPath(import.meta.url)), "appearance-built-child.ts");
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SECRET = "appearance-built-secret-of-32-bytes-or-more";
 
 const page = (m: string): string =>
@@ -93,49 +96,41 @@ const files = (root: string): string[] =>
     return statSync(p).isDirectory() ? files(p) : [p];
   });
 
-/** Put `html` into this DOM and run the built script its `<script type="module" src>` names, found under `out`. */
-async function load(html: string, out: string): Promise<void> {
-  document.cookie = "keel-theme=; Path=/; Max-Age=0";
-  const root = document.documentElement;
-  for (const a of [...root.attributes]) root.removeAttribute(a.name);
-  const src = /<script type="module"[^>]*src="([^"]+)"/.exec(html)?.[1];
+/**
+ * Run the document `htmlFile` with the built script its `<script type="module" src>` names, found under `out`, at `url` in
+ * the child's realm; click `<m>.pick` there.
+ */
+function pick(htmlFile: string, out: string, url: string, m: string): void {
+  const src = /<script type="module"[^>]*src="([^"]+)"/.exec(readFileSync(htmlFile, "utf8"))?.[1];
   expect(src, "a module script").toBeDefined();
   const name = (src ?? "").split("?")[0]?.split("/").pop() ?? "";
   const file = files(out).find((f) => f.endsWith(`/${name}`) && f.endsWith(".js"));
   expect(file, `${name} under ${out}`).toBeDefined();
-  root.innerHTML = html
-    .replace(/^[\s\S]*?<html[^>]*>/, "")
-    .replace(/<\/html>[\s\S]*$/, "")
-    .replace(/<script[\s\S]*?<\/script>/g, "");
-  // The built script holds no import or export (one chunk), so it runs as a module body would, top-level await included.
-  const AsyncFunction: new (body: string) => () => Promise<void> = Object.getPrototypeOf(async () => {}).constructor;
-  await new AsyncFunction(`"use strict";\n${readFileSync(file ?? "", "utf8")}`)();
-}
-
-async function pick(m: string): Promise<void> {
-  const text = (): string => document.getElementById(`${m}.theme`)?.textContent ?? "";
-  expect(text()).toBe("default");
-  document.getElementById(`${m}.pick`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 0));
-  expect(document.documentElement.getAttribute("data-k-theme")).toBe("slate");
-  expect(text()).toBe("slate");
+  const child = spawnSync(process.execPath, [CHILD, htmlFile, file ?? "", url, m], {
+    cwd: REPO,
+    encoding: "utf8",
+    timeout: fixedTime(60_000),
+  });
+  expect(child.status, child.stderr).toBe(0);
+  const line = child.stdout.split("\n").find((l) => l.startsWith("APPEARANCE "));
+  expect(line, child.stdout + child.stderr).toBeDefined();
+  const seen: unknown = JSON.parse(String(line).slice("APPEARANCE ".length));
+  expect(seen).toEqual({ before: "default", after: "slate", attr: "slate" });
 }
 
 test(
   "a client deployable's appearance(ctx) knows its themes: theme() is default, set slate makes it slate",
-  async () => {
-    await load(readFileSync(join(dir, "dist", "web", "index.html"), "utf8"), join(dir, "dist", "web"));
-    await pick("w");
+  () => {
+    pick(join(dir, "dist", "web", "index.html"), join(dir, "dist", "web"), "http://localhost/", "w");
   },
   SLOW,
 );
 
 test(
   "a static deployable's appearance(ctx) knows its themes in the browser",
-  async () => {
+  () => {
     const doc = files(join(dir, "dist", "site")).find((f) => /[/\\]s(?:[/\\]index)?\.html$/.test(f)) ?? "";
-    await load(readFileSync(doc, "utf8"), join(dir, "dist", "site"));
-    await pick("s");
+    pick(doc, join(dir, "dist", "site"), "http://localhost/s", "s");
   },
   SLOW,
 );
@@ -143,8 +138,9 @@ test(
 test(
   "a node deployable's appearance(ctx) knows its themes in the browser after resume",
   async () => {
-    await load(await fetchText(`${origin}/a`), join(dir, "dist", "api"));
-    await pick("a");
+    const doc = join(dir, "a.html");
+    writeFileSync(doc, await fetchText(`${origin}/a`));
+    pick(doc, join(dir, "dist", "api"), `${origin}/a`, "a");
   },
   SLOW,
 );

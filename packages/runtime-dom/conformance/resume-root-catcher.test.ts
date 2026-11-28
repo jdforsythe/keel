@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "After `resume`, an island whose handler throws reports one `keel.unexpected` with that element's id as `data.at` to an observer and renders the root fallback, holding only `keel.unexpected`, in place of the island; the page's other islands keep handling events; under `mount` the same throw reports the same error."
+// Spec: k.fallbacks, clause "After `resume`, an island whose handler throws reports one `keel.unexpected` with that element's id as `data.at` to an observer and renders the root fallback, holding only `keel.unexpected`, in place of the island; the page's other islands keep handling events; under `mount` the same throw reports the same error."
 // Seed 1337
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
 import { signal } from "@keel/reactive";
@@ -51,7 +51,7 @@ const errors = (events: CtxEvent[]) => events.filter((e) => e.kind === "error");
 function observed() {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   return { ctx, events };
@@ -63,7 +63,7 @@ function first(events: CtxEvent[]) {
   return e.error;
 }
 
-describe("k.errors: after resume, an island whose handler throws reports one keel.unexpected with that element's id as data.at and renders the root fallback in place of the island", () => {
+describe("k.fallbacks: after resume, an island whose handler throws reports one keel.unexpected with that element's id as data.at and renders the root fallback in place of the island", () => {
   it("after resume, a throwing handler reports exactly one keel.unexpected with data.at the element id, renders pre[data-k-error] in place of the island, and other islands keep handling events", async () => {
     document.body.innerHTML = A_HTML + B_HTML + KSTATE(["A", "B"]);
     const { ctx, events } = observed();

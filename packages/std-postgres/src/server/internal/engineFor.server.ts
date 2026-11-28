@@ -43,16 +43,21 @@ const tracked = (open: Open, engine: Engine): Engine => {
   };
 };
 
-/** Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. */
-function evict(): void {
+/**
+ * Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. The
+ * folder that needed the room opens once they have closed, and fails if a close fails.
+ */
+function evict(): Promise<unknown> {
   const folders = [...engines.entries()].filter(([u]) => u.startsWith("pglite:"));
-  if (folders.length < OPEN_FOLDERS) return;
+  if (folders.length < OPEN_FOLDERS) return Promise.resolve();
   folders.sort((a, b) => a[1].used - b[1].used);
+  const closing: Promise<void>[] = [];
   for (const [u, o] of folders.slice(0, folders.length - OPEN_FOLDERS + 1)) {
     if (o.busy > 0) continue;
     engines.delete(u);
-    void o.close();
+    closing.push(o.close());
   }
+  return Promise.all(closing);
 }
 
 /**
@@ -67,7 +72,8 @@ export function engineFor(value: string | undefined): Promise<Engine> {
     found.used = ++clock;
     return found.engine;
   }
-  if (scheme === "pglite") evict();
+  // The room is made before this folder is listed, so the folders open before it are the ones that close.
+  const room = scheme === "pglite" ? evict() : Promise.resolve();
   let closer: (() => Promise<void>) | undefined;
   let settle = (): void => undefined;
   const settled = new Promise<void>((resolve) => {
@@ -76,7 +82,7 @@ export function engineFor(value: string | undefined): Promise<Engine> {
   const make = async (): Promise<Engine> => {
     try {
       if (scheme !== "pglite") return tracked(open, pgEngine(url));
-      const { PGlite } = await import("@electric-sql/pglite");
+      const [, { PGlite }] = await Promise.all([room, import("@electric-sql/pglite")]);
       const db = await PGlite.create({ dataDir: url.slice("pglite:".length), ...(await pgliteModules()) });
       closer = () => db.close();
       return tracked(open, await pgliteEngine(db));

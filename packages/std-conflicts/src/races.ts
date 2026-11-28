@@ -17,9 +17,16 @@ import { withFactory } from "./internal/withFactory.ts";
  */
 export function races(snapshot: Snapshot<unknown>, stores: StoresFactory): RaceReport {
   return withFactory(stores, (made) => {
-    const st = made.stores.find(
-      (x) => x.schema.parse(snapshot.state).ok && snapshot.log.every((e) => x.payloads.has(e.name)),
-    );
+    const holds = (x: (typeof made.stores)[number]): boolean => {
+      const parsed = x.schema.parse(snapshot.state);
+      if (!parsed.ok)
+        switch (parsed.error.code) {
+          case "schema.invalid":
+            return false;
+        }
+      return snapshot.log.every((e) => x.payloads.has(e.name));
+    };
+    const st = made.stores.find(holds);
     if (st === undefined)
       return defect("std.conflicts: no store of the factory holds this snapshot", {
         data: { stores: made.stores.length },

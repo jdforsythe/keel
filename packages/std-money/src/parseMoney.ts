@@ -67,6 +67,6 @@ export function parseMoney(text: string, currency: Currency, locale: Locale): Re
   const magnitude = Number(`${whole}${fraction.padEnd(decimals, "0")}`);
   const amount = negative && magnitude !== 0 ? -magnitude : magnitude;
   const money = Money.parse({ amount, currency });
-  if (!money.ok) return err(Overflow.make({ amount }, "the amount is outside the amount bounds"));
+  if (!money.ok) return err(Overflow.causedBy(money.error, { amount }, "the amount is outside the amount bounds"));
   return ok(money.value);
 }

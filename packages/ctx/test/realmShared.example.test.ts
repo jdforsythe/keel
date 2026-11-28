@@ -11,7 +11,7 @@ test("an observer registered through a second copy hears the ctx's net change an
   const copy = await import("../src/index.ts");
   expect(copy.createCtx).not.toBe(createCtx);
   const heard: CtxEvent[] = [];
-  const stop = copy.observe(ctx, (e) => void heard.push(e));
+  const stop = copy.observe(ctx, "*", (e) => void heard.push(e));
   ctx.net.setOnline(false);
   ctx.net.setOnline(true);
   stop();

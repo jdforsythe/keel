@@ -15,5 +15,9 @@ export function plainDateOf(i: Instant, zone: TimeZone): PlainDate {
   let d = i.slice(0, 10);
   for (const c of [iso(t - 864e5), iso(t + 864e5)]) if (c.slice(-19, -14) === md) d = c.slice(0, -14);
   const r = PlainDate.parse(d);
-  return r.ok ? r.value : plainDateOf(i, UTC);
+  if (r.ok) return r.value;
+  switch (r.error.code) {
+    case "schema.invalid":
+      return plainDateOf(i, UTC);
+  }
 }

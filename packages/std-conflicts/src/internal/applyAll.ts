@@ -18,13 +18,18 @@ export function applyAll(
   state: unknown,
   entries: readonly LogEntry[],
 ): { readonly state: unknown; readonly text: string } | "threw" | undefined {
-  if (!st.restore({ state, log: [], initial: state }).ok) return undefined;
+  const restored = st.restore({ state, log: [], initial: state });
+  if (!restored.ok)
+    switch (restored.error.code) {
+      case "schema.invalid":
+        return undefined;
+    }
   for (const e of entries) {
     const t = txs.get(e.name);
     const payload = st.payloads.get(e.name)?.parse(e.payload);
     if (t === undefined || payload === undefined || !payload.ok) return undefined;
     const applied = attempt(
-      () => tx(t, payload.value).ok,
+      () => tx(t, payload.value),
       (x) =>
         x instanceof TypeError || x instanceof RangeError
           ? Threw.make({})
@@ -32,8 +37,8 @@ export function applyAll(
             ? Raised.make({})
             : undefined,
     );
+    // A refused entry is its transaction's own failure, as is a raised TypeError or RangeError: no state.
     if (!applied.ok) return applied.error.code === "conflicts.raised" ? "threw" : undefined;
-    if (!applied.value) return undefined;
   }
   const next = st.snapshot().state;
   return { state: next, text: canonical(next) };

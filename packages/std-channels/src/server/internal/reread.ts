@@ -16,7 +16,11 @@ export async function reread(
     if (raw === undefined) return false;
     if (raw === null) continue;
     const snapshot = s.json.parseJson(raw);
-    if (!snapshot.ok) return false;
+    if (!snapshot.ok)
+      switch (snapshot.error.code) {
+        case "schema.invalid":
+          return false;
+      }
     if (!st.restore(snapshot.value).ok) return false;
   }
   return true;

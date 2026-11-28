@@ -38,7 +38,7 @@ export default function AppShell(props: Infer<typeof Props> & { readonly childre
     origin === undefined
       ? (): LiveStatus => "connecting"
       : live(ctx, origin, boardChannel, {}, { read: (c) => todosApi.lists({}, c), hydrate });
-  if (origin !== undefined) void drain(ctx, boardOutbox, { owner: "" });
+  if (origin !== undefined) drain(ctx, boardOutbox, { owner: "" });
   const empty = computed(() => !view.get("canUndo"));
   const undo = (): Promise<void> => todosApi.undo({}, ctx).then(() => reread(ctx));
   return (

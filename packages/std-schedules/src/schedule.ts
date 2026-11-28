@@ -39,8 +39,13 @@ export function schedule<T extends JobTable>(
         code: "E2554",
         data: { schedule: id, job: String(e.job).slice(0, 40) },
       });
-    if (!target.input.parse(e.input).ok)
-      defect("a schedule entry's input is refused by its job", { code: "E2554", data: { schedule: id, job: e.job } });
+    const input = target.input.parse(e.input);
+    if (!input.ok)
+      defect("a schedule entry's input is refused by its job", {
+        code: "E2554",
+        data: { schedule: id, job: e.job },
+        cause: input.error,
+      });
     plan.push({ id, cron, zone, job: e.job, input: e.input, once: e.missed !== "skip" });
   }
   const module = Object.keys(table)[0]?.split(".")[0] ?? "";

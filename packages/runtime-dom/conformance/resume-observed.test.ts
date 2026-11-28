@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Spec: k.runtime, clause "An observer on the resume ctx gets the served `nav`, an `input` for a field typed before load, then each queued event, once."
 // Seed 1337
-// ASSUMPTION: resume(root, components, { ctx }); observe(ctx, fn) registered before resume still gets nav first (k.ctx).
+// ASSUMPTION: resume(root, components, { ctx }); observe(ctx, "*", fn) registered before resume still gets nav first (k.ctx).
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
 import { clone, on, resume, template } from "@keel/runtime-dom/ops";
 import { describe, expect, it } from "vitest";
@@ -42,7 +42,7 @@ const setup = (state: string) => {
   if (!(input instanceof HTMLInputElement) || btn === null) throw new Error("fixture: missing controls");
   const ctx = createCtx({ seed: 1, mode: "sim" });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   return { host, input, btn, ctx, events };

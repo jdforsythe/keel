@@ -170,7 +170,11 @@ async function poolEnded(pool: PgPool): Promise<boolean> {
         : undefined;
     },
   );
-  return ended.ok;
+  if (ended.ok) return true;
+  switch (ended.error.code) {
+    case "db.failed":
+      return false;
+  }
 }
 
 /**
@@ -208,7 +212,12 @@ async function inTx(pool: PgPool, fn: (c: PgClient) => Promise<boolean>): Promis
             : undefined;
         },
       );
-      c.release(!rolled.ok);
+      if (rolled.ok) c.release(false);
+      else
+        switch (rolled.error.code) {
+          case "db.failed":
+            c.release(true);
+        }
     }
   }
 }

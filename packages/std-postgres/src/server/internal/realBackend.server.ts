@@ -12,7 +12,7 @@ import { reloadTypes } from "./reloadTypes.server.ts";
 import { schemeOf } from "./schemeOf.server.ts";
 
 /** The URL and capability pairs whose migrations this process has applied or found applied. */
-const migrated = new Map<string, Promise<void>>();
+const migrated = new Map<string, { readonly done: Promise<void> }>();
 
 /**
  * The real (and shell) side's backend: the URL (`postgresUrl`), read at the first query on the ctx, picks the engine;
@@ -41,21 +41,22 @@ export function realBackend(name: string, files: () => readonly Migration[]): Ba
       urlOf();
       const engine = await engineFor(url);
       const key = `${url ?? ""}\u0000${name}`;
-      let done = migrated.get(key);
-      if (done === undefined) {
-        const running: Promise<void> = forgetting(
+      // Each pass is its own entry, so a failed one forgets only itself.
+      const start = (): { readonly done: Promise<void> } => {
+        const pass: { done: Promise<void> } = { done: Promise.resolve() };
+        pass.done = forgetting(
           () =>
             migrate(engine, name, files(), async () => {}).then(async (ran) => {
               if (ran) await reloadTypes(engine);
             }),
           () => {
-            if (migrated.get(key) === running) migrated.delete(key);
+            if (migrated.get(key) === pass) migrated.delete(key);
           },
         );
-        done = running;
-        migrated.set(key, running);
-      }
-      await done;
+        migrated.set(key, pass);
+        return pass;
+      };
+      await (migrated.get(key) ?? start()).done;
       return engine;
     },
   };

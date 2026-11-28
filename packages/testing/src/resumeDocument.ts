@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, createCtx } from "@keel/ctx";
 import { holdOn } from "@keel/ctx/internal";
 import { scope } from "@keel/reactive";

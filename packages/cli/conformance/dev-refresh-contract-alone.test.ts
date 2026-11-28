@@ -130,7 +130,7 @@ beforeAll(async () => {
   const port = await freePort();
   apiChild = spawn(process.execPath, [BIN, "dev", "--port", String(port)], {
     cwd: house.dir,
-    env: childEnv({}),
+    env: childEnv({ AUTH_FIXTURE: "dev" }), // the household app's own `dev` script sets it; its identity module needs it at start
     detached: true,
     stdio: "ignore",
   });

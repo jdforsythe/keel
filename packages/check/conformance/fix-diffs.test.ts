@@ -5,6 +5,8 @@
 // RFC 0219: E1730 carries one (k.guards Test files); its exact result is asserted in testing-E1730-identity-mount.test.ts.
 // RFC 0231: E1016 carries one (k.boundary Ambient types; its fix deletes the reference line); E1015 carries none.
 // RFC 0225: E1013 carries one (k.bundle Aliases); its exact diff is asserted in bundle-E1013-aliased-import.test.ts.
+// RFC 0245: E1209 carries none (a `task` on a server has three remedies, which is the author's choice).
+// RFC 0245: E1456 carries one (k.floating Forms; its fix puts `await` in an `async` body); E1453 carries none.
 // RFC 0204: E1165 carries one (its fix removes the `deps` entry).
 // RFC 0249: E1816 and E1817 carry one (k.themes Fixes; their exact results are asserted in theme-fixes.test.ts; E1817's re-check is given the tokens the patched `tokens.ts` evaluates to); E1818 carries none (k.themes Check-time entries: fix: none).
 // RFC 0243: E1810 carries one (k.looks Fix; its exact result is asserted in library-looks-e1810.test.ts; the re-check is given the tokens the patched `tokens.ts` evaluates to, k.looks In an app); E1811, E1812, E1813, E1814 and E1815 carry none.
@@ -276,6 +278,7 @@ const FIXED: FixedCase[] = [
   },
   { name: "E1107", code: "E1107", ...fixtureOf("E1107") },
   { name: "E1406", code: "E1406", ...fixtureOf("E1406") },
+  { name: "E1456 (`await` inserted in an async body)", code: "E1456", ...fixtureOf("E1456") },
   {
     name: "E1759",
     code: "E1759",
@@ -345,6 +348,7 @@ const FIX = [
   "E1451",
   "E1452",
   "E1455",
+  "E1456",
   "E1601",
   "E1652",
   "E1653",
@@ -364,6 +368,7 @@ const FIX = [
   "E1515",
 ];
 const NO_FIX = [
+  "E1209", // k.task Where it runs: the remedy (await the work, enqueue a job, use a runner) is a design choice
   "E1000", // a syntax error has no unique repair
   "E1001", // the key field is a choice of the author
   "E1002", // the safe replacement depends on intent (text vs. markup)
@@ -391,6 +396,7 @@ const NO_FIX = [
   "E1252", // the JSX or ctx replacement is the author's
   "E1256", // k.shared Rules: no fix; where the per-request state lives is the author's choice
   "E1302", // moving the effect out of the transaction is a design change
+  "E1259", // what the component renders is the author's choice
   "E1303", // removing the field or the reveal call is a design change
   "E1304", // k.store Rules: the fix is a hint (create the store with the data as `initial`, or move the call to a handler), a design change
   "E1402", // the content of the missing Case is the author's

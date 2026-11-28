@@ -1,15 +1,15 @@
 ---
 name: keel-errors
-description: "Keel failures: err and s.error, attempt(fn, expect), defect, retry, rollback with a flag, wrapping a throwing SDK, what an expect may claim and carry, keelError; E1451, E1452, E1453, E1455, E1457, E1458, E1459, E1460, E1461"
+description: "Keel failures: err and s.error, attempt(fn, expect), defect, retry, rollback with a flag, wrapping a throwing SDK, what an expect may claim and carry, keelError, unread Results, floating promises; E1451, E1452, E1453, E1455, E1456, E1457, E1458, E1459, E1460, E1461"
 ---
 
 # Failures in Keel
 
-Exact rules: `keel docs k.attempt`, `k.expect`, `k.errors`, `k.defects`. Each code's shape to write: `keel explain <code>`.
+Rules: `keel docs k.attempt`, `k.expect`, `k.errors`, `k.defects`. A code's shape: `keel explain <code>`.
 
-**Two kinds.** A failure a caller can act on (retry, take another path, tell a person) is a value: declare it with `s.error(code, data)`, return `err(X.make(data))` in a `Result`. Anything thrown is unexpected; a bug is `defect('literal text', { code?, data, cause })`. A kernel code an author returns is `keelError.denied.make({})`, `.notFound`, `.conflict`, `.unreachable`, `.busy`, or `keelError.fields.make({ 'address.city': 'Taken' })`; a `KeelError` is never an object literal (E1458). `ok` never takes a `Result` (E1459): return the inner one.
+**Two kinds.** A failure a caller can act on (retry, another path, tell a person) is a value: declare `s.error(code, data)`, return `err(X.make(data))` in a `Result`. A throw is unexpected; a bug is `defect('literal text', { code?, data, cause })`. A returned kernel code is `keelError.denied.make({})`, `.notFound`, `.conflict`, `.unreachable`, `.busy`, or `keelError.fields.make({ 'address.city': 'Taken' })`; a `KeelError` is never an object literal (E1458). `ok` never takes a `Result` (E1459): return the inner one.
 
-**One catch.** `attempt(fn, expect)` runs `fn`: a value is `ok`, a returned `Result` is its own, a defect passes through, and any other throw goes to `expect`, whose `KeelError` is the `err`; `undefined` throws it on. Write the `expect` in the call (or name a function of the project). It claims only where a test of its parameter (`x instanceof C`, `x.code === '23505'`, a boolean predicate, `S.parse(x).ok`) selects: a `?:` or `if` branch, after `if (!t) return undefined`, a `case` of `switch (x.code)`; its return type holds `undefined` (E1452). Each field of the error it returns has a closed type (a number, a boolean, a literal union) however the value got there: open `string` is E1460, so carry a code, never text. A `make` message is a literal (E1460). Code that runs code it does not own and must outlive any throw is a library's `supervise` (E1461 in app code).
+**One catch.** `attempt(fn, expect)` runs `fn`: a value is `ok`, a returned `Result` is its own, a defect passes through, and any other throw goes to `expect`, whose `KeelError` is the `err`; `undefined` throws it on. Write `expect` in the call or name a project function. It claims only where a test of its parameter (`x instanceof C`, `x.code === '23505'`, a boolean predicate, `S.parse(x).ok`) selects: a `?:` or `if` branch, after `if (!t) return undefined`, a `case` of `switch (x.code)`; its return type holds `undefined` (E1452). Each field of the error it returns has a closed type (a number, a boolean, a literal union): open `string` is E1460, so carry a code, never text. A `make` message is a literal (E1460). Running code it does not own and outliving any throw is a library's `supervise` (E1461 in app code).
 
 **Retry, roll back, wrap an SDK.**
 ```ts
@@ -55,6 +55,8 @@ export const charge = (sdk: { charge(cents: number): Promise<string> }, cents: n
     (x) => (x instanceof Error && x.name === 'CardError' ? CardDeclined.make({ reason: reasonOf(x) }) : undefined),
   )
 ```
-The retry's `err` is the call's own `Result`, typed and retried. The rollback is `try`/`finally` with a flag: the thrown value goes on as itself. The SDK's message, which may name the buyer, has nowhere to go: the data is a closed enum.
+The retry's `err` is typed and retried; the rollback's `try`/`finally` lets the throw go on as itself; the SDK's text, which may name the buyer, has nowhere to go: the data is a closed enum.
 
-**Other weekly shapes.** JSON: `const r = Prefs.parseJson(text)`, never a bare `JSON.parse` (E1457); `URL.parse(text)` for an address. A validation failure: `const r = Draft.parse(input); if (!r.ok) return r`. A row that must exist: `row ?? defect('no row', { data: { id } })`. A function that throws today: return `Result<T, E>` if a caller can act, each caller returns it on or reads `r.error` (E1453), else `defect`.
+**Read the failure.** `if (!r.ok) return` drops `r.error` (E1453): return `r`, read `r.error` or pass `r` on. A promise is awaited, returned or owned by `task(ctx, work)` (E1456); a handler returns its promise or `Result`, failing to the Boundary.
+
+**Other shapes.** JSON: `const r = Prefs.parseJson(text)`, never a bare `JSON.parse` (E1457); `URL.parse(text)` for an address. A validation failure: `const r = Draft.parse(input); if (!r.ok) return r`. A row that must exist: `row ?? defect('no row', { data: { id } })`. A function that throws today: return `Result<T, E>` if a caller can act, else `defect`.

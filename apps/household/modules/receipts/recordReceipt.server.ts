@@ -18,7 +18,14 @@ export const recordReceipt = action(
   async (input, { params }, ctx) => {
     const money = parseMoney(input.amount, input.currency, params.locale);
     const text = await ReceiptsText.load(params.locale);
-    if (!money.ok) return err(keelError.fields.make({ amount: text.amountFormat }));
+    if (!money.ok)
+      switch (money.error.code) {
+        case "money.unreadable":
+        case "money.tooManyDecimals":
+        case "money.currencyMismatch":
+        case "money.overflow":
+          return err(keelError.fields.make({ amount: text.amountFormat }));
+      }
     const amount = money.value.amount;
     const id = ctx.random.id("Receipt");
     const saved = await receiptsDb(ctx).transaction(async (t) => {

@@ -39,6 +39,8 @@ const WATCHDOG = fileURLToPath(new URL("./watchdog.ts", import.meta.url));
 const NODE_FETCH = new URL("./node-fetch.mjs", import.meta.url).href;
 const NODE_FETCH_SETUP = fileURLToPath(new URL("./node-fetch-setup.ts", import.meta.url));
 const TEST_TMP_SETUP = fileURLToPath(new URL("./test-tmp-setup.ts", import.meta.url));
+/** `@keel/ctx/sim` evaluated before each test file (k.sim Entry). */
+export const SIM_SETUP = fileURLToPath(new URL("./sim-setup.ts", import.meta.url));
 const TEST_ENV_SETUP = fileURLToPath(new URL("./test-env-setup.ts", import.meta.url));
 const TEST_TMP_GLOBAL = fileURLToPath(new URL("./test-tmp-global.ts", import.meta.url));
 
@@ -94,7 +96,11 @@ async function compilerPlugin(): Promise<ReturnType<typeof import("../packages/c
   return keel();
 }
 
-export function keelConfig(config: ViteUserConfig = {}): ViteUserConfig {
+/**
+ * `options.sim` (default true) evaluates `@keel/ctx/sim` before each test file, as `keel test` does in an app; a config
+ * whose own projects decide which files get it passes `false` and names `SIM_SETUP` in those projects.
+ */
+export function keelConfig(config: ViteUserConfig = {}, options: { readonly sim?: boolean } = {}): ViteUserConfig {
   const test = config.test ?? {};
   const workers = test.maxWorkers ?? workersFromEnv();
   const own = test.setupFiles ?? [];
@@ -128,6 +134,7 @@ export function keelConfig(config: ViteUserConfig = {}): ViteUserConfig {
         NODE_FETCH_SETUP,
         TEST_TMP_SETUP,
         TEST_ENV_SETUP,
+        ...(options.sim === false ? [] : [SIM_SETUP]),
         ...(typeof own === "string" ? [own] : own),
         ...keelTest.setup,
       ],

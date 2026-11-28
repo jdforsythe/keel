@@ -1,5 +1,5 @@
 import { type Ctx, observe } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { attempt, defect } from "@keel/schema";
 import type { FlowQueue } from "../FlowQueue.ts";
 import { Cancelled } from "./Cancelled.schema.ts";
 import type { Planned } from "./Planned.ts";
@@ -25,8 +25,8 @@ export async function runFlows(
     dirty = true;
     nap.abort();
   };
-  const stop = observe(ctx, (e) => {
-    if (e.kind === "save" && ids.has(e.store)) poke();
+  const stop = observe(ctx, ["save"], (e) => {
+    if (ids.has(e.store)) poke();
   });
   signal.addEventListener("abort", poke, { once: true });
   let sent = new Set<string>();
@@ -42,7 +42,11 @@ export async function runFlows(
           if (signal.aborted) return;
           if (!sent.has(p.key)) {
             const r = await queue.enqueue(ctx, p.job, p.input, { key: p.key, delayMs: p.delayMs });
-            if (!r.ok) continue;
+            if (!r.ok) {
+              // An input the job refuses leaves the instance unplanned this round.
+              if (r.error.code === "keel.fields") continue;
+              defect("std.workflows: enqueue failed", { cause: r.error });
+            }
           }
           now.add(p.key);
         }
@@ -57,7 +61,11 @@ export async function runFlows(
         (x) => (x === wake.signal.reason ? Cancelled.make({}) : undefined),
       );
       // A poke cancels the nap: the loop looks again at once, as it does when the nap ends.
-      if (!napped.ok) continue;
+      if (!napped.ok)
+        switch (napped.error.code) {
+          case "workflows.cancelled":
+            continue;
+        }
     }
   } finally {
     stop();

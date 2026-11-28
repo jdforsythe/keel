@@ -1,9 +1,9 @@
 import type { Ctx } from "@keel/ctx";
-import { attempt } from "@keel/schema";
+import { task } from "@keel/reactive";
 import type { OutboxResult } from "../OutboxResult.ts";
 import type { Config } from "./Config.ts";
-import { Failed } from "./Failed.schema.ts";
 import { apply } from "./apply.ts";
+import { clockWait } from "./clockWait.ts";
 import { fault } from "./fault.ts";
 import { field } from "./field.ts";
 import { flowOf } from "./flowOf.ts";
@@ -39,11 +39,31 @@ export function flush(ctx: Ctx, c: Config, key = ""): Promise<OutboxResult<unkno
   const f = flowOf(c, ctx);
   f.ended = false;
   const done = new Promise<OutboxResult<unknown>>((go) => f.waits.set(key, go));
-  void loop(ctx, c);
+  run(ctx, c);
   return done;
 }
 
-async function loop(ctx: Ctx, c: Config): Promise<void> {
+/**
+ * Starts the loop as a task of the outbox's own scope (k.reactive Tasks): the loop belongs to the outbox, not to the
+ * handler that sent; it settles every waiter before a throw, which the task reports to `ctx`. With the outbox's scope
+ * gone the loop does not start, and each waiter settles as the loop's end would settle it.
+ */
+function run(ctx: Ctx, c: Config): void {
+  const root = c.root;
+  if (root !== undefined && c.live) {
+    root.run(() => task(ctx, (signal) => loop(ctx, c, signal)));
+    return;
+  }
+  const f = flowOf(c, ctx);
+  if (f.busy) return;
+  for (const [k, go] of f.waits)
+    go(entryState(c, k) === "failed" ? { state: "failed", error: fault(c, "offline.owner") } : { state: "queued" });
+  f.waits.clear();
+}
+
+const entryState = (c: Config, key: string) => c.store.get("entries").find((x) => x.key === key)?.state;
+
+async function loop(ctx: Ctx, c: Config, signal: AbortSignal): Promise<void> {
   const f = flowOf(c, ctx);
   if (f.busy) return;
   f.busy = true;
@@ -62,8 +82,12 @@ async function loop(ctx: Ctx, c: Config): Promise<void> {
     apply(c.settle, payload);
     answer = out;
     const written = await persist(ctx, c);
-    if (!written.ok) lost = true;
-    return written.ok;
+    if (written.ok) return true;
+    switch (written.error.code) {
+      case "offline.failed":
+        lost = true;
+        return false;
+    }
   };
   const stateOf = (key: string) => c.store.get("entries").find((x) => x.key === key)?.state;
   let key = "";
@@ -72,7 +96,7 @@ async function loop(ctx: Ctx, c: Config): Promise<void> {
     for (;;) {
       const who = f.owner;
       const e = c.store.get("entries").find((x) => x.state === "queued" && x.owner === who && f.held.has(x.key));
-      if (!c.live || f.ended || !ctx.net.online() || e === undefined || f.paused) break;
+      if (!c.live || f.ended || signal.aborted || !ctx.net.online() || e === undefined || f.paused) break;
       // An entry whose own write to `ctx.storage` has not settled: wait for it, then look again (it may be `failed`).
       const writing = c.writes.get(e.key);
       if (writing !== undefined) {
@@ -115,11 +139,18 @@ async function loop(ctx: Ctx, c: Config): Promise<void> {
         if (ctx.net.online() && !f.ended) {
           const timer = new AbortController();
           f.timer = timer;
-          const waiting = ctx.clock.after(f.delay, timer.signal);
-          void attempt(
-            () => waiting,
-            (x) => (x === timer.signal.reason ? Failed.make({}) : undefined),
-          ).then((waited) => (waited.ok ? loop(ctx, c) : undefined));
+          const wait = f.delay;
+          // The retry is the outbox's task too: the wait ends at the delay, or at a new flush's abort of `timer`, which
+          // is `offline.failed` and ends it quietly; a clock that throws fails the task, unless that value was
+          // reported already (`clockWait`), which ends it quietly too.
+          c.root?.run(() =>
+            task(ctx, async (again) => {
+              again.addEventListener("abort", () => timer.abort());
+              const waited = await clockWait(ctx, c, wait, timer.signal);
+              if (!waited.ok && waited.error.code === "offline.failed") return;
+              await loop(ctx, c, again);
+            }),
+          );
         }
         f.delay = Math.min(f.delay * 2, 60_000);
         break;

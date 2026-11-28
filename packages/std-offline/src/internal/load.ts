@@ -26,8 +26,19 @@ export function load(ctx: Ctx, c: Config): Promise<void> {
 
 async function read(ctx: Ctx, c: Config): Promise<void> {
   const raw = await supervise(ctx, "offline.storage", () => ctx.storage.get(`keel.outbox.${c.id}`), Failed.make({}));
-  const json = raw.ok && raw.value !== null ? s.json.parseJson(raw.value) : undefined;
-  const list = json?.ok ? field(json.value, "entries") : undefined;
+  if (!raw.ok)
+    switch (raw.error.code) {
+      case "offline.failed":
+        return;
+    }
+  if (raw.value === null) return;
+  const json = s.json.parseJson(raw.value);
+  if (!json.ok)
+    switch (json.error.code) {
+      case "schema.invalid":
+        return;
+    }
+  const list = field(json.value, "entries");
   let moved = false;
   for (const x of Array.isArray(list) ? list : []) {
     // The stored entry without its `origin`, which is never read: a value of it marks the entry foreign.
@@ -36,7 +47,11 @@ async function read(ctx: Ctx, c: Config): Promise<void> {
     const parsed = OutboxEntry.parse(
       foreign ? { ...rest, owner: "", state: "failed", error: fault(c, "offline.owner") } : rest,
     );
-    if (!parsed.ok) continue;
+    if (!parsed.ok)
+      switch (parsed.error.code) {
+        case "schema.invalid":
+          continue;
+      }
     const e = parsed.value;
     const entries = c.store.get("entries");
     // Another ctx's entry has this key: left out here, and kept in this ctx's storage by its writes.

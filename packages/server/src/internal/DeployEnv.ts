@@ -34,7 +34,7 @@ const AllowOrigins = s.format("keel.allowOrigins", s.string({ min: 1 }), {
   gen: { from: s.string({ min: 1 }), map: (host) => `https://${host}` },
 });
 
-/** An http(s) origin (`KEEL_ORIGIN`, k.deploy Refusals at start): scheme, host and port, no path. */
+/** An http(s) origin (`KEEL_ORIGIN`, k.process Refusals at start): scheme, host and port, no path. */
 const Origin = s.format("keel.origin", s.string({ min: 1 }), {
   check: (v) => originOf(v) !== undefined,
   gen: { from: s.string({ min: 1 }), map: (host) => `https://${host}` },

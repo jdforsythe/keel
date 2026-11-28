@@ -28,7 +28,13 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     };
     const started = storage.watch((report) => {
       if (report.kind === "committed") {
-        remoteSaves(ctx, hub, report.keys);
+        // Supervised (k.supervise): a sink that throws is reported once, and the hub holds the delivery.
+        hub.delivering = supervise(
+          ctx,
+          "channels.storage",
+          () => remoteSaves(ctx, hub, report.keys),
+          Rejected.make({}),
+        );
         return;
       }
       if (hub.watch === made) hub.watch = undefined;
@@ -39,6 +45,8 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     made.ready = supervise(ctx, "channels.storage", () => started, Rejected.make({})).then((got) => {
       if (!got.ok) return false;
       made.stop = got.value;
+      // Every holder released it while it was starting: it stops as it starts listening.
+      if (holders.size === 0) got.value();
       return true;
     });
     hub.watch = made;
@@ -50,18 +58,22 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.holders.delete(lost);
     if (mine.holders.size > 0) return;
     if (hub.watch === mine) hub.watch = undefined;
-    void mine.ready.then((ok) => {
-      if (ok && mine.holders.size === 0) mine.stop?.();
-    });
+    // Listening: it stops now; still starting, `ready` stops it once it listens.
+    mine.stop?.();
   };
   const timer = new AbortController();
   const late = attempt(
     () => ctx.clock.after(LISTEN_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
   ).then(() => "late" as const);
-  const won = await Promise.race([mine.ready.then((ok) => (ok ? "on" : "refused")), late]);
+  // The start answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
+  const heard = supervise(ctx, "channels.storage", () => mine.ready, Rejected.make({}));
+  const won = await Promise.race([heard, late]);
   timer.abort();
-  if (won === "on") return release;
+  await late;
+  // Listening: `ready` said so; a refusal (`channels.rejected`) or the bound is not.
+  const listening = won !== "late" && (won.ok ? won.value : won.error.code !== "channels.rejected");
+  if (listening) return release;
   release();
   return undefined;
 }

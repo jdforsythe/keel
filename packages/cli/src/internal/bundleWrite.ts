@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { sign } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

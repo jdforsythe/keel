@@ -1,4 +1,5 @@
 import type { Computed } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import type { Children } from "../types/Children.ts";
 import type { KeyInput } from "./KeyInput.ts";
 import type { PartStyle } from "./PartStyle.ts";
@@ -15,10 +16,10 @@ type Common = PartStyle & {
   /** Focuses the element when it turns from false to true; never at the first render or at resume. */
   readonly focus?: V<boolean>;
   /** Runs on `keydown`; returning true prevents the default. */
-  readonly onKey?: (key: KeyInput) => boolean;
-  readonly onClick?: () => void;
-  readonly onFocus?: () => void;
-  readonly onBlur?: () => void;
+  readonly onKey?: (key: KeyInput) => boolean | Promise<void>;
+  readonly onClick?: Handler;
+  readonly onFocus?: Handler;
+  readonly onBlur?: Handler;
 };
 type Kids = { readonly children?: Children };
 /** Exactly one of `label` (written as `aria-label`) and `labelledBy` (an element id). */
@@ -35,7 +36,7 @@ type Active = { readonly activeDescendant?: V<string> };
 type Dialog = {
   readonly labelledBy: V<string>;
   readonly open: V<boolean>;
-  readonly onDismiss?: () => void;
+  readonly onDismiss?: Handler;
   /** The id of the element focus returns to on close (the trigger); gone, the element focused at open, else `main`. */
   readonly returnFocus?: V<string>;
 };
@@ -63,7 +64,7 @@ export type PartProps =
           readonly expanded: V<boolean>;
           readonly controls: V<string>;
           readonly value?: V<string>;
-          readonly onInput?: (value: string) => void;
+          readonly onInput?: Handler<[string]>;
         }
     >
   | R<
@@ -155,7 +156,7 @@ export type PartProps =
           readonly value: V<number>;
           readonly step?: V<number>;
           readonly valueText?: V<string>;
-          readonly onInput?: (value: number) => void;
+          readonly onInput?: Handler<[number]>;
         }
     >
   | R<"radiogroup", Kids & Named & { readonly required?: V<boolean> }>
@@ -167,7 +168,7 @@ export type PartProps =
           readonly checked: V<boolean>;
           readonly value?: V<string>;
           /** Called when the radio becomes checked. */
-          readonly onChange?: () => void;
+          readonly onChange?: Handler;
         }
     >
   | R<

@@ -69,7 +69,12 @@ export function pgEngine(url: string): Engine {
             () => client.query("rollback"),
             (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
           );
-          client.release(!rolled.ok);
+          if (rolled.ok) client.release(false);
+          else
+            switch (rolled.error.code) {
+              case "keel.unreachable":
+                client.release(true);
+            }
         }
       }
     },

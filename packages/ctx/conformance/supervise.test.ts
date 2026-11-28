@@ -14,7 +14,7 @@ const U = s.error("m.u", s.object({})).make({});
 const sim = () => createCtx({ mode: "sim", seed: SEED });
 const watch = (ctx: ReturnType<typeof sim>): CtxEvent[] => {
   const got: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     got.push(e);
   });
   return got;
@@ -148,7 +148,7 @@ describe("k.supervise: one error event per throw", () => {
 
   it("with an observer that throws, supervise still returns err(T), sync and async", async () => {
     const ctx = sim();
-    observe(ctx, () => {
+    observe(ctx, ["error"], () => {
       throw new Error("observer");
     });
     expect(

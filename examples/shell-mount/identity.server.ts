@@ -21,7 +21,11 @@ function identify(args: { readonly request: Request }): Promise<string> {
     () => decodeURIComponent(pair.slice(COOKIE.length + 1)),
     (x) => (x instanceof URIError ? BadCookie.make({}) : undefined),
   );
-  return Promise.resolve(name.ok ? name.value : "");
+  if (name.ok) return Promise.resolve(name.value);
+  switch (name.error.code) {
+    case "api.badCookie":
+      return Promise.resolve("");
+  }
 }
 
 let joined: { readonly of: RouteTable; readonly table: RouteTable } | undefined;
@@ -42,7 +46,15 @@ async function handle(request: Request, _ctx: unknown, at: { readonly routes: Ro
   if (name === "") return new Response(null, { status: 303, headers: { location: "/signin" } });
   // The `api` deployable serves no page: the pages a sign-in returns to are the `web` deployable's, so they join its table.
   const back = pageHref(joinedTable(at.routes), url.searchParams.get("next") ?? "");
-  const headers = new Headers({ location: back.ok ? back.value : "/" });
+  let location: string;
+  if (back.ok) location = back.value;
+  else
+    switch (back.error.code) {
+      // No `next`, or one naming no page.
+      case "keel.notFound":
+        location = "/";
+    }
+  const headers = new Headers({ location });
   headers.append("set-cookie", `${COOKIE}=${encodeURIComponent(name)}; HttpOnly; SameSite=Lax; Path=/`);
   return new Response(null, { status: 303, headers });
 }

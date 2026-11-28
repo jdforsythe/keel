@@ -85,7 +85,14 @@ async function handle(request: Request, ctx: Ctx): Promise<Response> {
   });
   const res = await remember(url.pathname, await auth.handler(sent), ctx);
   const parsed = AccountsLocale.parse(url.searchParams.get("locale"));
-  const locale = parsed.ok ? parsed.value : "en-US";
+  let locale: AccountsLocale;
+  if (parsed.ok) locale = parsed.value;
+  else
+    switch (parsed.error.code) {
+      // No locale in the search, or one the accounts copy lacks.
+      case "schema.invalid":
+        locale = "en-US";
+    }
   const page = url.pathname === `${mount.path}/sign-up/email` ? "accounts.signup" : "accounts.signin";
   const to = res.ok
     ? accounts.href("accounts.signin", { locale })

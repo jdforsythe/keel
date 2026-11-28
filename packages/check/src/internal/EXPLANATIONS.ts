@@ -524,6 +524,13 @@ const ROWS: readonly Row[] = [
     "k.reactive",
   ],
   [
+    "E1209",
+    "task where no page runs",
+    "A task runs only on a page. A build, keel dev's server side, keel check and a server refuse one. Check follows module evaluation: top level, an IIFE, a constructor, a getter, a default parameter, an import. Fix: await the work, enqueue a job, use a runner, or start it in the client entry or a component.",
+    "task(ctx, () => charge()) in a loader -> await charge()",
+    "k.task",
+  ],
+  [
     "E1251",
     "app code imports a runtime op",
     "Ops are compiler output; app code uses JSX and intrinsics.",
@@ -571,6 +578,13 @@ const ROWS: readonly Row[] = [
     "It claims its parent's server element at resume, so the island re-renders (E1253). E1808 reports base element children.",
     "Card({ icon: Icon() }) -> Card({ icon: () => Icon() })",
     "k.claim",
+  ],
+  [
+    "E1259",
+    "page work in a route level that renders no element",
+    "A level whose component calls effect or task is an island; with no element it has nowhere to carry data-k-island, and its work would never run.",
+    "return null -> return <Text>{label}</Text>",
+    "k.runtime",
   ],
   ["E1301", "calling an undeclared transaction", "", "add it to the component's uses: [addItem]", "k.store"],
   [
@@ -766,10 +780,10 @@ const ROWS: readonly Row[] = [
   ],
   [
     "E1453",
-    "Result discarded as a statement, bare or under void",
-    "",
+    "Result discarded, unread, or returned where it is dropped",
+    "A Result as a statement, unread, its failure unread (if (!r.ok) return), or returned where a callback drops it: return r, read r.error, or pass r on.",
     "\n```ts\nimport { ok, type KeelError, type Result } from '@keel/schema'\ndeclare const save: () => Result<1, KeelError<'m.t', null>>\nexport function f() { const r = save(); if (!r.ok) return r; return ok(r.value) }```",
-    "k.errors",
+    "k.failures",
   ],
   [
     "E1454",
@@ -777,6 +791,13 @@ const ROWS: readonly Row[] = [
     "",
     "'orders.locked' twice -> 'orders.closed' on one",
     "k.errors",
+  ],
+  [
+    "E1456",
+    "a floating promise, or an onError or error observer that reads nothing",
+    "Forms: a promise as a statement (void too) or tested (!, typeof, if), an unread binding or collection, an async callback whose type drops it, a race loser, an onError or 'error' observer ignoring its event. All but the race are early warnings: the run time reports the rejection too.",
+    "save() -> await save()",
+    "k.floating",
   ],
   [
     "E1455",
@@ -1117,9 +1138,9 @@ const ROWS: readonly Row[] = [
   [
     "E1577",
     "an uncaught exception or unhandled rejection in a served process",
-    "Production drains for at most 10 s and exits 1 for a supervisor to restart; dev keeps serving.",
-    "catch the error where it is thrown",
-    "k.leave",
+    "Production serves on after a rejection; after an exception it drains for at most 10 s and exits 1 for a supervisor to restart. Dev keeps serving. A keel command that evaluates app code writes one record per rejection and exits 1.",
+    "await the promise or hand the work to its owner; catch the error where it is thrown",
+    "k.process",
   ],
   [
     "E1578",
@@ -1229,6 +1250,13 @@ const ROWS: readonly Row[] = [
     "k.mount",
   ],
   [
+    "E1594",
+    "an instance marked unhealthy after 100 uncaught rejections",
+    "server.mjs counts rejections nothing awaited since it started. At the 100th it writes this once and /__keel/health answers 503, so an orchestrator replaces the instance; it keeps serving and nothing is configurable.",
+    "find each E1577 record's route and await the promise there",
+    "k.process",
+  ],
+  [
     "E1601",
     "Date.now, new Date(), Temporal.Now, Math.random, crypto.randomUUID, fetch, sendBeacon, localStorage in app code",
     "Effects go through ctx so sim runs are deterministic. Aliases, destructuring and literal keys count.",
@@ -1283,6 +1311,13 @@ const ROWS: readonly Row[] = [
     "One name reaches one capability; the module id prefixes it so modules never collide.",
     "register('mongo', impls) -> register('notes.mongo', impls)",
     "k.data",
+  ],
+  [
+    "E1609",
+    "a sim ctx made in a realm where @keel/ctx/sim was never evaluated",
+    "The simulation is its own entry, so an app's browser bundle carries none. @keel/testing and keel test import it.",
+    "createCtx({ mode: 'sim' }) in a script -> import '@keel/ctx/sim' first",
+    "k.sim",
   ],
   ["E1651", "ctx.net.fetch in app code", "", "declare an endpoint in the service and call it", "k.services"],
   [

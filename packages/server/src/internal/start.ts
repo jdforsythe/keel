@@ -4,12 +4,15 @@ import { join } from "node:path";
 import { RequestError, getRequestListener } from "@hono/node-server";
 import { peerKey } from "@keel/compiler/hosting/peerKey";
 import { createCtx } from "@keel/ctx";
+import { markNoPage } from "@keel/reactive/internal";
 import { isRefusal } from "@keel/schema/internal/refusal";
 import { createApp } from "@keel/server";
 import { onUncaught } from "@keel/server/internal/onUncaught";
 import type { StartOptions } from "../types/StartOptions.ts";
 import { DeployEnv } from "./DeployEnv.ts";
+import { UNHEALTHY_AFTER } from "./UNHEALTHY_AFTER.ts";
 import { diagLine } from "./diagLine.ts";
+import { health } from "./health.ts";
 import { logThrownOpen } from "./logThrownOpen.ts";
 import { logThrownUntil } from "./logThrownUntil.ts";
 import { parserRefusal } from "./parserRefusal.ts";
@@ -30,10 +33,12 @@ const line = (text: string): void => {
  * `KEEL_DATABASE_URL` when given (k.deploy Storage; a std.db E2152 or E2153 prints that diag and exits 1), and on
  * SIGTERM or SIGINT stops listening, awaits `close()`, then the driver's `close()`, and exits 0, or 1 when either rejects (nothing is printed);
  * a second signal during shutdown does nothing. A coded refusal before it listens (E1596, E1552, E1555, E1560, E1765)
- * prints one `diag` with its own code, message and `see` and exits 1, with no E1577 (k.deploy Refusals at start). Every `uncaughtException` and `unhandledRejection` prints one E1577
- * `diag`, with the scrubbed thrown text only inside the `KEEL_LOG_THROWN` window (`onUncaught`, k.leave Process); the first then stops listening, lets requests in
+ * prints one `diag` with its own code, message and `see` and exits 1, with no E1577 (k.process Refusals at start). Every
+ * `uncaughtException` and `unhandledRejection` prints one E1577 `diag`, with the scrubbed thrown text only inside the
+ * `KEEL_LOG_THROWN` window (`onUncaught`, k.process). The first exception then stops listening, lets requests in
  * flight finish for at most 10,000 ms, awaits `close()` and the driver's `close()`, and exits 1; a later one prints its
- * record only.
+ * record only. A rejection is counted and the process serves on; the 100th since start prints one E1594 and marks the
+ * instance unhealthy until it exits. `/__keel/health` (`health`) is answered before `app.fetch`.
  */
 export async function start(o: StartOptions, node = process.versions.node): Promise<void> {
   const peers = Object.keys(o.topology).filter((n) => n !== o.deployable && o.topology[n]?.adapter === "node");
@@ -74,7 +79,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
     if (stopping) return;
     stopping = true;
     live.server?.close();
-    void (async () => {
+    const drained = async (): Promise<number> => {
       if (fault)
         await new Promise<void>((done) => {
           idle = done;
@@ -83,24 +88,44 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
         });
       const a = await closed(() => live.app?.close());
       const st = await closed(() => live.opened?.close?.());
-      process.exit(fault || !a || !st ? 1 : 0);
-    })();
+      return fault || !a || !st ? 1 : 0;
+    };
+    // The exit owns the drain: its code, or 1 if the drain itself fails.
+    drained().then(
+      (code) => process.exit(code),
+      () => process.exit(1),
+    );
   };
   // The text window of an uncaught throw's record (k.serverlog): before the start is read, the throw's own reading
   // stands for it (`logThrownOpen`); after, the throw reads before the instant.
   let clock: { now(): number } = createCtx({ mode: "real" }).clock;
   let until: number | undefined;
   let read = false;
+  // This process serves for good: a task anywhere in it but a document render is E1209 (k.task).
+  markNoPage();
+  let rejections = 0;
+  let unhealthy = false;
   onUncaught(
     { format, write: line },
     o.dir,
     () => (read ? until !== undefined && clock.now() < until : logThrownOpen(process.env.KEEL_LOG_THROWN, clock.now())),
-    () => stop(true),
+    (kind) => {
+      if (kind === "exception") stop(true);
+      else if (++rejections === UNHEALTHY_AFTER) {
+        unhealthy = true;
+        line(
+          diagLine(format, {
+            code: "E1594",
+            message: `instance unhealthy after ${UNHEALTHY_AFTER} uncaught rejections`,
+          }),
+        );
+      }
+    },
   );
   try {
     await serveIt();
   } catch (e) {
-    // A coded refusal before the server listens is Keel's own text (k.deploy Refusals at start).
+    // A coded refusal before the server listens is Keel's own text (k.process Refusals at start).
     if (!isRefusal(e) || live.server?.listening === true) throw e;
     line(refusedLine(format, e));
     process.exit(1);
@@ -165,16 +190,19 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
     // (k.contract). A `Host` it cannot read back (`[::ffff:127.0.0.1]:<port>`) reaches no route: refused as a foreign one
     // (k.contract Local routes); any other request it cannot read stays 400, as it answers alone. Each carries the
     // k.security headers (`startRefusal`).
-    const listener = getRequestListener(app.fetch, {
-      ...(host === undefined ? {} : { hostname: host }),
-      errorHandler: (e) =>
-        startRefusal(
-          e instanceof RequestError && e.message === "Invalid host header"
-            ? "host refused"
-            : new Response(null, { status: e instanceof RequestError ? 400 : 500 }),
-          https,
-        ),
-    });
+    const listener = getRequestListener(
+      (request, connection) => health(request, unhealthy) ?? app.fetch(request, connection),
+      {
+        ...(host === undefined ? {} : { hostname: host }),
+        errorHandler: (e) =>
+          startRefusal(
+            e instanceof RequestError && e.message === "Invalid host header"
+              ? "host refused"
+              : new Response(null, { status: e instanceof RequestError ? 400 : 500 }),
+            https,
+          ),
+      },
+    );
     // A request with no `Host` or an empty one, over HTTP/1.0 or HTTP/1.1, more than one, or one it cannot read as a host
     // and optional port reaches no route: 403 `keel.denied`, never 400 (k.contract Local routes, `readableHost`). Node's
     // own 400 for an HTTP/1.1 one is turned off so this answers it. A request the parser rejects is 400 with the
@@ -204,7 +232,7 @@ export async function start(o: StartOptions, node = process.versions.node): Prom
       });
     });
     // Only an error before the server listens is the bind failure. A start refusal echoes no environment value and
-    // names the port by its key, never its number (k.deploy Refusals at start).
+    // names the port by its key, never its number (k.process Refusals at start).
     srv.on("error", (e) => {
       if (srv.listening) return;
       const why = "code" in e ? e.code : "error";

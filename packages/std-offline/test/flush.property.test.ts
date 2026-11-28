@@ -19,8 +19,9 @@ const Api = contract("app", {
   },
 });
 
+// Microtask turns enough for every entry's post, storage write and the outbox's task around each to finish.
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 200; i++) await Promise.resolve();
+  for (let i = 0; i < 2000; i++) await Promise.resolve();
 };
 
 type Step = { send: true } | { online: boolean } | { drop: true } | { advance: number };

@@ -1,7 +1,8 @@
 import type { Ctx } from "@keel/ctx";
 import { signal } from "@keel/reactive";
 import { For, If } from "@keel/runtime-dom";
-import { type Infer, type KeelError, type Result, s } from "@keel/schema";
+import { type Infer, type KeelError, type Result, defect, s } from "@keel/schema";
+import type { ApiError } from "@keel/services";
 import { Disclosure, Menu, Tabs, Toaster } from "@keel/std-headless";
 import { type LiveStatus, live } from "@keel/std-live";
 import { drain, send } from "@keel/std-offline";
@@ -38,14 +39,22 @@ export default function ShoppingList(props: Infer<typeof Props>, ctx: Ctx) {
     origin === undefined
       ? (): LiveStatus => "connecting"
       : live(ctx, origin, listChannel, {}, { read: (c, abort) => shoppingApi.items({ signal: abort }, c), hydrate });
-  const change = async (call: Promise<Result<Infer<typeof Items>, KeelError<string, unknown>>>) => {
+  const change = async (call: Promise<Result<Infer<typeof Items>, ApiError>>) => {
     const r = await call;
-    if (r.ok) run(tx(hydrate, r.value));
-    else failed.set(true);
+    if (r.ok) return run(tx(hydrate, r.value));
+    switch (r.error.code) {
+      case "api.status":
+      case "api.network":
+      case "api.timeout":
+        return failed.set(true);
+      case "api.input":
+      case "api.decode":
+        return defect("a shopping call failed", { cause: r.error });
+    }
   };
   // A mark goes through the outbox: offline it waits there, kept in the browser's storage, and `drain` sends it once
   // the browser is back, for this member only. A mark the server refused shows in the note under the tabs.
-  if (origin !== undefined) void drain(ctx, listOutbox, { owner: props.member });
+  if (origin !== undefined) drain(ctx, listOutbox, { owner: props.member });
   const mark = async (item: Infer<typeof Item>) => {
     const r = await send(
       ctx,

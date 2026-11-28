@@ -11,6 +11,10 @@
     "./internal": {
       "types": "./src/internal/index.ts",
       "default": "./src/internal/index.ts"
+    },
+    "./internal/no-page": {
+      "types": "./src/internal/noPage/index.ts",
+      "default": "./src/internal/noPage/index.ts"
     }
   },
   "publishConfig": {
@@ -22,6 +26,10 @@
       "./internal": {
         "types": "./dist/src/internal/index.d.ts",
         "default": "./dist/src/internal/index.js"
+      },
+      "./internal/no-page": {
+        "types": "./dist/src/internal/noPage/index.d.ts",
+        "default": "./dist/src/internal/noPage/index.js"
       }
     }
   },
@@ -34,11 +42,12 @@
     "mutate": "node ../../tooling/mutate.mjs",
     "prepack": "node ../../tooling/docs-pack.mjs"
   },
+  "dependencies": {
+    "@keel/ctx": "workspace:*",
+    "@keel/schema": "workspace:*"
+  },
   "devDependencies": {
     "@keel/tooling": "workspace:*",
     "@types/node": "^22"
-  },
-  "dependencies": {
-    "@keel/schema": "workspace:*"
   }
 }

@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { type Ctx, type Net, createCtx } from "@keel/ctx";
 import { browserCtx, holdOn } from "@keel/ctx/internal";
 import { scope } from "@keel/reactive";
@@ -215,17 +216,23 @@ export async function documentRoute<T extends RouteTable>(
   const follow = (nav: DocumentNavigation): void => {
     if (!nav.url.startsWith("/") || nav.url.startsWith("//")) return;
     pending++;
-    void request(nav.method, nav.url, nav.body)
+    // `failures` owns a failed load: `raise` throws it at the next check.
+    request(nav.method, nav.url, nav.body)
       .then((got) => {
         if (got === null) return;
         current = got.path;
         loads++;
         show(got.html);
       })
-      .catch((e: unknown) => void failures.push(e))
-      .finally(() => {
-        pending--;
-      });
+      .then(
+        () => {
+          pending--;
+        },
+        (e: unknown) => {
+          pending--;
+          failures.push(e);
+        },
+      );
   };
   const busy = (): string | null => (pending > 0 ? current : null);
   const raise = (): void => {

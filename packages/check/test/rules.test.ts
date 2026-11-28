@@ -73,7 +73,7 @@ const CASES: Case[] = [
     clean: [
       f(
         "src/f.ts",
-        "import { ok, type KeelError, type Result } from '@keel/schema'\nconst save = (): Result<number, KeelError<'m.x', null>> => ok(1)\nconst r = save()\nvoid r\n",
+        "import { ok, type KeelError, type Result } from '@keel/schema'\nconst save = (): Result<number, KeelError<'m.x', null>> => ok(1)\nexport function g() {\n  const r = save()\n  return r\n}\n",
       ),
     ],
   },

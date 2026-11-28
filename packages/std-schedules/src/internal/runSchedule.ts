@@ -53,7 +53,11 @@ export async function runSchedule(
           : new Promise<void>((done) => signal.addEventListener("abort", () => done(), { once: true })),
       (x) => (x === signal.reason ? Cancelled.make({}) : undefined),
     );
-    if (!waited.ok) return;
+    if (!waited.ok)
+      switch (waited.error.code) {
+        case "schedules.cancelled":
+          return;
+      }
     if (ctx.clock.now() < t) continue;
     for (const [p, at] of next)
       if (at === t) {

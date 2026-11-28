@@ -41,13 +41,15 @@ export function TableSearch<T, S extends Field<T>, F extends Field<T>>(
     },
     { writes: [shown] },
   );
+  // The component's scope owns each wait and its navigation: a failed one reaches the table's Boundary. The navigation
+  // runs in that scope, after the wait's `await`, so it finds the router whose `App` encloses the input.
   const timer = debounced(
-    ctx.clock,
+    ctx,
     () => props.delay ?? 300,
     () => {
       sent = q.slice(0, Q_MAX);
       const go = (): Promise<void> => navigate(props.href(withQuery(props.search, sent)), { replace: true });
-      void (at === undefined ? go() : at.run(go));
+      return at === undefined ? go() : at.run(go);
     },
   );
   at?.onDispose(() => timer.cancel());

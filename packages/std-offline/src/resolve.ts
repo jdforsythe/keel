@@ -54,7 +54,8 @@ export async function resolve<const D extends object>(
   apply(c.resolve, { key, resolution });
   if (resolution === "theirs") {
     flowOf(c, ctx).held.delete(key);
-    if (!(await persist(ctx, c)).ok) await rewrite(ctx, c);
+    const written = await persist(ctx, c);
+    if (!written.ok && written.error.code === "offline.failed") await rewrite(ctx, c);
     return true;
   }
   const error = await admit(ctx, c, key);

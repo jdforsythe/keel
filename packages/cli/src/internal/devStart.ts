@@ -5,8 +5,10 @@ import { networkInterfaces } from "node:os";
 import { join, resolve } from "node:path";
 import { libraryEntryDiags } from "@keel/check";
 import { INDEX_HTML_IGNORED } from "@keel/compiler/hosting/INDEX_HTML_IGNORED";
+import { DEV_ENTRY } from "@keel/compiler/internal/entry/DEV_ENTRY";
 import { operations } from "../operations.ts";
 import type { DevServer } from "./DevServer.ts";
+import type { Diag } from "./Diag.ts";
 import { frozenRun } from "./derived/frozenRun.ts";
 import { devPoll } from "./devPoll.ts";
 import { devPort } from "./devPort.ts";
@@ -21,6 +23,8 @@ import { portProbe } from "./portProbe.ts";
 import { readProject } from "./readProject.ts";
 import { respond } from "./respond.ts";
 import { summary } from "./summary.ts";
+import { taskRefusal } from "./taskRefusal.ts";
+import { taskRefusedRun } from "./taskRefusedRun.ts";
 import { viteServer } from "./viteServer.ts";
 
 /** What `keel dev` hands back to the binary: `serving` keeps the process alive until a signal stops it. */
@@ -176,6 +180,35 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
         .stdout,
     );
   }
+  // The evaluated views and deploy files follow every change to what their derivation read (k.derived Refresh), from
+  // the moment the server listens: the start load below does not delay them. What a refresh prints waits for that
+  // load, and a refused start prints its one record alone.
+  let started = false;
+  const held: Diag[][] = [];
+  const print = (diags: readonly Diag[]): void => {
+    process.stdout.write(
+      respond([...diags], hostIo(false), {
+        command: "dev",
+        format: input.format,
+        quiet: input.quiet,
+        limit: input.limit,
+      }).stdout,
+    );
+  };
+  if (!frozen) devRefresh(cwd, server, (diags) => (started ? print(diags) : held.push([...diags])));
+  // The server side evaluates its app modules at the start: a task one starts is E1209, one record, exit 1 (k.task
+  // Where it runs). Any other failure there is left to the first request, which reports it as it always has.
+  const startRefused = await server.load(DEV_ENTRY).then(
+    () => undefined,
+    (e: unknown) => taskRefusal(e, cwd),
+  );
+  if (startRefused !== undefined) {
+    await server.close();
+    const r = taskRefusedRun(startRefused, ["dev"], hostIo(false));
+    return { code: 1, stdout: r.stdout, stderr: "", serving: false };
+  }
+  started = true;
+  for (const diags of held.splice(0)) print(diags);
   // W1569 (k.topology): `--host` listens on a network as well as loopback.
   if (input.host !== undefined) {
     const at = input.host === "0.0.0.0" ? "0.0.0.0 (every address) and 127.0.0.1" : `${input.host} and 127.0.0.1`;
@@ -187,21 +220,16 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
         .stdout,
     );
   }
-  // The evaluated views and deploy files follow every change to what their derivation read (k.derived Refresh).
-  if (!frozen)
-    devRefresh(cwd, server, (diags) => {
-      process.stdout.write(
-        respond([...diags], hostIo(false), {
-          command: "dev",
-          format: input.format,
-          quiet: input.quiet,
-          limit: input.limit,
-        }).stdout,
-      );
-    });
   for (const [signal, n] of STOPS) {
+    // The exit owns the close: the signal's code once it closes; a close that fails writes its text and exits 1.
     process.once(signal, () => {
-      void server.close().finally(() => process.exit(128 + n));
+      server.close().then(
+        () => process.exit(128 + n),
+        (e: unknown) => {
+          process.stdout.write(`fail dev close: ${String(e)}\n`);
+          process.exit(1);
+        },
+      );
     });
   }
   server.info(`\n  VITE v${server.version}  ready in ${Math.ceil(performance.now())} ms\n`);

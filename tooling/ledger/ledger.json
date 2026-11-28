@@ -1,24 +1,24 @@
 {
   "version": 1,
-  "unsafe": 34,
+  "unsafe": 36,
   "hostElements": 4,
   "negativeTypes": 90,
   "rungs": {
-    "example": 3097,
-    "probabilistic": 512,
+    "example": 3173,
+    "probabilistic": 514,
     "exhaustive": 21,
-    "proven": 92,
+    "proven": 96,
     "monitored": 8
   },
   "mutation": {
     "projects": {
       "packages/store": {
-        "score": 87.82,
-        "scoreJustified": 88.22,
+        "score": 90.05,
+        "scoreJustified": 90.54,
         "threshold": 80,
-        "killed": 382,
-        "survived": 48,
-        "noCoverage": 5,
+        "killed": 335,
+        "survived": 35,
+        "noCoverage": 2,
         "justified": 2
       }
     },
@@ -3129,7 +3129,7 @@
       "pkg": "ctx",
       "name": "observe",
       "file": "packages/ctx/src/observe.ts",
-      "rung": "probabilistic"
+      "rung": "proven"
     },
     {
       "pkg": "ctx",
@@ -3213,6 +3213,12 @@
       "pkg": "reactive",
       "name": "signal",
       "file": "packages/reactive/src/signal.ts",
+      "rung": "probabilistic"
+    },
+    {
+      "pkg": "reactive",
+      "name": "task",
+      "file": "packages/reactive/src/task.ts",
       "rung": "probabilistic"
     },
     {
@@ -4694,6 +4700,10 @@
       "rung": "example"
     },
     {
+      "item": "k.aria#37937f6e",
+      "rung": "example"
+    },
+    {
       "item": "k.aria#863e843f",
       "rung": "example"
     },
@@ -5155,6 +5165,10 @@
     },
     {
       "item": "k.cli#c7e7d35c",
+      "rung": "example"
+    },
+    {
+      "item": "k.cli#d4fe2956",
       "rung": "example"
     },
     {
@@ -5722,7 +5736,7 @@
       "rung": "probabilistic"
     },
     {
-      "item": "k.ctx#62d0bbe7",
+      "item": "k.ctx#24bf6af9",
       "rung": "example"
     },
     {
@@ -5743,6 +5757,30 @@
     },
     {
       "item": "k.ctx#3e9e92d5",
+      "rung": "example"
+    },
+    {
+      "item": "k.ctx#28f0b597",
+      "rung": "example"
+    },
+    {
+      "item": "k.ctx#a3166130",
+      "rung": "example"
+    },
+    {
+      "item": "k.ctx#8cbcb069",
+      "rung": "example"
+    },
+    {
+      "item": "k.ctx#c9f03035",
+      "rung": "proven"
+    },
+    {
+      "item": "k.ctx#e1510ad4",
+      "rung": "example"
+    },
+    {
+      "item": "k.ctx#f0cf05a9",
       "rung": "example"
     },
     {
@@ -5886,6 +5924,10 @@
       "rung": "example"
     },
     {
+      "item": "k.deploy#123abe72",
+      "rung": "example"
+    },
+    {
       "item": "k.deploy#ccd43e3b",
       "rung": "example"
     },
@@ -5903,14 +5945,6 @@
     },
     {
       "item": "k.deploy#d1f26eb4",
-      "rung": "example"
-    },
-    {
-      "item": "k.deploy#9378f534",
-      "rung": "example"
-    },
-    {
-      "item": "k.deploy#2d7adf04",
       "rung": "example"
     },
     {
@@ -6514,6 +6548,10 @@
       "rung": "example"
     },
     {
+      "item": "k.e2e#c429db78",
+      "rung": "example"
+    },
+    {
       "item": "k.entries#05328e09",
       "rung": "example"
     },
@@ -6542,47 +6580,11 @@
       "rung": "probabilistic"
     },
     {
-      "item": "k.errors#ee17822e",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#f61b6708",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#85b0ad6a",
-      "rung": "example"
-    },
-    {
       "item": "k.errors#a3f04969",
       "rung": "probabilistic"
     },
     {
       "item": "k.errors#4abe06c4",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#482908ec",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#77eafd60",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#9ae73ada",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#3fb534cd",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#182a4c8d",
-      "rung": "example"
-    },
-    {
-      "item": "k.errors#8fa8c50b",
       "rung": "example"
     },
     {
@@ -6850,6 +6852,86 @@
       "rung": "example"
     },
     {
+      "item": "k.failures#7eea918d",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#ba0b9f08",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#259113e4",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#364e07b3",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#38a122be",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#c3f0ff9e",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#26a979ef",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#07471f79",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#ec7db9fc",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#2f341b53",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#d0990455",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#ee17822e",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#f61b6708",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#85b0ad6a",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#482908ec",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#77eafd60",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#9ae73ada",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#3fb534cd",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#182a4c8d",
+      "rung": "example"
+    },
+    {
+      "item": "k.fallbacks#8fa8c50b",
+      "rung": "example"
+    },
+    {
       "item": "k.fixes#84e8ad17",
       "rung": "example"
     },
@@ -6895,6 +6977,70 @@
     },
     {
       "item": "k.fixes#4eed49ad",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#30da0349",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#f447c65c",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#bed522d4",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#4681bc23",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#5cd2a38e",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#3053dcc8",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#02a60df1",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#d148a71d",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#a5baaff9",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#7e963388",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#fb7ad25b",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#7e5676d5",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#a410ccb7",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#ec607819",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#b2c4c87c",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#93e08502",
       "rung": "example"
     },
     {
@@ -7367,18 +7513,6 @@
     },
     {
       "item": "k.leave#7bea014d",
-      "rung": "example"
-    },
-    {
-      "item": "k.leave#8f68f369",
-      "rung": "example"
-    },
-    {
-      "item": "k.leave#36bcb6ad",
-      "rung": "example"
-    },
-    {
-      "item": "k.leave#b0a1e632",
       "rung": "example"
     },
     {
@@ -8346,6 +8480,50 @@
       "rung": "example"
     },
     {
+      "item": "k.process#4b6bfe54",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#092f5280",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#a0eacdb9",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#400e5494",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#566916fd",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#0a16f9b8",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#138cc062",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#b0a1e632",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#9378f534",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#2d7adf04",
+      "rung": "example"
+    },
+    {
+      "item": "k.process#8faba493",
+      "rung": "example"
+    },
+    {
       "item": "k.prove#3a5fd462",
       "rung": "example"
     },
@@ -8930,6 +9108,22 @@
       "rung": "example"
     },
     {
+      "item": "k.runtime#b718f25e",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#111e7448",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#af3f9653",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#0708795b",
+      "rung": "example"
+    },
+    {
       "item": "k.scaffold-needs#99662289",
       "rung": "example"
     },
@@ -9410,6 +9604,10 @@
       "rung": "example"
     },
     {
+      "item": "k.server#e5394126",
+      "rung": "example"
+    },
+    {
       "item": "k.server#dafd7685",
       "rung": "example"
     },
@@ -9770,6 +9968,22 @@
       "rung": "example"
     },
     {
+      "item": "k.sim#28e2a1e1",
+      "rung": "example"
+    },
+    {
+      "item": "k.sim#425bdd9f",
+      "rung": "example"
+    },
+    {
+      "item": "k.sim#9ea58269",
+      "rung": "example"
+    },
+    {
+      "item": "k.sim#04383751",
+      "rung": "example"
+    },
+    {
       "item": "k.store#12720263",
       "rung": "probabilistic"
     },
@@ -9992,6 +10206,82 @@
     {
       "item": "k.sync#3c8d58ba",
       "rung": "probabilistic"
+    },
+    {
+      "item": "k.task#b527c623",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#e12ca09f",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#c2be21cd",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#8eae6b8f",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#24d8ac07",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#6bef405b",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#c6dd0379",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#b3c41a38",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#d7e6c43c",
+      "rung": "probabilistic"
+    },
+    {
+      "item": "k.task#f78a3223",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#e75be582",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#973a18f3",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#a87ebadb",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#b3572ec1",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#816a8076",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#eee88fd8",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#735b8ab5",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#dcf40223",
+      "rung": "example"
+    },
+    {
+      "item": "k.task#b440969e",
+      "rung": "example"
     },
     {
       "item": "k.test-run#fe593f5e",
@@ -10862,8 +11152,12 @@
       "rung": "example"
     },
     {
-      "item": "std.db#cb802f14",
-      "rung": "none"
+      "item": "std.db#d7aaee3d",
+      "rung": "example"
+    },
+    {
+      "item": "std.db#5bbb8f26",
+      "rung": "example"
     },
     {
       "item": "std.db#32d6d02f",
@@ -10960,6 +11254,10 @@
     {
       "item": "std.headless#b49673c8",
       "rung": "example"
+    },
+    {
+      "item": "std.headless#0af1dbd1",
+      "rung": "proven"
     },
     {
       "item": "std.health#40016bce",
@@ -11450,7 +11748,7 @@
       "rung": "example"
     },
     {
-      "item": "std.outbox#e432a34a",
+      "item": "std.outbox#9a04d07e",
       "rung": "example"
     },
     {
@@ -11992,6 +12290,10 @@
     {
       "item": "std.tables#7569e011",
       "rung": "example"
+    },
+    {
+      "item": "std.tables#85934140",
+      "rung": "proven"
     },
     {
       "item": "std.tauri#fdbbaaac",
