@@ -63,6 +63,7 @@ Status: accepted (ADR-0268), accepted by the orchestrator on 2026-11-26, to be c
 - D44: E1259 at check judges each component a `manifest(` call binds by name whose own body calls `effect` or `task` and whose every `return` gives no element: `null`, `undefined`, a primitive literal, or none.
 - D45: a request's E1209 refusal is logged with its fixed text, the one thrown value whose text holds no value of the request.
 - D46: a command's stray E1577 is located at the rejection's top app frame; `keel build`'s `pageWork` counts the files that import `effect` or `task` from `@keel/reactive` and call them.
+- D47 (build): D15's E1452 message is the `try`/`catch` form's. `.catch()`, `.then(f, g)`, `Promise.allSettled` and `Promise.any` keep k.errors Rules' own message, `<form> in app code: await it; an expected failure is attempt(fn, expect)`, as `keel check` prints: it names the form found and the fix that fits a promise. k.failures' messages clause says so.
 ## Problem
 In the A2 review, a library's server-render code left a rejected promise nobody awaited. The built server logged E1577 and exited after one GET.
 
