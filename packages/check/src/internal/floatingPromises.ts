@@ -3,6 +3,7 @@ import type { Edit } from "../types/Edit.ts";
 import type { Floating } from "./Floating.ts";
 import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
 import { readsParam } from "./readsParam.ts";
+import { referencedSymbol } from "./referencedSymbol.ts";
 
 const STATEMENT = "promise not awaited, returned or passed on";
 const DROPPED = "async function given where its promise is dropped";
@@ -533,7 +534,7 @@ export function floatingPromises(
     const scan = (n: ts.Node): void => {
       if (found) return;
       if (ts.isIdentifier(n) && n !== id && n.text === id.text && !written(n) && !declares(n)) {
-        if (checker.getSymbolAtLocation(n) === sym) found = true;
+        if (referencedSymbol(n, checker) === sym) found = true;
       }
       ts.forEachChild(n, scan);
     };
@@ -719,7 +720,7 @@ export function floatingPromises(
     const scan = (n: ts.Node): void => {
       if (read) return;
       if (ts.isIdentifier(n) && n.text === target.text && !receivers.has(n) && !written(n) && !declares(n))
-        if (checker.getSymbolAtLocation(n) === sym) read = true;
+        if (referencedSymbol(n, checker) === sym) read = true;
       ts.forEachChild(n, scan);
     };
     scan(sf);

@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { referencedSymbol } from "./referencedSymbol.ts";
 
 /** Whether `id` is the target of a plain `=` (a write, no read). */
 function isWrite(id: ts.Node): boolean {
@@ -26,7 +27,7 @@ function readElsewhere(s: ts.Symbol, sf: ts.SourceFile, checker: ts.TypeChecker,
   let found = false;
   const scan = (n: ts.Node): void => {
     if (found) return;
-    if (ts.isIdentifier(n) && n !== decl && !isWrite(n) && !named(n) && checker.getSymbolAtLocation(n) === s)
+    if (ts.isIdentifier(n) && n !== decl && !isWrite(n) && !named(n) && referencedSymbol(n, checker) === s)
       found = true;
     else ts.forEachChild(n, scan);
   };

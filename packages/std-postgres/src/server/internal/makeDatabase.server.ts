@@ -216,11 +216,11 @@ export function makeDatabase(name: string, backend: Backend, plan?: Plan): Datab
           engine.tx(level, async (c) => {
             await backend.prelude(c);
             const r = await fn(txOf(name, c, engine, state));
-            return { value: { got: r }, commit: r.ok && forced === null && state.serial === null && !state.lost };
+            return { value: { r }, commit: r.ok && forced === null && state.serial === null && !state.lost };
           }),
         answered,
       );
-      const outcome = s.ok ? s.value.got : undefined;
+      const outcome = s.ok ? s.value.r : undefined;
       if (!s.ok) {
         if (s.error.code === "postgres.database" && isRerun(s.error)) state.serial = s.error;
         else if (s.error.code === "keel.unreachable") state.lost = true;

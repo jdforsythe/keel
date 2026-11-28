@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { readsAt } from "./readsAt.ts";
+import { referencedSymbol } from "./referencedSymbol.ts";
 
 /** A keel `Result` by shape: a union whose every member has `ok`, one `value` and one `error`. */
 function isResult(t: ts.Type, checker: ts.TypeChecker): boolean {
@@ -27,7 +28,7 @@ function refsOf(name: ts.Identifier, sf: ts.SourceFile, checker: ts.TypeChecker)
   if (s === undefined) return [];
   const out: ts.Identifier[] = [];
   const scan = (n: ts.Node): void => {
-    if (ts.isIdentifier(n) && n !== name && checker.getSymbolAtLocation(n) === s) out.push(n);
+    if (ts.isIdentifier(n) && n !== name && referencedSymbol(n, checker) === s) out.push(n);
     ts.forEachChild(n, scan);
   };
   scan(sf);
