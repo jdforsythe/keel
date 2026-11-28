@@ -18,7 +18,10 @@ import { own } from "./internal/own.ts";
  */
 export function drain(ctx: Ctx, o: Outbox<object>, opts: { readonly owner: string }): void {
   const sc = owner();
-  if (sc === undefined) return defect("drain() outside a scope", { code: "E1203" });
+  if (sc === undefined) {
+    defect("drain() outside a scope", { code: "E1203" });
+    return;
+  }
   const c = configOf(o);
   // The caller's scope owns the drain: leaving it aborts the load and the first flush, and a failure reaches its Boundary.
   sc.onDispose(
