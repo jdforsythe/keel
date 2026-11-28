@@ -18,5 +18,8 @@ export function noteDiag(line: string): Diag | undefined {
   const [, code = "", path, ln, col, message = ""] = m;
   const at = ln === undefined || col === undefined ? {} : { line: Number(ln), col: Number(col) };
   const see = SEE[code];
-  return makeDiag(code, message, { ...(path === undefined ? {} : { path, ...at }), ...(see === undefined ? {} : { see }) });
+  return makeDiag(code, message, {
+    ...(path === undefined ? {} : { path, ...at }),
+    ...(see === undefined ? {} : { see }),
+  });
 }
