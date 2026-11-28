@@ -15,6 +15,7 @@ import { applyWrites } from "./applyWrites.ts";
 import { canonicalJson } from "./canonicalJson.ts";
 import { hashOf } from "./hashOf.ts";
 import { isRecord } from "./isRecord.ts";
+import { mapBesideFile } from "./mapBesideFile.ts";
 import { readProject } from "./readProject.ts";
 import { surfaceOf } from "./surfaceOf.ts";
 import { taskRefusal } from "./taskRefusal.ts";
@@ -172,7 +173,9 @@ export async function surfaceRun(cwd: string): Promise<{ code: number; notes: st
                   const broken = out.diagnostics.find((d) => d.code === "E1000");
                   if (broken !== undefined)
                     throw new Error(`E1000 ${path}:${broken.line}:${broken.col} ${broken.message}`);
-                  return out.outputs[0]?.code ?? null;
+                  const o = out.outputs[0];
+                  // The compile's map goes with its code, so a frame of the evaluation maps to the source line.
+                  return o === undefined ? null : { code: o.code, map: mapBesideFile(o.map, path) };
                 },
               },
             ],
