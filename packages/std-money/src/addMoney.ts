@@ -10,6 +10,6 @@ export function addMoney(a: Money, b: Money): Result<Money, MoneyError> {
     return err(CurrencyMismatch.make({ left: a.currency, right: b.currency }, "cannot add one currency to another"));
   const amount = a.amount + b.amount;
   const sum = Money.parse({ amount, currency: a.currency });
-  if (!sum.ok) return err(Overflow.make({ amount }, "sum is outside the amount bounds"));
+  if (!sum.ok) return err(Overflow.causedBy(sum.error, { amount }, "sum is outside the amount bounds"));
   return ok(sum.value);
 }
