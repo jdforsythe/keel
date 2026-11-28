@@ -11,7 +11,12 @@ export const Props = s.object({
 /** The target and why for `inspector.unreachable` (its `data`, which every error carries), else the error's message. */
 const textOf = (e: Infer<typeof Props>["error"]): string => {
   const d = UnreachableData.parse(Reflect.get(e, "data"));
-  return d.ok ? unreachableText(d.value) : e.message;
+  if (d.ok) return unreachableText(d.value);
+  switch (d.error.code) {
+    // Another error's data.
+    case "schema.invalid":
+      return e.message;
+  }
 };
 
 /** `errorElement` of `inspector.index`: the target could not be inspected, and how to fix that. */

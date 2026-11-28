@@ -50,7 +50,18 @@ export const loadInspect = loader(
     const origin = originOf(target);
     if (origin === undefined) return err(Unreachable.make({ url: "", why: "origin" }));
     const r = await service({ base: origin, schema: inspectApi }).get({}, ctx);
-    if (!r.ok) return err(Unreachable.make({ url: origin, why: "document" }));
+    if (!r.ok)
+      switch (r.error.code) {
+        // One answer for each, with no cause: it says nothing of what listens there.
+        case "api.status":
+        case "api.network":
+        case "api.timeout":
+        case "api.decode":
+          return err(Unreachable.make({ url: origin, why: "document" }));
+        // The call sends no input.
+        case "api.input":
+          return defect("the inspect call refused its own input", { cause: r.error });
+      }
     const url = origin;
     const d = r.value;
     const stores = Object.fromEntries(
