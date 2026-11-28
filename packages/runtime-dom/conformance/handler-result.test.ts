@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Spec: k.failures, clause "`onClick: () => attempt(save, (x) => (x instanceof RangeError ? Busy.make({}) : undefined))` on a k.ui `Button`, `Busy` an `s.error`, clicked with `save` rejecting a `TypeError`, renders the nearest Boundary's fallback with `keel.unexpected` whose message is `keel.unexpected`; a handler returning `err({ code: 'orders.locked', message: 'm', data: null })` renders it with message `orders.locked`; one returning `ok(1)` renders none."
-// Seed 1337 (the property below). The clause's `Button` is asserted in packages/ui/conformance/handler-result-boundary.test.ts (@keel/runtime-dom cannot import @keel/ui); here the same handlers are registered with `on`, a `Handler`'s other form (k.failures Handlers).
+// Seed 1337 (the property below). The clause's `Button` is asserted in packages/ui/conformance/handler-result-boundary.test.ts (@keel/runtime-dom cannot import @keel/ui); here the same handlers are registered with `on`, a `Handler`'s other form (k.fallbacks Handlers).
 // ASSUMPTION (spec silent): "renders the nearest Boundary's fallback" is the fallback's element in the host and the one `CaughtError` it was given; `data.at` of the caught error is the id `on` registered the handler under.
 import { createCtx } from "@keel/ctx";
 import { mount } from "@keel/runtime-dom";
@@ -64,7 +64,7 @@ function setup(handler: () => unknown) {
   };
 }
 
-describe("k.errors Handlers: a `Handler`'s failed `Result` reaches its Boundary", () => {
+describe("k.fallbacks Handlers: a `Handler`'s failed `Result` reaches its Boundary", () => {
   test("`() => attempt(save, (x) => (x instanceof RangeError ? Busy.make({}) : undefined))`, `Busy` an `s.error`, clicked with `save` rejecting a `TypeError` renders the nearest Boundary's fallback with `keel.unexpected` whose message is `keel.unexpected`", async () => {
     const save = (): Promise<void> => Promise.reject(new TypeError("no"));
     const s = setup(() => attempt(save, (x) => (x instanceof RangeError ? Busy.make({}) : undefined)));

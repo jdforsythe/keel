@@ -60,7 +60,7 @@ function setup(onClick: () => unknown) {
   };
 }
 
-describe("k.errors Handlers: a `Button`'s `onClick` result", () => {
+describe("k.fallbacks Handlers: a `Button`'s `onClick` result", () => {
   test("`onClick: () => attempt(save, (x) => (x instanceof RangeError ? Busy.make({}) : undefined))` on a k.ui `Button`, `Busy` an `s.error`, clicked with `save` rejecting a `TypeError`, renders the nearest Boundary's fallback with `keel.unexpected` whose message is `keel.unexpected`", async () => {
     const save = (): Promise<void> => Promise.reject(new TypeError("no"));
     const s = setup(() => attempt(save, (x) => (x instanceof RangeError ? Busy.make({}) : undefined)));

@@ -1,4 +1,4 @@
-// Spec: k.cli, clause "A module `keel build` evaluates whose top level runs `drop(save())`, with `save` rejecting `Error('sekrit')` and `function drop(_x: unknown): void {}`, makes `keel build` exit 1 with one E1577 record on stdout whose message starts `uncaught rejection in work of route -: `; `sekrit` appears nowhere in its output."
+// Spec: k.process, clause "A module `keel build` evaluates whose top level runs `drop(save())`, with `save` rejecting `Error('sekrit')` and `function drop(_x: unknown): void {}`, makes `keel build` exit 1 with one E1577 record on stdout whose message starts `uncaught rejection in work of route -: `; `sekrit` appears nowhere in its output."
 // Seed 1337 (no generated inputs). Spawns the real binary over a temp project (evaluating-fixture.ts); every child is waited on to its exit.
 // ASSUMPTION (spec silent): "one E1577 record on stdout" is one stdout line holding `E1577` in the compact format and one `diag` line with code E1577 under `--format=json`; "nowhere in its output" is neither stream; the command's other records may appear.
 // ASSUMPTION (spec silent): `save` rejects with `Error('sekrit')` in a form `keel check` lets through to evaluation (k.errors E1451 refuses `throw` and a call of `Promise.reject` in app code): an `async` function in which `AbortSignal.abort(new Error('sekrit')).throwIfAborted()` throws that error, the platform's throw, no throwing built-in k.attempt lists (E1457). The module is `modules/app/boot.ts`, imported by `routes.ts`, so `keel build` evaluates it for each deployable adapter.
@@ -30,7 +30,7 @@ const fixtureFor = (adapter: Adapter): string => {
   return d;
 };
 
-describe("k.cli Stray rejections: `keel build` over code that leaves a rejection unhandled", () => {
+describe("k.process Stray rejections: `keel build` over code that leaves a rejection unhandled", () => {
   test(
     "a module `keel build` evaluates whose top level runs `drop(save())` makes `keel build` exit 1 with one E1577 record on stdout whose message starts `uncaught rejection in work of route -: `; `sekrit` appears nowhere in its output",
     () => {

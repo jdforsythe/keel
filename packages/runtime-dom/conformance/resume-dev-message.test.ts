@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "With `mode: 'dev'`, the root fallback `resume` renders in place of an island whose handler throws holds the error's message; without `mode` it holds only `keel.unexpected`."
+// Spec: k.fallbacks, clause "With `mode: 'dev'`, the root fallback `resume` renders in place of an island whose handler throws holds the error's message; without `mode` it holds only `keel.unexpected`."
 // Seed 1337
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
 import { clone, on, resume, template } from "@keel/runtime-dom/ops";
@@ -40,7 +40,7 @@ async function run(msg: string, mode: "dev" | "production" | undefined) {
   return { text, reported };
 }
 
-describe("k.errors: with mode dev, the root fallback resume renders holds the error's message", () => {
+describe("k.fallbacks: with mode dev, the root fallback resume renders holds the error's message", () => {
   it("with mode dev, the fallback in place of the island holds the message the observer receives", async () => {
     await fc.assert(
       fc.asyncProperty(fc.string({ minLength: 1, maxLength: 20 }), async (tail) => {

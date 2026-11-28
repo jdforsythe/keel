@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers";
 // Spec: std.tables, clause "A `DataTable` whose `onSelect` rejects with `Error('x')`: activating `selectAll` renders the nearest Boundary's fallback with `keel.unexpected`."
-// std.tables, DataTable "`onSelect?` (a `Handler<[readonly Key[]]>`, k.errors, its result returned to the click or key)"
+// std.tables, DataTable "`onSelect?` (a `Handler<[readonly Key[]]>`, k.fallbacks, its result returned to the click or key)"
 // Seed: 1337.
 // @vitest-environment happy-dom
 // Assumptions: the table sits under a `Boundary` built with the `boundary` op inside the route's component, whose fallback is `#tt.fell` and records what it caught; the page holds the selection as in `select-all.test.ts`.
