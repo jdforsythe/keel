@@ -2,7 +2,7 @@
 // The ingest service in plain node (no happy-dom), as its generated entry serves it but over a sim ctx: the home page renders and the
 // ingest route answers a GET with 405 (an API route), an unknown path is a readable 404, a recorded session is ingested, a
 // caller outside `readers` is denied with 403, a reader lists the archive, and the module's `readers` entry
-// reaches the guard through `.keel/std.json`. Seed 1337
+// reaches the guard through the `std.json` the build derives from the manifests. Seed 1337
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { bindStd } from "@keel/compiler/std/bindStd";
@@ -12,12 +12,15 @@ import { routeTable } from "@keel/router";
 import { createApp } from "@keel/server";
 import { Session, SessionsConfig } from "@keel/std-sessions";
 import { routes as sessions } from "@keel/std-sessions/routes";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { routes as ops } from "../modules/ops/routes.ts";
 import topology from "../topology.ts";
+import { derivedStd } from "./derivedStd.ts";
 
 const BASE = "http://localhost";
-const STD = fileURLToPath(new URL("../.keel/std.json", import.meta.url));
+/** The build's `std.json`, derived from the tree's manifests in a file of its own. */
+const STD = derivedStd(fileURLToPath(new URL("..", import.meta.url)));
+afterAll(STD.drop);
 /** The hash of the deployed service's reader cookie, as `modules/ops/module.ts` lists it. */
 const READER = "h1NjuCrFnI-AX_1RSVPsvEjwe6-Em7G-6PDzHAqbRfA";
 /** The deployable's table as its generated entry merges it: `ops` and the placed `sessions` package's routes. */
@@ -109,8 +112,8 @@ describe("apps/sessions in plain node", () => {
     expect(body).toContain("cart.locked");
   });
 
-  it("the module's readers entry reaches the service through .keel/std.json", async () => {
-    const { ctx } = await service(STD);
+  it("the module's readers entry reaches the service through the built std.json", async () => {
+    const { ctx } = await service(STD.file);
     const readers = Object.values(stdConfig(ctx, "@keel/std-sessions", SessionsConfig)).flatMap((c) => c.readers ?? []);
     expect(readers).toEqual([READER]);
   });

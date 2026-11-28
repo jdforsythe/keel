@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 // std.sessions: `record` keeps every value but `redact` entries and `.pii()` values, and password inputs are always
 // redacted; k.privacy: a control bound to a marked path reports its `input` values as `x` repeated. std.sessions
 // Ingest and std.monitor Read: `sessions.list` and `sessions.tally` load behind guard `sessions.reader`, which admits a
@@ -10,11 +9,12 @@ import { createApp, identity } from "@keel/server";
 import { NoRows, sql } from "@keel/std-postgres";
 import { record } from "@keel/std-sessions";
 import { renderRoute } from "@keel/testing";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { accountsDb } from "../modules/accounts/accountsDb.server.ts";
 import { routes } from "../modules/accounts/routes.ts";
 import topology from "../topology.ts";
 import { apiRoutes } from "./apiRoutes.ts";
+import { derivedStd } from "./derivedStd.ts";
 import { apiCtx, asJson } from "./simApi.ts";
 
 const USER = "user-ada-signed-in";
@@ -22,8 +22,9 @@ const SIGNED_EMAIL = "ada.signedin@example.com";
 const TYPED_EMAIL = "bob.typed.canary@example.com";
 const PASSWORD = "typed horse battery staple";
 const READER = "golden-2-ops";
-/** The build's std config, as the generated entry passes it (tests run in the app's folder): it holds the `readers` of `modules/accounts/module.ts`. */
-const STD = resolve(".keel/std.json");
+/** The build's std config, as the generated entry passes it, derived from the tree (tests run in the app's folder): it holds the `readers` of `modules/accounts/module.ts`. */
+const STD = derivedStd();
+afterAll(STD.drop);
 
 /** The api over `server` with a switchable identity: each request is made by `who.id` (`''` for no one). */
 async function api(server: SimCtx) {
@@ -34,7 +35,7 @@ async function api(server: SimCtx) {
     ctx: server,
     deployable: "api",
     identity: identity({ identify: async () => who.id }),
-    std: STD,
+    std: STD.file,
   });
   return { app, who };
 }
