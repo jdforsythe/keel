@@ -1,5 +1,5 @@
 # k.stored: Stored promises and Results
-status: proposed
+status: implemented
 
 Of k.failures' carriers, this section judges two: a promise and a `Result` (a promise of one is both). One put in a name, a collection or a property is stored, and stored is not handled: `keel check` asks that its outcome be read. A stored promise nothing reads still rejects into Run time, so its rule is an early warning; a stored `Result` reaches no report, so its rule is load-bearing. The rule reads syntax and types in one file, never what a run reaches. k.given holds what happens where one is handed to other code.
 
@@ -10,7 +10,7 @@ Of k.failures' carriers, this section judges two: a promise and a `Result` (a pr
 - a name whose initializer or an assigned value is an object literal with a property that keeps a carrier, or a call or `new` whose result carries an argument on (k.given): the object was made here;
 - a parameter, and a property of a parameter, as k.given says;
 - a class field whose type is direct: a `private` or `#` field, and any field of a class that is not exported.
-A property of an interface or a type alias is no place. A name bound to an object other code made is none, and neither is a `protected` or public field of an exported class: Not held.
+A property of an interface or a type alias is no place; an object other code made and a `protected` or public field of an exported class are Not held. A `declare`d name is no place, and a place this code never stores into is not reported: nothing can be dropped.
 
 **Reads.** A use of a place is its name (for a field, a property read naming it: in its class when `private` or `#`, else in its file) with the member reads, element reads and method calls after it, as far as the expression's type still keeps a carrier: `ps`, `o.p`, `m.get(k)`, `ps.filter(f)`, `p.then(f)`, `s.get()`. The use reads the place's outcome where that expression is:
 1. awaited: the operand of `await`, the subject of `for await`;
@@ -20,22 +20,22 @@ A property of an interface or a type alias is no place. A name bound to an objec
 5. moved to another place: the initializer of a name or the right side of an assignment to one, directly or as a property or element of an object or array literal or a spread into one;
 6. moved to a bound name: the subject of `for…of` or of a destructuring, one of whose names is itself a place;
 7. the receiver of a method call given a function literal, when a parameter of that function takes the elements and has a read of position 1, 2, 4, 5 or 6 in its body: `rs.map((r) => (r.ok ? null : r.error))`. An element the function returns counts only through the call's own result, when that keeps a carrier and stands in a position of this list.
-Parentheses, a comma's last operand and the branches of `?:`, `&&`, `||` and `??` are seen through. Every other position reads nothing: `.length`, `.size`, `typeof`, `!`, a comparison, a condition, a template, a statement, the receiver of `push`, `set` or `add`, an argument whose parameter is `unknown` or `any`, a destructuring that binds no place (`const { length } = ps`, `for (const [k] of m)`).
+Parentheses, a comma's last operand and the branches of `?:`, `&&`, `||` and `??` are seen through. Every other position reads nothing: `.length`, `.size`, `typeof`, `!`, a comparison, a condition, a template, a statement, the receiver of `push`, `set` or `add`, an argument whose parameter is `unknown` or `any`, a destructuring that binds no place.
 
 **Least set.** The places with a read are the least set such that a place is in it when one use stands in position 1 to 4 or 7, or a use moves it (5, 6) to a place in it. A move in a cycle reads nothing: `p = p`, `ps = ps.filter(alive)`, `b = a` beside `a = b`.
 
-**Used functions.** A read counts only in code that runs: a module's top level, or a function that is used. A function, named or literal, is used where, in code that itself counts, it is called (a call inside its own body aside), returned, exported, bound to a name that is used, or given where the type it meets is a function type as k.floating 3 reads one. A method or a function-valued property is used where it is called by name (`this.drain()`, `hooks.settled()`), or where its class or object literal is exported, returned or given where the type it meets has that member as a function type. A function under `typeof`, given to `unknown` or `any`, or kept in a name or literal that is never so used, holds no read.
+**Used functions.** A read counts in the function that declares its place, a module's top level for a module's name, or in a used function inside it. A function, named or literal, is used where, in code that itself counts, it is called (a call inside its own body aside), returned, exported, bound to a name that is used, or given where the type it meets is a function type as k.floating 3 reads one. A method or a function-valued property is used where it is called by name (`this.drain()`, `hooks.settled()`), or where its class or object literal is exported, returned or given where the type it meets has that member as a function type. A function under `typeof`, given to `unknown` or `any`, or kept in a name or literal that is never so used, holds no read.
 
 **Refusals.** No fix is offered. Of the places with no read, one that a move leads from is not reported: the diagnostic is where the moves end, at each place of a cycle among them. It is at the place's name, where it is declared.
 - A promise: E1456. A `Result`, or a promise of one: E1453.
-- A name with uses: `promise stored, never awaited: await it, return it or give it to an owner`; `Result's failure not read: return r, or use r.error`.
+- A name or field with uses: `promise stored, never awaited: await it, return it or give it to an owner`; `Result's failure not read: return r, or use r.error`.
 - A name with no use at all: `promise not awaited, returned or passed on`; `Result discarded: narrow on r.ok and handle r.error`. A promise name only tested: k.floating 6's message.
 - An exported name: `promise exported, never awaited here: export a function that returns it`; `Result exported, failure not read here: export a function that returns it`.
 - A parameter: k.given's messages.
 
 **Exports.** An exported place is judged in its own file, and a use in an importing file does not count. A module keeps a carrier behind a function: `const started = start()` beside `export const ready = () => started`.
 
-**Not held.** Each is a failure check does not see, stated in k.failures too:
+**Not held.** As k.failures states:
 - an object other code made (a call's result that carries no argument on, a `new` given no carrier) and a `protected` or public field of an exported class: their readers are in files this one cannot see;
 - a place read once and stored into again: `await ps[0]` with three promises in `ps`, a `push` after the drain;
 - a function that reads a place, is exported or given to a function type, and that nothing calls.
@@ -55,5 +55,5 @@ Parentheses, a comma's last operand and the branches of `?:`, `&&`, `||` and `??
 - In `modules/m/once.ts`, `const inflight = new Map<string, Promise<number>>()` and an exported `once(key)` that runs `const hit = inflight.get(key)`, `if (hit !== undefined) return hit`, `const p = load(key)`, `inflight.set(key, p)` and `return p`, with `load` typed `(key: string) => Promise<number>`, is no E1456.
 - `export const ready = save()` alone in `modules/m/ready.ts` is one E1456 at `ready`, message `promise exported, never awaited here: export a function that returns it`, whatever file imports it; `export const last = rr()` is one E1453, message `Result exported, failure not read here: export a function that returns it`; `const started = save()` with `export const ready = () => started` is none.
 - `class Q { private items: Promise<void>[] = []; add() { this.items.push(save()) } }` is one E1456 at `items`, and with a method `async drain() { await Promise.all(this.items) }` and `export class Q`, none; `class B { protected items: Promise<void>[] = [] }` not exported, with `class C extends B { async drain() { await Promise.all(this.items) } }` exported in the same file, is none; `export class B` with that `protected` field and no reader is none.
-- `const p = save() as unknown` followed by `use(p)` is one E1456 at `p`; `const cfg = { writes: new Map<string, Promise<void>>() }` followed by `return cfg` is none, and followed by `use(cfg.writes.size)` one at `cfg`.
+- `const p = save() as unknown` followed by `use(p)` is one E1456 at `p`; `const cfg = { writes: new Map<string, Promise<void>>() }` followed by `return cfg` is none, and followed by `cfg.writes.set('a', save())` and `use(cfg.writes.size)` one at `cfg`.
 - `const ps: Promise<void>[] = [save(), save()]` with `await ps[0]` is no E1456.

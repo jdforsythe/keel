@@ -3,7 +3,7 @@ status: implemented
 
 **Principle.** A failure is either handled by code that reads it or reaches an owner that reports it; no form discards one. It holds in three layers, each checkable: what `keel check` refuses (Sinks, Taking a failure), what the run time reports whatever check missed (Run time), and what neither holds (Not held).
 
-**Sinks.** A carrier is a value that may hold a failure: a promise (its rejection), a `Result` or a promise of one (its `err`), an `error` event. Through its type pass, check follows each carrier app code makes to one of four sinks:
+**Sinks.** A carrier is a value that may hold a failure: a promise (its rejection), a `Result` or a promise of one (its `err`; the failed half alone too, a `Result` narrowed by `!r.ok` or `find`'s `Err | undefined`), an `error` event. Through its type pass, check follows each carrier app code makes to one of four sinks:
 1. taken: a promise awaited (`await`, `for await`); a `Result` whose failure is read (Taking a failure);
 2. returned, to a caller the same rule then judges;
 3. given to an owner that reports: a `task` (k.task), a `Handler` (k.fallbacks Handlers), a `resource`, or a loader, action, guard or runner the kernel awaits;

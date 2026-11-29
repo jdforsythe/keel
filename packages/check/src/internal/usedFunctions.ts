@@ -7,7 +7,8 @@ type Site = ts.Node | "always";
 /** In place of a member's name: an object that stands inside another object or an array. */
 const ANY = "*";
 
-const isFn = (n: ts.Node): n is Fn =>
+/** `n` where it is a function with a body. */
+const asFn = (n: ts.Node): Fn | undefined =>
   (ts.isFunctionDeclaration(n) ||
     ts.isFunctionExpression(n) ||
     ts.isArrowFunction(n) ||
@@ -15,7 +16,10 @@ const isFn = (n: ts.Node): n is Fn =>
     ts.isConstructorDeclaration(n) ||
     ts.isGetAccessorDeclaration(n) ||
     ts.isSetAccessorDeclaration(n)) &&
-  n.body !== undefined;
+  n.body !== undefined
+    ? n
+    : undefined;
+const isFn = (n: ts.Node): boolean => asFn(n) !== undefined;
 
 const exportedDecl = (n: ts.Node): boolean =>
   ts.canHaveModifiers(n) && ts.getModifiers(n)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
@@ -59,7 +63,8 @@ export function usedFunctions(sf: ts.SourceFile, checker: ts.TypeChecker): (node
   const fns: Fn[] = [];
   const byText = new Map<string, ts.Node[]>();
   const index = (n: ts.Node): void => {
-    if (isFn(n)) fns.push(n);
+    const fn = asFn(n);
+    if (fn !== undefined) fns.push(fn);
     if (ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) {
       const list = byText.get(n.text);
       if (list === undefined) byText.set(n.text, [n]);
@@ -240,10 +245,10 @@ export function usedFunctions(sf: ts.SourceFile, checker: ts.TypeChecker): (node
   /** The function whose body holds `n`, if any. */
   const holder = (n: ts.Node): Fn | undefined => {
     if (holderOf.has(n)) return holderOf.get(n);
-    let p: ts.Node | undefined = n.parent;
-    while (p !== undefined && !isFn(p)) p = p.parent;
-    holderOf.set(n, p);
-    return p;
+    let found: Fn | undefined;
+    for (let p: ts.Node | undefined = n.parent; p !== undefined && found === undefined; p = p.parent) found = asFn(p);
+    holderOf.set(n, found);
+    return found;
   };
   const within = (n: ts.Node, fn: Fn): boolean => n.pos >= fn.pos && n.end <= fn.end;
   let used: Set<Fn> | undefined;

@@ -1,5 +1,5 @@
 # k.host-work: Host element work
-status: proposed
+status: implemented
 
 **Work.** `out`, the third argument of a host element code's `mount` (k.host-code), carries `task(work)`, `work: (signal: AbortSignal) => Promise<unknown>`, beside `emit` and `signal`. `out.task(work)` starts a task (k.task) that the `Host` element's scope owns and returns nothing. It needs no running scope and no ctx, so any callback of the code may call it: a raw DOM listener, a timer, an outside library's callback, `mount` and `update` themselves. `work` runs in a microtask after the call and gets `out.signal`. After `dispose`, `out.task` calls nothing.
 

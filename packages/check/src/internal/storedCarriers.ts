@@ -95,8 +95,9 @@ const COMPOUND = new Set([
   ts.SyntaxKind.SlashEqualsToken,
 ]);
 
-const isFnLiteral = (n: ts.Node): n is ts.ArrowFunction | ts.FunctionExpression =>
-  ts.isArrowFunction(n) || ts.isFunctionExpression(n);
+/** `n` where it is a function literal. */
+const fnLiteral = (n: ts.Node): ts.ArrowFunction | ts.FunctionExpression | undefined =>
+  ts.isArrowFunction(n) || ts.isFunctionExpression(n) ? n : undefined;
 
 /** Through parentheses, casts and `!`: an expression is read by its operand's type (k.stored Keeps). */
 function operand(e: ts.Expression): ts.Expression {
@@ -544,12 +545,14 @@ export function storedCarriers(
         const name = p.name.text;
         if (ts.isCallExpression(call) && call.expression === p) {
           // Reads 7: a parameter of a function literal given to the method takes the elements.
-          for (const a of call.arguments)
-            if (isFnLiteral(a))
-              for (const q of callbackPlaces(a, o.kind)) {
-                if (o.place === undefined) fed.push(q);
-                else if (o.live && !o.place.feeds.includes(q)) o.place.feeds.push(q);
-              }
+          for (const a of call.arguments) {
+            const fn = fnLiteral(a);
+            if (fn === undefined) continue;
+            for (const q of callbackPlaces(fn, o.kind)) {
+              if (o.place === undefined) fed.push(q);
+              else if (o.live && !o.place.feeds.includes(q)) o.place.feeds.push(q);
+            }
+          }
           if (o.place !== undefined && call.arguments.some((a) => types.kept(typeOf(a)) !== 0)) o.place.stored = true;
           if (o.kind === PROMISE && handled(call, name)) return READ;
           if (!keeps(typeOf(call))) return none();

@@ -55,8 +55,8 @@ export const charge = (sdk: { charge(cents: number): Promise<string> }, cents: n
     (x) => (x instanceof Error && x.name === 'CardError' ? CardDeclined.make({ reason: reasonOf(x) }) : undefined),
   )
 ```
-The retry's `err` is typed and retried; the rollback's `try`/`finally` lets the throw go on as itself; the SDK's text, which may name the buyer, has nowhere to go: the data is a closed enum.
+The rollback's `try`/`finally` lets the throw go on as itself; the SDK's text, which may name the buyer, has nowhere to go: the data is a closed enum.
 
-**Read the failure.** `if (!r.ok) return` drops `r.error` (E1453): return `r`, read `r.error` or pass `r` on. A promise is awaited, returned or owned by `task(ctx, work)` (E1456); a handler returns its promise or `Result`, failing to the Boundary.
+**Read the failure.** `if (!r.ok) return` drops `r.error` (E1453): return `r`, read `r.error` or pass `r` to a `Result` parameter. A promise is awaited, returned or owned by `task(ctx, work)`, in `hostCode` by `out.task(work)` (E1456). Stored is not handled: `.length`, `typeof` and `unknown` read neither. A handler returns its promise or `Result`, failing to the Boundary.
 
-**Other shapes.** JSON: `const r = Prefs.parseJson(text)`, never a bare `JSON.parse` (E1457); `URL.parse(text)` for an address. A validation failure: `const r = Draft.parse(input); if (!r.ok) return r`. A row that must exist: `row ?? defect('no row', { data: { id } })`. A function that throws today: return `Result<T, E>` if a caller can act, else `defect`.
+**Other shapes.** JSON: `const r = Prefs.parseJson(text)`, never a bare `JSON.parse` (E1457); `URL.parse(text)` for an address. A validation failure: `const r = Draft.parse(input); if (!r.ok) return r`. A row that must exist: `row ?? defect('no row', { data: { id } })`.

@@ -780,10 +780,10 @@ const ROWS: readonly Row[] = [
   ],
   [
     "E1453",
-    "Result discarded, unread, or returned where it is dropped",
-    "A Result as a statement, unread, its failure unread (if (!r.ok) return), or returned where a callback drops it: return r, read r.error, or pass r on.",
+    "Result discarded, unread, stored unread, lost, or returned where it is dropped",
+    "A Result as a statement, read only by r.ok, stored unread, an unread parameter, or given to unknown: return r, or read r.error.",
     "\n```ts\nimport { ok, type KeelError, type Result } from '@keel/schema'\ndeclare const save: () => Result<1, KeelError<'m.t', null>>\nexport function f() { const r = save(); if (!r.ok) return r; return ok(r.value) }```",
-    "k.failures",
+    "k.failures, k.stored, k.given",
   ],
   [
     "E1454",
@@ -795,9 +795,9 @@ const ROWS: readonly Row[] = [
   [
     "E1456",
     "a floating promise, or an onError or error observer that reads nothing",
-    "Forms: a promise as a statement (void too) or tested (!, typeof, if), an unread binding or collection, an async callback whose type drops it, a race loser, an onError or 'error' observer ignoring its event. All but the race are early warnings: the run time reports the rejection too.",
+    "A statement or a tested promise: await it. A stored promise: await it, return it, or give it to a parameter typed as a promise. An async callback: a Handler, a task's work, or out.task in hostCode. A race loser: await it too. All but the race are early warnings.",
     "save() -> await save()",
-    "k.floating",
+    "k.floating, k.stored, k.given",
   ],
   [
     "E1455",
