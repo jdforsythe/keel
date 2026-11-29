@@ -44,6 +44,8 @@ import { dryRunJson } from "./turbo-dry.mjs";
 const root = new URL("..", import.meta.url).pathname;
 const SKIP = new Set(["node_modules", "dist", "fixtures", "reports", "coverage"]);
 const TEST = /\.test\.[cm]?[jt]sx?$/;
+/** The project label vitest puts before a listed file when the package's config names projects. */
+const PROJECT = /^\[[^\]]+\] /;
 /** What a test or conformance file that drives a browser names: Playwright, the e2e entry, or `keel test --e2e`. */
 const BROWSER = /from ["']playwright|@keel\/testing\/e2e|keelE2e\(|\["test", "--e2e"/;
 
@@ -58,7 +60,7 @@ function testFiles(dir) {
   return r.stdout
     .split("\n")
     .filter((l) => TEST.test(l.trim()))
-    .map((l) => l.trim());
+    .map((l) => l.trim().replace(PROJECT, ""));
 }
 
 /** Whether a unit (a package, or one part of a split one) runs a test file that drives a browser. */
