@@ -58,7 +58,7 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 - [ ] `next` lanes 02, 04, 05 and 10 to 17 and 33, in the triage's order, as lanes free up
 - [ ] `next` the kernel held to its own rules: thirteen discarded `Result`s in kernel code (E1453) found when the floating-promise sweep ran over `packages/*/src`; then every app rule run over the kernel's own source as a standing check, each finding fixed or the rule's kernel exemption stated in the spec
 - [ ] `blocked` (A1) the A2 lanes 18 to 32
-- [ ] `next` RFC 0261, stored is not handled (`lane-r-floating`: written, conformance written, built, its 29 real sites fixed; the break-it review and the conformance follow-up before the merge): a promise or `Result` held in a place counts as read only where its outcome is read; `out.task` owns work in a mark
+- [x] `done` RFC 0261, stored is not handled: a stored promise or `Result` must be read, a `Result` left at a statement's end is refused, a function is held to the function type it meets, `out.task` owns work in a mark; 31 real sites fixed; landed with its ledger. Left: the limits the spec states (a carrier past five levels of one declaration, a `Result` in store state, a promise in an object in a collection); `out.task` not run in a browser.
 - [ ] `next` the red-team of RFC 0251's boundary (`tasks/0963-to-p1/red-team-boundary.md`): backlog 1148 to 1154, the two high and two medium fixed on `lane-r-boundary` before it lands, the three low stated as limits in k.boundary or refused
 - [ ] `blocked` (fix lanes) a red-team pass, by Claude and by Codex, that files no new high or medium line
 
