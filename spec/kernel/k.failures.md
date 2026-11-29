@@ -28,11 +28,11 @@ A `catch` clause, a rejection handler (`.catch(g)`, `.then(f, g)`), `Promise.all
 - on a page, the browser reports it, and `mount` and `resume` give it to their ctx's observers (k.runtime Rejections);
 - on a server, E1577 and the health count (k.process); under `keel dev`, E1577 with the thrown text;
 - in a `keel` command that evaluates app code, one E1577 record and exit 1 (k.process Stray rejections); in a test, T0001 (k.test-run).
-The run time sees neither a handler that swallows nor a failure carried as a value. Those two are what check must refuse, and Taking a failure, E1452 and E1453 are where it does.
+The run time sees neither a handler that swallows nor a failure carried as a value. Those two are what check must refuse: Taking a failure, E1452 and E1453.
 
 **Not held.**
 - A failure read into something no person sees: `log(r.error)` where `log` does nothing, a state write nothing renders.
-- What k.stored and k.given list as not held: a carrier given to a kernel or plain npm package typed to keep it; a collection of carriers in a property of an object-typed parameter; an object other code made, and a `protected` or public field of an exported class; a `Result` in a store's state; a place read once and stored into again; a reader that is exported or given on and never called; a parameter handed on in a cycle of calls; a function declared with no body; a promise in a property of an object in a collection; a getter's carrier.
+- What k.stored and k.given list as not held: a carrier given to a kernel or plain npm package typed to keep it; a collection of carriers in an object-typed parameter's property; an object other code made, a `protected` or public field of an exported class; a `Result` in a store's state; a place read once and stored into again; a reader exported or given on and never called; a parameter handed on in a call cycle; a function with no body; a promise in a property of a collection's object; a getter's carrier; a carrier past Keeps' or Parameters' bound; a `Result` two properties into a call's result.
 - A later rejection of a `Promise.all` whose first rejection was taken: the platform attached the handlers.
 - A promise that never settles.
 - A carrier typed `any`, or cast in an `unsafe` range to a type that hides it.

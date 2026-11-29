@@ -16,7 +16,7 @@
   },
   "size": {
     "@keel/check": {
-      "max": "144.8kb",
+      "max": "145.6kb",
       "platform": "node"
     },
     "@keel/check/explain": {

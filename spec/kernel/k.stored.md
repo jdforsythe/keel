@@ -1,16 +1,16 @@
 # k.stored: Stored promises and Results
 status: implemented
 
-Of k.failures' carriers, this section judges two: a promise and a `Result` (a promise of one is both). One put in a name, a collection or a property is stored, and stored is not handled: `keel check` asks that its outcome be read. A stored promise nothing reads still rejects into Run time, so its rule is an early warning; a stored `Result` reaches no report, so its rule is load-bearing. The rule reads syntax and types in one file, never what a run reaches; k.given holds where one is handed on.
+Of k.failures' carriers, this section judges two: a promise and a `Result` (a promise of one is both). One put in a name, a collection or a property is stored, and stored is not handled: `keel check` asks that its outcome be read. Its rule is an early warning for a promise, which still rejects into Run time, and load-bearing for a `Result`, which reaches no report. The rule reads syntax and types in one file, never what a run reaches; k.given holds where one is handed on.
 
-**Keeps.** A type is direct when it is a promise (k.floating) or a `Result`; an array, tuple, `Set`, `Map` (key or value), `WeakMap`, `WeakSet`, their `Readonly` forms, `Iterable`, `Iterator`, `Record` or index signature of a direct type; a `Signal` or `Computed` (k.reactive) of one; or a union with a direct member. A type keeps a carrier when it is direct, or an object type, a default library's aside, with a property whose type keeps one, each type once, one declaration's object types five deep at most. A function type, `any`, `unknown` and a type parameter keep none. A value that keeps a `Result` is kept only by a type that keeps a `Result`: `Promise<unknown>` keeps the promise and loses its `Result`. Under `as`, `satisfies`, a type assertion or `!`, an expression is read by its operand's type.
+**Keeps.** A type is direct when it is a promise (k.floating) or a `Result`; an array, tuple, `Set`, `Map` (key or value), `WeakMap`, `WeakSet`, their `Readonly` forms, `Iterable`, `Iterator`, `Record` or index signature of a direct type; a `Signal` or `Computed` (k.reactive) of one; or a union with a direct member. A type keeps a carrier when it is direct, or an object type, a default library's aside, with a property whose type keeps one; types naming each other keep what any one keeps; each reading goes five object types of one declaration deep at most. A function type, `any`, `unknown` and a type parameter keep none. A value that keeps a `Result` is kept only by a type that keeps a `Result`: `Promise<unknown>` keeps the promise and loses its `Result`. Under `as`, `satisfies`, a type assertion or `!`, an expression is read by its operand's type.
 
 **Places.** In a file E1456 reads (k.floating Scope), a place is:
-- a `const`, `let` or `var` name, a destructured name or a `for…of` name, exported or not, whose declared type is direct or whose initializer or an assigned value is;
+- a `const`, `let` or `var` name, a destructured name or a `for…of` name whose declared type is direct or whose initializer or an assigned value is;
 - a name whose initializer or an assigned value is an object literal with a property that keeps a carrier, or a call or `new` whose result carries an argument on (k.given): the object was made here;
 - a parameter, and a property of a parameter, as k.given says;
 - a class field whose type is direct: a `private` or `#` field, and any field of a class that is not exported.
-A property of an interface or a type alias is no place; an object other code made and a `protected` or public field of an exported class are Not held. A `declare`d name is no place, and a place this code never stores into is not reported: nothing can be dropped.
+A property of an interface or a type alias is no place. A `declare`d name is no place, and a place this code never stores into is not reported: nothing can be dropped.
 
 **Reads.** A use of a place is its name (for a field, a property read or a pattern's property naming it: in its class when `private` or `#`, else in its file) with the member reads, element reads and method calls after it, as far as the expression's type still keeps a carrier: `ps`, `o.p`, `m.get(k)`, `ps.filter(f)`, `p.then(f)`, `s.get()`. The use reads the place's outcome where that expression is:
 1. awaited: the operand of `await`, the subject of `for await`;
@@ -37,6 +37,7 @@ Parentheses, a comma's last operand, an assignment to the place and the branches
 
 **Not held.** As k.failures states:
 - an object other code made (a call's result that carries no argument on, a `new` given no carrier) and a `protected` or public field of an exported class: their readers are in files this one cannot see;
+- a carrier past Keeps' five levels: a type that grows as it expands has no last level;
 - a place read once and stored into again: `await ps[0]` with three promises in `ps`, a `push` after the drain;
 - a function that reads a place, is exported or given to a function type, and that nothing calls.
 
