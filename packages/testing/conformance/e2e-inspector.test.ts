@@ -87,7 +87,9 @@ const named = (body: string, origin: string): string => body.replaceAll(origin, 
 for (const origin of [closedOrigin, redirecting.origin, plain.origin]) {
   const r = await ask(port, url(origin), good)
   expect(r.body).toContain('no inspect document at ' + origin)
-  for (const leak of ['ECONNREFUSED', '302', 'hello', 'refused']) expect(named(r.body, origin).includes(leak)).toBe(false)
+  // the CSP nonce is random hex and is not part of the failure text
+  const text = named(r.body, origin).replace(/[0-9a-f]{16,}/g, '')
+  for (const leak of ['ECONNREFUSED', '302', 'hello', 'refused']) expect(text.includes(leak)).toBe(false)
   texts.push(named(r.body, origin))
 }
 expect(sent().some((s) => s.includes('/admin'))).toBe(false)
