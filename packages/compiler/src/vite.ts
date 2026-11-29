@@ -114,6 +114,12 @@ const shellOf = (
 };
 const CSS_IMPORT = "virtual:keel.css";
 /**
+ * The project roots with a module that may set the motion choice, so the head script ships (k.motion Choice). Held
+ * across plugin instances: the browser build reads the modules, and a `static` deployable's pages are written by
+ * another build of the same process.
+ */
+const MOTION_SET = new Set<string>();
+/**
  * The CSS each browser build loaded (`keel.css`, its P3 blocks guarded for an old `cssTarget`), by its output folder:
  * what that output must hold (k.gamut CSS). Module-wide, since a deployable's `buildApp` runs in a plugin instance
  * other than the one its client environment loads through.
@@ -438,8 +444,6 @@ export default function (): {
    * CSS); a `node` or `static` deployable's whole folder is verified by its `buildApp` instead (`appVerifies`).
    */
   let builtOut = "";
-  // A module of the app that may set the motion choice, so the head script ships (k.motion Choice).
-  let motionSet = false;
   let appVerifies = false;
   let ssrBuild = false;
   /** Each file's path as its name on disk has it (`realpath`), and the root's, for the name tests and E1010. */
@@ -1166,7 +1170,7 @@ export default function (): {
                 std,
               );
               if (failed.length > 0) throw evaluationFailed(failed);
-              if (motionSet || (await offersScheme(at)))
+              if (MOTION_SET.has(root) || (await offersScheme(at)))
                 addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
               await verifyBuilt(path.join(at, out), path.join(at, out));
               return;
@@ -1451,7 +1455,7 @@ export default function (): {
           hosting !== undefined &&
           shellOf() === undefined &&
           fs.existsSync(index) &&
-          (motionSet || (await offersScheme(root)))
+          (MOTION_SET.has(root) || (await offersScheme(root)))
         )
           addSchemeScript(path.dirname(index), ["index.html"]);
         const mark = path.join(root, "dist", hosting ?? "", "keel-mark.svg");
@@ -1477,7 +1481,7 @@ export default function (): {
       const kept =
         census !== undefined ? { code: census, map: null } : lifted === null ? null : { code: lifted, map: null };
       const rel = relOf(id);
-      if (rel !== null && !motionSet && setsMotion(code)) motionSet = true;
+      if (rel !== null && !MOTION_SET.has(root) && setsMotion(code)) MOTION_SET.add(root);
       if (rel === null || stubbed.has(id) || (devStubbed.has(id) && forBrowser(this, options))) return kept;
       const entry = compileModule(rel, lifted ?? code);
       const dupes = flush()
