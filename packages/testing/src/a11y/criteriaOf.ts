@@ -17,7 +17,7 @@ let axeMap: ReadonlyMap<string, readonly string[]> | undefined;
 
 /**
  * The WCAG 2.2 A and AA criteria a rule maps to (k.a11y Claims): an axe-core rule by its `wcag<n>` tags (`wcag143`
- * is 1.4.3), E1702, E1802, E1804, E1820, E1821 and the motion checks E1828 to E1830 (k.motion Checks) by Keel's
+ * is 1.4.3), E1702, E1802, E1804, E1820, E1821 and the motion checks E1828 to E1830 (k.motion-rules Checks) by Keel's
  * map; any other rule maps to none. Criteria outside
  * `WCAG_CRITERIA` (4.1.1, removed in 2.2) are left out.
  */

@@ -2,11 +2,12 @@
 | id | holds |
 |-|-|
 | k.ui | design tokens, base elements, style props, scroll regions and standard slots |
-| k.values | token value forms: characters, numbers, lengths, colors, overlays, the stylesheet |
-| k.motion | motion tokens, `animate`, E1828 to E1830, reduced motion |
-| k.gamut | wide gamut colors, as shipped and judged |
-| k.schemes | light and dark schemes, `SchemeSelect`, `ThemeSelect`, first paint, E1814, E1816 |
-| k.themes | themes, combinations, library themes, E1807 |
+| k.values | characters, numbers, lengths, colors, overlays, the stylesheet |
+| k.motion | tokens, `animate`, reduced motion |
+| k.motion-rules | E1828 to E1830, E1601 motion hints |
+| k.gamut | as shipped and judged |
+| k.schemes | light and dark, `SchemeSelect`, `ThemeSelect`, first paint, E1814, E1816 |
+| k.themes | library themes, E1807 |
 | k.looks | `<id>.<name>` tokens a library ships, needs, E1810 to E1813 |
 | k.a11y | required props, contrast, order and focus, render checks, E1802 |
 | k.a11y-static | contrast checks on token values |

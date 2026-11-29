@@ -30,7 +30,7 @@ const classes = (c: string): string => {
  */
 export function applyStyle(el: Element, props: Readonly<Record<string, unknown>>, role?: string): void {
   const lead = role === undefined ? [] : [role];
-  // A `paused` that can change is the pause control E1828 asks for (k.motion Checks); the render check reads the mark.
+  // A `paused` that can change is the pause control E1828 asks for (k.motion-rules Checks); the render check reads the mark.
   if (isReadable(props.paused) || Object.getOwnPropertyDescriptor(props, "paused")?.get !== undefined)
     pausable().add(el);
   const share = props.share;

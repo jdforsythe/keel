@@ -6,7 +6,7 @@ import { tokenVariants } from "./tokenVariants.ts";
 type Rec = Readonly<Record<string, unknown>>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null;
 
-/** WCAG 2.3.1's general flash: at most 3 a second, judged once the animation plays for 1 s (k.motion Checks). */
+/** WCAG 2.3.1's general flash: at most 3 a second, judged once the animation plays for 1 s (k.motion-rules Checks). */
 const MAX_PER_SECOND = 3;
 const MIN_PLAY_MS = 1000;
 
@@ -92,7 +92,7 @@ function changesOf(tokens: Rec, k: Rec, wraps: boolean): number {
 }
 
 /**
- * E1830's judgement of one `animate` value (k.motion Checks, WCAG 2.3.1): with no `timeline`, playing at least 1 s
+ * E1830's judgement of one `animate` value (k.motion-rules Checks, WCAG 2.3.1): with no `timeline`, playing at least 1 s
  * and flashing over 3 times a second, its `name`, the worst `rate`, its `duration` and the `least` duration in ms
  * that passes; else `undefined`. Over one iteration's frame pairs in offset order, and the last back to the first
  * when it repeats without `alternate`, a change is a pair whose `bg` luminances (an overlay's composited over each of

@@ -2,7 +2,7 @@ type Rec = Readonly<Record<string, unknown>>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null;
 
 /**
- * The token sets a motion check judges (k.motion Checks): the tokens as written, then for each theme the tokens with
+ * The token sets a motion check judges (k.motion-rules Checks): the tokens as written, then for each theme the tokens with
  * that theme's groups laid over them, name by name, in `themes` order; a theme can give a moving `reduced` or a
  * longer duration that the base values do not.
  */

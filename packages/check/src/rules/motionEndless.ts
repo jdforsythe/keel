@@ -10,13 +10,13 @@ import type { RuleDef } from "../types/RuleDef.ts";
 const isRec = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null;
 
 /**
- * E1828 (k.motion Checks, WCAG 2.2.2): a literal `animate`, or its literal `look`'s, that plays over 5 s (`endlessOf`) on an element whose
+ * E1828 (k.motion-rules Checks, WCAG 2.2.2): a literal `animate`, or its literal `look`'s, that plays over 5 s (`endlessOf`) on an element whose
  * `paused` is not bound to a signal or computed, at the `animate` attribute. No fix: bind `paused` to a control.
  */
 export const motionEndless: RuleDef = {
   code: "E1828",
   message: (f) => motionMessages.E1828(f.data),
-  see: "k.motion",
+  see: "k.motion-rules",
   check: ({ file, ast, artifacts }) => {
     const tokens = artifacts.tokens;
     if (!isAppPath(file.path) || !isRec(tokens) || !/animate|look/.test(file.source)) return [];

@@ -2,13 +2,13 @@ import type { MotionLiteral } from "../../types/MotionLiteral.ts";
 import { durationMs } from "./durationMs.ts";
 import { tokenVariants } from "./tokenVariants.ts";
 
-/** The props that move an element (k.motion Checks). */
+/** The props that move an element (k.motion-rules Checks). */
 const MOVES = ["shift", "scale", "rotate"];
 
 const isRec = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null;
 
 /**
- * E1829's judgement of one `transition` value (k.motion Checks): its first prop of `shift`, `scale` and `rotate`, the
+ * E1829's judgement of one `transition` value (k.motion-rules Checks): its first prop of `shift`, `scale` and `rotate`, the
  * `reduced` value it moves for and its `duration`, when that duration's `reduced` is above `0ms` at the base values
  * or, first such, under a theme; else `undefined`.
  */

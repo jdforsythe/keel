@@ -2,7 +2,7 @@ import { str } from "../str.ts";
 
 type Data = Readonly<Record<string, string | number>> | undefined;
 
-/** The messages of E1828, E1829 and E1830 (k.motion Checks) from their findings' data, for `keel check` and the render check alike. */
+/** The messages of E1828, E1829 and E1830 (k.motion-rules Checks) from their findings' data, for `keel check` and the render check alike. */
 export const motionMessages: Readonly<Record<"E1828" | "E1829" | "E1830", (data: Data) => string>> = {
   E1828: (d) => {
     const s = str(d, "seconds");

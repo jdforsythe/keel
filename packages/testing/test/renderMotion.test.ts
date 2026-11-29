@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// k.motion Checks at render: E1828, E1829 and E1830 judge each element's `animate` and `transition`, read back from
+// k.motion-rules Checks at render: E1828, E1829 and E1830 judge each element's `animate` and `transition`, read back from
 // its classes, its own or a look's, with `keel check`'s messages; a bound `paused` is the pause control. Seed 1337.
 import { signal } from "@keel/reactive";
 import { s } from "@keel/schema";

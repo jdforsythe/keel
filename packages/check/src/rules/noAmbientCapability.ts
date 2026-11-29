@@ -20,7 +20,7 @@ const HINTS: ReadonlyMap<string, string> = new Map([
   ["requestAnimationFrame", "frames(ctx, step)"],
   ["matchMedia", "appearance(ctx).reduced()"],
 ]);
-/** Any other media query belongs in CSS, where a style prop takes a value per breakpoint token (k.ui, k.motion Rules). */
+/** Any other media query belongs in CSS, where a style prop takes a value per breakpoint token (k.ui, k.motion-rules Rules). */
 const OTHER_QUERY = "CSS: a style prop keyed by a breakpoint";
 /** A host element code file's frame loop (k.host-code Motion), in place of `frames(ctx, step)`. */
 const HOST_FRAME = "out.frame(step)";
@@ -87,7 +87,7 @@ const endsWith = (p: readonly string[], tail: readonly string[]): boolean =>
  * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope; the
  * message names `frames(ctx, step)` for `requestAnimationFrame` (`out.frame(step)` in a host element code file) and
  * `appearance(ctx).reduced()` for `matchMedia` of a reduced-motion query and CSS, a style prop keyed by a breakpoint,
- * for any other (k.motion Rules).
+ * for any other (k.motion-rules Rules).
  */
 export const noAmbientCapability: RuleDef = {
   code: "E1601",

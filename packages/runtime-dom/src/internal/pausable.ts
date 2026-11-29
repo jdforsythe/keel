@@ -3,7 +3,7 @@ const KEY = Symbol.for("keel.pausable");
 
 /**
  * The elements whose `paused` is bound to a value that can change (k.aria Motion), a signal, a computed or a
- * compiled expression, marked by `@keel/ui` as it renders them, so the render check's E1828 (k.motion Checks) knows
+ * compiled expression, marked by `@keel/ui` as it renders them, so the render check's E1828 (k.motion-rules Checks) knows
  * an animation has its pause control.
  */
 export function pausable(): WeakSet<Element> {

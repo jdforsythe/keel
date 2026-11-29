@@ -2,11 +2,11 @@ import type { MotionLiteral } from "../../types/MotionLiteral.ts";
 import { durationMs } from "./durationMs.ts";
 import { tokenVariants } from "./tokenVariants.ts";
 
-/** WCAG 2.2.2's bound: motion that plays longer needs a pause (k.motion Checks). */
+/** WCAG 2.2.2's bound: motion that plays longer needs a pause (k.motion-rules Checks). */
 const LIMIT_MS = 5000;
 
 /**
- * E1828's judgement of one `animate` value (k.motion Checks), whatever binds `paused`: its `name` and, when it ends,
+ * E1828's judgement of one `animate` value (k.motion-rules Checks), whatever binds `paused`: its `name` and, when it ends,
  * the `seconds` it plays, when it has no `timeline` and plays over 5 s (`'infinite'`, or `delay + iterations ×
  * duration` over 5,000 ms at full values, at the base values or under any theme); else `undefined`.
  */

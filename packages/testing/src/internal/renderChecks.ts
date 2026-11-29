@@ -24,7 +24,7 @@ const mismatchIds = (e: unknown): string[] => {
  * `a11y.json` (E1702, with it), axe-core (E1703), render contrast and reversed focus order (E1804, E1820, with tokens) and personal controls without
  * `autocomplete` (E1821); after a `fire` or `settle()` that kept the page, a `status` region inserted holding text
  * under an element the root held at the last check (E1826); an animation over 5 s with no pause, a transition that
- * moves under reduced motion and a flash (E1828, E1829, E1830, with tokens; k.motion Checks); a `share` value on two
+ * moves under reduced motion and a flash (E1828, E1829, E1830, with tokens; k.motion-rules Checks); a `share` value on two
  * elements (E1831, k.head). Every check runs and the run is recorded for `reports/a11y.json`; then the first failing
  * check throws, in that order.
  */

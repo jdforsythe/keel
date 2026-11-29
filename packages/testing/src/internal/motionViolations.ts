@@ -28,7 +28,7 @@ function literal(v: unknown): MotionLiteral | undefined {
 }
 
 /**
- * E1828, E1829 and E1830 at render (k.motion Checks): each element's `animate` and `transition` read back from its
+ * E1828, E1829 and E1830 at render (k.motion-rules Checks): each element's `animate` and `transition` read back from its
  * motion classes (`motionOfClass`), its own or a look's, else its role's `base` set's (the `keel.base` layer is under every class), judged as `keel check` judges a literal; `paused` counts as
  * bound when `@keel/ui` marked the element `pausable`. One violation per element and code, with `keel check`'s message.
  */

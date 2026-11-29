@@ -5,7 +5,7 @@ import { reducedOf } from "./internal/motion/reducedOf.ts";
 import type { MotionLiteral } from "./types/MotionLiteral.ts";
 
 /**
- * The motion checks of k.motion Checks over one element's motion values, as the render check reads them from its
+ * The motion checks of k.motion-rules Checks over one element's motion values, as the render check reads them from its
  * classes (`@keel/testing`): E1828 for an `animate` over 5 s when `pausedBound` is false, E1829 for a `transition`
  * that moves under reduced motion, E1830 for an `animate` that flashes; each with `keel check`'s message.
  */

@@ -8,6 +8,7 @@
     "k.fixes",
     "k.host",
     "k.looks",
+    "k.motion-rules",
     "k.privacy-reads"
   ],
   "@keel/cli": [
