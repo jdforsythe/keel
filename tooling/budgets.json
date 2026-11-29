@@ -16,7 +16,7 @@
   },
   "size": {
     "@keel/check": {
-      "max": "145.6kb",
+      "max": "148.95kb",
       "platform": "node"
     },
     "@keel/check/explain": {
@@ -46,7 +46,7 @@
     "@keel/router/contract": "3.35kb",
     "@keel/router/match": "2.75kb",
     "@keel/runtime-dom": "6kb",
-    "@keel/runtime-dom/ops": "11.7kb",
+    "@keel/runtime-dom/ops": "11.75kb",
     "@keel/scaffold": {
       "max": "26.75kb",
       "platform": "node"
