@@ -12,12 +12,12 @@ const tokens = {
     soft: { from: { opacity: "half" }, to: { opacity: "1" } },
   },
 };
-const codes = (jsx: string, code: string) =>
+const codes = (jsx: string, code: string, artifacts: Readonly<Record<string, unknown>> = tokens) =>
   check(
     [{ path: "C.tsx", source: `import { Box } from '@keel/ui'\nexport default function C() { return ${jsx} }\n` }],
     {
       types: false,
-      artifacts: { tokens },
+      artifacts: { tokens: artifacts },
     },
   )
     .diagnostics.filter((d) => d.code === code)
@@ -52,8 +52,47 @@ describe("motion checks", () => {
   it("E1830 judges an opacity change of 0.5 or more, not a smaller one", () => {
     const use = (name: string) =>
       `<Box animate={{ name: '${name}', duration: 'd', ease: 'out', iterations: 20 }}>x</Box>`;
-    expect(codes(use("k"), "E1830")).toEqual(['animation "k" flashes 10 times a second; at most 3']);
+    expect(codes(use("k"), "E1830")).toEqual([
+      'animation "k" flashes 10 times a second; at most 3: slow "d" to 334ms or more',
+    ]);
     expect(codes(use("soft"), "E1830")).toEqual([]);
+  });
+
+  it("E1828 and E1829 judge each theme, and E1830 the reduced form at reduced values", () => {
+    const themed = {
+      ...tokens,
+      motion: { ...tokens.motion, calm: { full: "100ms", reduced: "0ms" } },
+      themes: { slow: { motion: { fast: "1s", calm: { full: "400ms", reduced: "100ms" } } } },
+    };
+    expect(
+      codes("<Box animate={{ name: 'k', duration: 'fast', ease: 'out', iterations: 6 }}>x</Box>", "E1828", themed),
+    ).toEqual(['animation "k" plays 6 s with no paused control']);
+    expect(
+      codes("<Box transition={{ props: ['shift'], duration: 'calm', ease: 'out' }}>x</Box>", "E1829", themed),
+    ).toEqual(['shift moves for 100ms under reduced motion; give "calm" reduced 0ms']);
+    const reducedFlash = {
+      ...tokens,
+      motion: { ...tokens.motion, p: { full: "2s", reduced: "100ms" } },
+      keyframes: { ...tokens.keyframes, calm: { from: { opacity: "1" }, reduced: "k" } },
+    };
+    expect(
+      codes(
+        "<Box animate={{ name: 'calm', duration: 'p', ease: 'out', iterations: 20 }}>x</Box>",
+        "E1830",
+        reducedFlash,
+      ),
+    ).toEqual(['animation "calm" flashes 10 times a second; at most 3: slow "p" to 334ms or more']);
+  });
+
+  it("E1601 names appearance(ctx).reduced() for a reduced-motion query only", () => {
+    const e1601 = (call: string) =>
+      check([{ path: "C.tsx", source: `export default function C() { ${call}; return null }\n` }], { types: false })
+        .diagnostics.filter((d) => d.code === "E1601")
+        .map((d) => d.message);
+    expect(e1601("matchMedia('(prefers-reduced-motion: reduce)')")[0]).toContain("appearance(ctx).reduced()");
+    const other = e1601("matchMedia('(min-width: 40em)')");
+    expect(other).toHaveLength(1);
+    expect(other[0]).not.toContain("appearance");
   });
 
   it("a transition written as no literal is not judged", () => {

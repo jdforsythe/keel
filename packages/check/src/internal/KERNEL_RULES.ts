@@ -62,6 +62,7 @@ import { stylesheetImport } from "../rules/stylesheetImport.ts";
 import { superviseInApp } from "../rules/superviseInApp.ts";
 import { themeSelectChoice } from "../rules/themeSelectChoice.ts";
 import { throwingBuiltin } from "../rules/throwingBuiltin.ts";
+import { shareTwice } from "../rules/shareTwice.ts";
 import { transitionLayout } from "../rules/transitionLayout.ts";
 import { txWhileBuilding } from "../rules/txWhileBuilding.ts";
 import { unknownToken } from "../rules/unknownToken.ts";
@@ -143,5 +144,6 @@ export const KERNEL_RULES: readonly RuleDef[] = [
   motionEndless,
   motionReduced,
   motionFlash,
+  shareTwice,
   passwordField,
 ];

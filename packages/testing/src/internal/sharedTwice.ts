@@ -13,6 +13,9 @@ export function sharedTwice(root: Element): void {
       seen.set(v, el);
       continue;
     }
-    throw fail("E1831", `share "${v}" on two elements: ${first.id}, ${el.id}`, { share: v, ids: [first.id, el.id] });
+    throw fail("E1831", `share "${v}" on two elements: ${first.id}, ${el.id}; give each its own value`, {
+      share: v,
+      ids: [first.id, el.id],
+    });
   }
 }

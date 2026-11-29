@@ -84,7 +84,7 @@ const endsWith = (p: readonly string[], tail: readonly string[]): boolean =>
  * names bound by lexical scope (`globalRefs`, rfc:0053). An unexported alias is reported at its uses, not at
  * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope; the
  * message names `frames(ctx, step)` for `requestAnimationFrame` (`out.frame(step)` in a host element code file) and
- * `appearance(ctx).reduced()` for `matchMedia` (k.motion Rules).
+ * `appearance(ctx).reduced()` for `matchMedia` of a reduced-motion query (k.motion Rules).
  */
 export const noAmbientCapability: RuleDef = {
   code: "E1601",
@@ -97,8 +97,13 @@ export const noAmbientCapability: RuleDef = {
     if (!isAppPath(file.path) && !isTestPath(file.path)) return [];
     const g = globalRefs(ast);
     const inHost = hostCodeFiles(project).has(file.path);
-    const hint = (name: string): string =>
-      name === "requestAnimationFrame" && inHost ? HOST_FRAME : (HINTS.get(name) ?? "");
+    // `matchMedia` names `appearance(ctx).reduced()` only for a query it can read as a reduced-motion one.
+    const hint = (name: string, query?: string | null): string =>
+      name === "requestAnimationFrame" && inHost
+        ? HOST_FRAME
+        : name === "matchMedia" && !(query ?? "").includes("prefers-reduced-motion")
+          ? ""
+          : (HINTS.get(name) ?? "");
     /** Source spelling of `p` when `e` spells it (prefix kept), else the resolved path; cut after `keep` segments. */
     const spelled = (e: Expression, p: string[], keep = p.length): string => {
       const raw = pathOf(e);
@@ -176,8 +181,11 @@ export const noAmbientCapability: RuleDef = {
           return hit(c.start, `${spelled(c, p)}()`, n.start, n.end, whole);
         const callee = CALLEES.get(name);
         if (callee !== undefined) return hit(c.start, spelled(c, p), c.start, c.end, callee);
-        if (AMBIENT.has(name)) hit(c.start, spelled(c, p), -1, -1, hint(name));
-        else if (STORAGE.has(p[0] ?? "") && p.length > 1) hit(c.start, spelled(c, p, 1), -1, -1, "");
+        if (AMBIENT.has(name)) {
+          const arg = n.arguments[0];
+          const query = arg === undefined || arg.type === "SpreadElement" ? null : g.constString(arg);
+          hit(c.start, spelled(c, p), -1, -1, hint(name, query));
+        } else if (STORAGE.has(p[0] ?? "") && p.length > 1) hit(c.start, spelled(c, p, 1), -1, -1, "");
       },
       NewExpression: (n) => {
         const p = g.resolve(n.callee);
