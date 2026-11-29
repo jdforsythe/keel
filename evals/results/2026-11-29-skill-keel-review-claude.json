@@ -1,0 +1,17 @@
+{
+  "skill": "keel-review",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 168,
+  "maxTokens": 600,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 38848,
+    "output": 363
+  },
+  "costUsd": 0.21150359999999999,
+  "durationMs": 12123,
+  "startedAt": "2026-11-29T04:45:16.011Z"
+}

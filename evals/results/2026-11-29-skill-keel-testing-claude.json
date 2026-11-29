@@ -4,14 +4,14 @@
   "model": "default",
   "passed": true,
   "tokenEstimate": 1989,
-  "maxTokens": 2000,
+  "maxTokens": 3700,
   "frontmatterOk": true,
   "missing": [],
   "tokens": {
-    "input": 42684,
-    "output": 1072
+    "input": 86225,
+    "output": 1346
   },
-  "costUsd": 0.2488368,
-  "durationMs": 16241,
-  "startedAt": "2026-11-29T04:10:05.820Z"
+  "costUsd": 0.2839132,
+  "durationMs": 23134,
+  "startedAt": "2026-11-29T04:45:29.032Z"
 }
