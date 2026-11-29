@@ -7,6 +7,7 @@
 // "Is no E1828" is asserted in packages/check/conformance/motion-checks.test.ts (E1828 is judged by `keel check`).
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { norm } from "./fixtures.ts";
 import { SEED, css, rulesOf, withBrand } from "./motion-support.ts";
 
 const rulesFor = (c: string, classes: readonly string[]) =>
@@ -22,8 +23,9 @@ describe("k.aria Motion: transition", () => {
     const rules = rulesFor(c, own).filter((r) => r.body.includes("transition:"));
     expect(rules).toHaveLength(1);
     const body = rules[0]?.body ?? "";
-    expect(body).toContain("background-color var(--k-motion-fast) var(--k-ease-out)");
-    expect(body).toContain("scale var(--k-motion-fast) var(--k-ease-out)");
+    // `css` normalizes; the spec's text is normalized the same way, so `) var(` and `)var(`, one CSS value, both match.
+    expect(body).toContain(norm("background-color var(--k-motion-fast) var(--k-ease-out)"));
+    expect(body).toContain(norm("scale var(--k-motion-fast) var(--k-ease-out)"));
   });
 
   test("`states={{ active: { scale: 'press' } }}` has a rule under `:active` declaring `scale:var(--k-scale-press)`", () => {

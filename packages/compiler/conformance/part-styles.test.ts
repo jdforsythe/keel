@@ -16,7 +16,8 @@ export default function ${name}() { return <Listbox id="l" label="Fruit" mode="s
 });
 const HIGHLIGHT = "{{ option: { p: '2', states: { highlighted: { bg: 'accent' } } } }}";
 
-type Usage = { props: Readonly<Record<string, string>>; state?: string };
+// A style prop is a token name or, for `transition`, `animate`, `enter` and `exit` (k.aria Motion), an object, so a usage's props are read as `unknown`.
+type Usage = { props: Readonly<Record<string, unknown>>; state?: string };
 const styled = (files: { path: string; source: string }[]): Usage[] => {
   const r = compile(files);
   expect(r.diagnostics).toEqual([]);

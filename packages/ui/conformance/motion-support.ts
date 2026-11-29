@@ -1,6 +1,6 @@
 // Shared helpers for the k.aria, k.values and k.compiler Motion conformance (not a test file). Public API only. Property seed: 1337.
 // Tokens are written through JSON so a fixture type-checks before `Tokens` names the motion groups; when it does, a builder may pass the literals directly.
-import { TokenSchema } from "@keel/ui";
+import { TokenSchema } from "@keel/ui/tokens";
 import { brandTokens } from "@keel/ui/brand";
 import { compileStyles } from "@keel/ui/css";
 import { norm } from "./fixtures.ts";

@@ -17,9 +17,10 @@ const toggler = (withExit: boolean) =>
   Object.assign(
     () => {
       const when = signal(true);
-      const note = withExit
-        ? { id: "note", exit: { name: "fade", duration: "slow", ease: "out" }, children: "n" }
-        : { id: "note", children: "n" };
+      const note = () =>
+        withExit
+          ? Box({ id: "note", exit: { name: "fade", duration: "slow", ease: "out" }, children: "n" })
+          : Box({ id: "note", children: "n" });
       return Box({
         id: "root",
         children: () => [
@@ -28,7 +29,7 @@ const toggler = (withExit: boolean) =>
             get when() {
               return when.get();
             },
-            children: () => Box(note),
+            children: note,
             fallback: () => document.createTextNode(""),
           }),
         ],

@@ -11,7 +11,8 @@ import { afterEach, describe, expect, test } from "vitest";
 const SEED = 1337;
 afterEach(() => {
   document.documentElement.removeAttribute("data-k-motion");
-  document.cookie = "keel-motion=; Path=/; Max-Age=0";
+  // happy-dom keeps a `Max-Age=0` cookie with an empty value; a past `Expires` removes it.
+  document.cookie = "keel-motion=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
 });
 
 /** Runs `fn` in a detached scope, disposes it, and returns what `fn` returned (undefined when it threw before returning). */
@@ -56,16 +57,19 @@ describe("k.ctx Motion: appearance(ctx).reduced and set({ motion })", () => {
 
   test("after any sequence of picks, `reduced()` is true exactly when the last pick was `reduce` (property)", () => {
     fc.assert(
-      fc.property(fc.array(fc.constantFrom("reduce", "system"), { minLength: 1, maxLength: 8 }), (picks) => {
-        const last = picks[picks.length - 1];
-        const reduced = inScope(() => {
-          const a = appearance(createCtx({ mode: "sim", seed: SEED }));
-          for (const p of picks) a.set({ motion: p });
-          return a.reduced();
-        });
-        expect(reduced).toBe(last === "reduce");
-        expect(document.documentElement.hasAttribute("data-k-motion")).toBe(last === "reduce");
-      }),
+      fc.property(
+        fc.array(fc.constantFrom<"reduce" | "system">("reduce", "system"), { minLength: 1, maxLength: 8 }),
+        (picks) => {
+          const last = picks[picks.length - 1];
+          const reduced = inScope(() => {
+            const a = appearance(createCtx({ mode: "sim", seed: SEED }));
+            for (const p of picks) a.set({ motion: p });
+            return a.reduced();
+          });
+          expect(reduced).toBe(last === "reduce");
+          expect(document.documentElement.hasAttribute("data-k-motion")).toBe(last === "reduce");
+        },
+      ),
       { seed: SEED, numRuns: 40 },
     );
   });
