@@ -787,7 +787,13 @@ export function storedCarriers(
       }
       if (ts.isParameter(p) || ts.isBindingElement(p)) return READ;
       if (ts.isExportAssignment(p)) return { t: "exported", at: top };
-      if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) return none(false, quietLeaf(n));
+      if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) {
+        // A statement's whole value is reported where the statement's own rule reports it: at its first character.
+        let whole: ts.Node = n;
+        while (ts.isParenthesizedExpression(whole.parent) || ts.isVoidExpression(whole.parent)) whole = whole.parent;
+        if (ts.isExpressionStatement(whole.parent)) top = whole;
+        return none(false, quietLeaf(n));
+      }
       return none(isTested(n));
     }
   };

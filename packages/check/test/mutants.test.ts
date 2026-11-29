@@ -3394,7 +3394,7 @@ describe("type check mapping (E1751, E1802, E1001, E1501, E1003, E1453)", () => 
       # union lacking error
 
       # union lacking value
-
+      E1453 3:3 Result discarded: narrow on r.ok and handle r.error
       # non-call statement
 
       # d.ts skipped
