@@ -38,6 +38,12 @@ export default function AddPerson(_props: Infer<typeof Props>, ctx: Ctx) {
     <Dialog
       id="trip.addPerson"
       title="Add a person"
+      styles={{
+        dialog: {
+          enter: { name: "rise", duration: "base", ease: "out" },
+          exit: { name: "fadeOut", duration: "quick", ease: "in" },
+        },
+      }}
       trigger={() => <Text as="span">Add a person</Text>}
       content={(close) => (
         <Box direction="column" gap="3">

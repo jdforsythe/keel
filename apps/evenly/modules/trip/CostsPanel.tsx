@@ -17,7 +17,12 @@ export default function CostsPanel(_props: Infer<typeof Props>) {
       <Box as="ul" id="trip.costs.list" direction="column" gap="2">
         <For each={trip.get("costs")} key="id">
           {(c) => (
-            <Box as="li" id={`trip.costs.${c.id}`}>
+            <Box
+              as="li"
+              id={`trip.costs.${c.id}`}
+              enter={{ name: "rise", duration: "base", ease: "out", stagger: "step" }}
+              exit={{ name: "fadeOut", duration: "quick", ease: "in" }}
+            >
               {c.title}, {money(c.amount, c.currency)}, paid by {nameOf(trip.get("people"), c.payer)}
             </Box>
           )}
