@@ -21,6 +21,13 @@ export async function formAnswer<O>(
     .at(-1);
   if (entry !== undefined) await resolve(ctx, boardOutbox, entry.key, "theirs");
   const e = r.error;
-  const refusal = e.code === "api.status" ? WriteRefusal.parse(e.data.body) : undefined;
-  return err(refusal?.ok === true ? refusal.value : e);
+  if (e.code !== "api.status") return err(e);
+  const refusal = WriteRefusal.parse(e.data.body);
+  if (!refusal.ok)
+    switch (refusal.error.code) {
+      // A body that is no refusal of a write: the status error itself is the answer.
+      case "schema.invalid":
+        return err(e);
+    }
+  return err(refusal.value);
 }

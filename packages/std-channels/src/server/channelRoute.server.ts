@@ -212,7 +212,14 @@ export function channelRoute<P, M, S>(
       // Messages queue behind any pending re-check, so a stream it revokes gets none.
       post: (m) => {
         const r = channel.message?.parse(m);
-        if (r?.ok === true) chain = chain.then(() => deliver({ kind: "message", message: r.value }, () => true));
+        if (r === undefined) return;
+        if (!r.ok)
+          switch (r.error.code) {
+            // A message that is not the channel's shape goes to no stream.
+            case "schema.invalid":
+              return;
+          }
+        chain = chain.then(() => deliver({ kind: "message", message: r.value }, () => true));
       },
       // A re-read or `member` that fails is a denial; the chain goes on for later saves.
       saved: (store, head, read) => {

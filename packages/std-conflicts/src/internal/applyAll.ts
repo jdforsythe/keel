@@ -27,7 +27,13 @@ export function applyAll(
   for (const e of entries) {
     const t = txs.get(e.name);
     const payload = st.payloads.get(e.name)?.parse(e.payload);
-    if (t === undefined || payload === undefined || !payload.ok) return undefined;
+    if (t === undefined || payload === undefined) return undefined;
+    if (!payload.ok)
+      switch (payload.error.code) {
+        // A payload its transaction's schema refuses is a refused entry.
+        case "schema.invalid":
+          return undefined;
+      }
     const applied = attempt(
       () => tx(t, payload.value),
       (x) =>

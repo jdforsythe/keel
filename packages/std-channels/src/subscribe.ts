@@ -76,8 +76,18 @@ export function subscribe<P, M>(
       status.set("connecting");
       back = false;
       req = new AbortController();
-      for await (const r of api.events({ query: params, signal: req.signal }, ctx)) {
-        if (life.signal.aborted || !r.ok) break;
+      events: for await (const r of api.events({ query: params, signal: req.signal }, ctx)) {
+        if (life.signal.aborted) break;
+        if (!r.ok)
+          switch (r.error.code) {
+            // The stream failed: whatever the failure, it reopens after the pause below.
+            case "api.timeout":
+            case "api.network":
+            case "api.status":
+            case "api.decode":
+            case "api.input":
+              break events;
+          }
         const e = r.value;
         if (e.kind === "reset") {
           delay = FIRST_MS;

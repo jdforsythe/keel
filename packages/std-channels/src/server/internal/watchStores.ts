@@ -43,7 +43,12 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
       for (const f of gone) f();
     });
     made.ready = supervise(ctx, "channels.storage", () => started, Rejected.make({})).then((got) => {
-      if (!got.ok) return false;
+      if (!got.ok)
+        switch (got.error.code) {
+          // The start threw and `supervise` reported it: the watch is not listening.
+          case "channels.rejected":
+            return false;
+        }
       made.stop = got.value;
       // Every holder released it while it was starting: it stops as it starts listening.
       if (holders.size === 0) got.value();
@@ -62,17 +67,18 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.stop?.();
   };
   const timer = new AbortController();
+  // The bound, once it has passed: `late`; stopped first, the stop's own code.
   const late = attempt(
     () => ctx.clock.after(LISTEN_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
-  ).then(() => "late" as const);
+  ).then((waited) => (waited.ok ? ("late" as const) : waited.error.code));
   // The start answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
   const heard = supervise(ctx, "channels.storage", () => mine.ready, Rejected.make({}));
   const won = await Promise.race([heard, late]);
   timer.abort();
   await late;
   // Listening: `ready` said so; a refusal (`channels.rejected`) or the bound is not.
-  const listening = won !== "late" && (won.ok ? won.value : won.error.code !== "channels.rejected");
+  const listening = typeof won !== "string" && (won.ok ? won.value : won.error.code !== "channels.rejected");
   if (listening) return release;
   release();
   return undefined;

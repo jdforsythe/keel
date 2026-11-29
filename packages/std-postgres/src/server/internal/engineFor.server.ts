@@ -26,7 +26,7 @@ function sharedEngines(): Map<string, Open> {
 const engines = sharedEngines();
 let clock = Math.max(0, ...[...engines.values()].map((o) => o.used));
 
-const tracked = (open: Open, engine: Engine): Engine => {
+const tracked = (open: Pick<Open, "busy" | "used">, engine: Engine): Engine => {
   const around = async <T>(work: () => Promise<T>): Promise<T> => {
     open.busy++;
     open.used = ++clock;

@@ -12,7 +12,7 @@ const PREFIX = "keel.store.";
  * as a drop (their clients reopen and re-read); the read is supervised as `channels.storage` (k.supervise), so a rejection
  * of any value is reported once (`withinRead`). Keys are read in order. Names no value.
  */
-export async function remoteSaves(ctx: Ctx, hub: Hub, keys: readonly string[]): Promise<void> {
+export async function remoteSaves(ctx: Ctx, hub: Pick<Hub, "sinks" | "watch">, keys: readonly string[]): Promise<void> {
   const reads = new Map<string, Promise<string | null | undefined>>();
   const read = (key: string): Promise<string | null | undefined> => {
     const hit = reads.get(key) ?? withinRead(ctx, ctx.storage.get(key));

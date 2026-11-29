@@ -26,9 +26,18 @@ const waiting = () => (view.get("removals") ?? []).filter((r) => r.state === "hi
  * minutes later unless Undo comes first. Both re-read the board.
  */
 export default function ListsPage(_props: Infer<typeof Props>, ctx: Ctx) {
-  const remove = (listId: TodoList["id"]): Promise<void> =>
-    todosApi.removeList({ params: { listId } }, ctx).then(() => reread(ctx));
-  const undo = (flow: string): Promise<void> => todosApi.undoRemoval({ params: { flow } }, ctx).then(() => reread(ctx));
+  // A refusal (the list or the removal is gone already) re-reads the board like a call done; a call that failed is
+  // the handler's failure.
+  const remove = async (listId: TodoList["id"]) => {
+    const r = await todosApi.removeList({ params: { listId } }, ctx);
+    if (!r.ok && r.error.code !== "api.status") return r;
+    return reread(ctx);
+  };
+  const undo = async (flow: string) => {
+    const r = await todosApi.undoRemoval({ params: { flow } }, ctx);
+    if (!r.ok && r.error.code !== "api.status") return r;
+    return reread(ctx);
+  };
   const f = form(ListDraft);
   return (
     <Box as="section" id="todos.lists" direction="column" gap="5">

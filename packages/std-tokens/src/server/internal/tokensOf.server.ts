@@ -39,7 +39,7 @@ export function tokensOf(engine: Engine, now: () => number): Tokens {
           : typeof ttl === "number" && Number.isInteger(ttl) && ttl >= TTL_MIN && ttl <= TTL_MAX
             ? ttl
             : undefined;
-      if (life === undefined) return TTL;
+      if (life === undefined) return TTL();
       const tokenId = engine.bytes(8).toString("hex");
       const secretBytes = engine.bytes(32);
       const text = `${engine.sim ? "keelsim" : "keel"}_${tokenId}_${secretBytes.toString("hex")}`;
@@ -55,22 +55,22 @@ export function tokensOf(engine: Engine, now: () => number): Tokens {
     },
     idOf: (token) => {
       const id = idOfText(textOf(token), engine.sim);
-      return id === undefined ? MISMATCH : ok(id);
+      return id === undefined ? MISMATCH() : ok(id);
     },
     check: (token, find) => {
       const text = textOf(token);
       const id = idOfText(text, engine.sim);
-      if (id === undefined) return MISMATCH;
+      if (id === undefined) return MISMATCH();
       const row = find(id);
       const got = sha256(text);
-      if (typeof row !== "object" || row === null) return MISMATCH;
+      if (typeof row !== "object" || row === null) return MISMATCH();
       const want = readDigested(row.digest);
       if (want === "format" || want === "parameters") return malformed(want);
       if (want.sim && !engine.sim) return malformed("sim");
       const same = timingSafeEqual(got, want.digest);
-      if (!same || want.sim !== text.startsWith("keelsim_")) return MISMATCH;
+      if (!same || want.sim !== text.startsWith("keelsim_")) return MISMATCH();
       // An expiry the clock does not read as later than now (`NaN` included) has passed.
-      if (want.expiresAt !== null && !(now() < want.expiresAt)) return EXPIRED;
+      if (want.expiresAt !== null && !(now() < want.expiresAt)) return EXPIRED();
       return ok(row);
     },
   };

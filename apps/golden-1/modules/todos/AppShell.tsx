@@ -40,7 +40,13 @@ export default function AppShell(props: Infer<typeof Props> & { readonly childre
       : live(ctx, origin, boardChannel, {}, { read: (c) => todosApi.lists({}, c), hydrate });
   if (origin !== undefined) drain(ctx, boardOutbox, { owner: "" });
   const empty = computed(() => !view.get("canUndo"));
-  const undo = (): Promise<void> => todosApi.undo({}, ctx).then(() => reread(ctx));
+  const undo = async () => {
+    const r = await todosApi.undo({}, ctx);
+    // A refusal is another client's write come last: the board is read again like an undo done. A call that failed
+    // is the handler's failure.
+    if (!r.ok && r.error.code !== "api.status") return r;
+    return reread(ctx);
+  };
   return (
     <Box id="todos.shell" direction="column">
       <Box

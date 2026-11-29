@@ -8,7 +8,7 @@ import { withinRead } from "./withinRead.ts";
  * `{ kind: 'save', store, head }` to every sink, in report order, with a read of `ctx.storage` shared per save and
  * bounded at 5,000 ms on `ctx.clock` (`undefined` past it).
  */
-export function join(ctx: Ctx, hub: Hub, sink: Sink): () => void {
+export function join(ctx: Ctx, hub: Pick<Hub, "sinks" | "stop">, sink: Sink): () => void {
   hub.sinks.add(sink);
   hub.stop ??= observe(ctx, ["save"], (e) => {
     const reads = new Map<string, Promise<string | null | undefined>>();
