@@ -1,6 +1,6 @@
 ---
 name: keel-client
-description: "Build Keel pages: components, routes, forms, widgets, data tables, message sets, locale formats, title, a11y; E1304, E1401, E1407, E1403, E1406, E1703, E1802, E1809, E1810, E1814, E1826, E19xx, E24xx, E28xx, E1583"
+description: "Pages: components, routes, forms, widgets, data tables, message sets, locale formats, title, a11y; E1304, E1401, E1407, E1403, E1406, E1703, E1802, E1809, E1810, E1814, E1826, E19xx, E24xx, E28xx, E1583"
 ---
 
 # Pages, forms, widgets, tables and text

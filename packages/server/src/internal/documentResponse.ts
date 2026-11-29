@@ -10,6 +10,7 @@ import { documentHtml } from "./documentHtml.ts";
 import { framedApart } from "./framedApart.ts";
 import { headHtml } from "./headHtml.ts";
 import { moduleOf } from "./moduleOf.ts";
+import { motionOf } from "./motionOf.ts";
 import { nonceOf } from "./nonceOf.ts";
 import { policyHeader } from "./policyHeader.ts";
 import { schemeOf } from "./schemeOf.ts";
@@ -70,6 +71,7 @@ export function documentResponse(
     nonce,
     r.sv.schemes === true ? schemeOf(r.raw) : undefined,
     themeOf(r.raw, r.sv.themes),
+    motionOf(r.raw),
   );
   return new Response(r.method === "HEAD" ? null : html, {
     status,

@@ -1,6 +1,6 @@
 ---
 name: keel-compliance
-description: "Keel personal data and compliance: .pii(class), clientPii, s.secret and reveal, autocomplete on pii controls, what leaves the browser or lands in a log, the content security policy's limits on app code, the caller lifetime, sessions redaction, pii canary tests, keel evidence and --verify; E1105, E1107, E1111, E1112, E1113, E1570, E1571, E1590, E1591, E1821, E1578, E2201, E2202, E2203, E2506, W1114, E1061, E1062, E1063"
+description: "Personal data: .pii(class), clientPii, s.secret and reveal, autocomplete on pii controls, what leaves the browser or lands in a log, the content security policy's limits on app code, the caller lifetime, sessions redaction, pii canary tests, keel evidence and --verify; E1105, E1107, E1111, E1112, E1113, E1570, E1571, E1590, E1591, E1821, E1578, E2201, E2202, E2203, E2506, W1114, E1061, E1062, E1063"
 ---
 
 # Personal data, secrets, policy, evidence

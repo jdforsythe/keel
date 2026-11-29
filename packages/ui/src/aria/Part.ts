@@ -1,7 +1,9 @@
 import { owner } from "@keel/reactive";
 import { kernelEffect as effect } from "@keel/reactive/internal";
+import { playMotion } from "@keel/runtime-dom/motion";
 import { on, prop } from "@keel/runtime-dom/ops";
 import type { Value } from "@keel/runtime-dom/ops";
+import { USES_ENTER_EXIT } from "../internal/USES_ENTER_EXIT.ts";
 import { appendChildren } from "../internal/appendChildren.ts";
 import { applyIdLang } from "../internal/applyIdLang.ts";
 import { applyStyle } from "../internal/applyStyle.ts";
@@ -212,6 +214,8 @@ export function Part(props: PartProps): Node {
     return make("dialog", (el) => {
       fill(el);
       bound(el);
+      // Enter after `showModal()`; exit after `close()`, shown by a `dialog[data-k-exiting]` rule (k.runtime Motion).
+      const play = USES_ENTER_EXIT ? playMotion() : null;
       let shown = false;
       let back: Element | null = null;
       // `returnFocus` names the trigger (a click may leave focus on `body`); gone, the element focused at open, else
@@ -235,7 +239,10 @@ export function Part(props: PartProps): Node {
           shown = open;
           if (open) {
             back = el.ownerDocument.activeElement;
+            el.removeAttribute("data-k-exiting");
+            el.removeAttribute("inert");
             el.showModal();
+            play?.(el, "enter", () => {});
             const first = el.querySelector(FOCUSABLE);
             if (first instanceof HTMLElement) first.focus();
             else {
@@ -243,8 +250,10 @@ export function Part(props: PartProps): Node {
               el.focus();
             }
           } else {
+            // Closed in the commit, so focus can leave; the exit plays on the closed dialog (k.runtime Motion).
             if (el.open) el.close();
             restore();
+            play?.(el, "exit", () => {});
           }
         });
       });

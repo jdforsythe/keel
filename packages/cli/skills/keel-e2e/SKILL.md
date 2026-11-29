@@ -1,6 +1,6 @@
 ---
 name: keel-e2e
-description: "End-to-end tests of a built Keel app or library in a browser: keel test --e2e, @keel/testing/e2e serve, answer, build, pages by Keel id, problems, log, resume, the runner's reach and run folder; E1705, E1720, E1734-E1738, W1734"
+description: "A built app or library in a browser: keel test --e2e, @keel/testing/e2e serve, answer, build, pages by Keel id, problems, log, resume, the runner's reach and run folder; E1705, E1720, E1734-E1738, W1734"
 ---
 
 # End to end

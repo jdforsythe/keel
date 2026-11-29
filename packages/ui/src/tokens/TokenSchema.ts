@@ -30,37 +30,96 @@ const values = {
   align: value,
   justify: value,
   wrap: value,
+  opacity: value,
+  shift: value,
+  scale: value,
+  rotate: value,
 };
 const stateSet = s.object(values, { closed: true }).optional();
-const styleSet = s.object(
-  {
-    ...values,
-    states: s
-      .object(
-        {
-          selected: stateSet,
-          checked: stateSet,
-          pressed: stateSet,
-          expanded: stateSet,
-          current: stateSet,
-          highlighted: stateSet,
-          hover: stateSet,
-          focusVisible: stateSet,
-          active: stateSet,
-          disabled: stateSet,
-        },
-        { closed: true },
-      )
-      .optional(),
-  },
-  { closed: true },
-);
-const set = styleSet.optional();
+/** A motion prop in a set (k.aria Motion), its fields as at a use; `compileStyles` judges their tokens. */
+const timed = { name: s.string(), duration: s.string(), ease: s.string(), delay: s.string().optional() };
+const motionProps = {
+  transition: s
+    .object(
+      {
+        props: s.array(s.enum(["opacity", "shift", "scale", "rotate", "bg", "fg", "shadow", "radius", "border"])),
+        duration: s.string(),
+        ease: s.string(),
+        delay: s.string().optional(),
+      },
+      { closed: true },
+    )
+    .optional(),
+  animate: s
+    .object(
+      {
+        ...timed,
+        duration: s.string().optional(),
+        iterations: s.union([s.int({ min: 1, max: 100 }), s.literal("infinite")]).optional(),
+        direction: s.enum(["normal", "reverse", "alternate"]).optional(),
+        fill: s.enum(["none", "forwards", "backwards", "both"]).optional(),
+        timeline: s.enum(["scroll", "view"]).optional(),
+        range: s.enum(["entry", "exit", "cover", "contain"]).optional(),
+      },
+      { closed: true },
+    )
+    .optional(),
+  enter: s.object({ ...timed, stagger: s.string().optional() }, { closed: true }).optional(),
+  exit: s.object(timed, { closed: true }).optional(),
+};
+const states = s
+  .object(
+    {
+      selected: stateSet,
+      checked: stateSet,
+      pressed: stateSet,
+      expanded: stateSet,
+      current: stateSet,
+      highlighted: stateSet,
+      hover: stateSet,
+      focusVisible: stateSet,
+      active: stateSet,
+      disabled: stateSet,
+    },
+    { closed: true },
+  )
+  .optional();
+const styleSet = s.object({ ...values, ...motionProps, states }, { closed: true });
+/** A `base` role's set: a look's but `enter` and `exit`, which the runtime plays from an element's own classes. */
+const set = s
+  .object({ ...values, transition: motionProps.transition, animate: motionProps.animate, states }, { closed: true })
+  .optional();
 
 /** The three scheme lists `schemes` may be (k.schemes). */
 const SCHEMES = ["light", "dark", "light,dark"];
 
 const colors = s.record(s.union([s.string(), pair])).optional();
+const durations = s
+  .record(s.union([s.string(), s.object({ full: s.string(), reduced: s.string() }, { closed: true })]))
+  .optional();
+/** A keyframes token's shape: frames of token names and a `reduced` name; their forms are `valueForms`'. */
+const keyframes = s.record(s.record(s.union([s.string(), s.record(s.string())]))).optional();
+const timing = { duration: s.string(), ease: s.string() };
+const view = s
+  .object(
+    {
+      page: s
+        .object(
+          {
+            ...timing,
+            out: s.string().optional(),
+            in: s.string().optional(),
+            back: s.object({ out: s.string(), in: s.string() }, { closed: true }).optional(),
+          },
+          { closed: true },
+        )
+        .optional(),
+      share: s.object(timing, { closed: true }).optional(),
+    },
+    { closed: true },
+  )
+  .optional();
+const motionGroups = { motion: durations, ease: scale, opacity: scale, shift: scale, scale, rotate: scale };
 const theme = s.object(
   {
     when: s.enum(["choice", "contrast", "print"]).optional(),
@@ -74,6 +133,7 @@ const theme = s.object(
     weight: scale,
     shadow: scale,
     border: scale,
+    ...motionGroups,
   },
   { closed: true },
 );
@@ -93,7 +153,9 @@ const shape = s.object(
     shadow: scale,
     border: scale,
     breakpoint: scale,
-    motion: scale,
+    ...motionGroups,
+    keyframes,
+    view,
     base: s
       .object(
         {

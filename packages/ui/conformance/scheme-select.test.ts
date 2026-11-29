@@ -2,7 +2,7 @@
 // Spec: k.schemes, clause "`<SchemeSelect id=\"scheme\" label=\"Scheme\" labels={{ system: 'System', light: 'Light', dark: 'Dark' }} />` renders a `select` with options of values `system`, `light`, `dark` and texts `System`, `Light`, `Dark`, value `system`, with no axe violations."
 // Spec: k.schemes, clause "`SchemeSelect`'s server HTML has the `hidden` attribute, and after `resume` or `mount` it has none."
 // Spec: k.schemes, clause "After `fire('scheme', { type: 'change', value: 'dark' })`, `document.documentElement` has `data-k-scheme=\"dark\"` and `document.cookie` holds `keel-scheme=dark`; after `fire('scheme', { type: 'change', value: 'system' })`, it has no `data-k-scheme` and `document.cookie` holds no `keel-scheme`."
-// k.schemes, Choice: `SchemeSelect` renders as `Select` does with the options `system`, `light`, `dark` in that order, `labels`, exactly one of `label` and `labelledBy` (E1802), role class `k-control`, and `id`; picking `light` or `dark` writes `keel-scheme=<value>; Path=/; Max-Age=31536000; SameSite=Lax` (`; Secure` on https); picking `system` removes the attribute and writes `keel-scheme=; Path=/; Max-Age=0; SameSite=Lax`.
+// k.schemes, Choice: `SchemeSelect` renders as `Select` does with the options `system`, `light`, `dark` in that order, `labels`, exactly one of `label` and `labelledBy` (E1802), role class `k-control`, and `id`; picking `light` or `dark` writes `keel-scheme=<value>; Path=/; Max-Age=31536000; SameSite=Lax` (`; Secure` on https); picking `system` removes the attribute and writes `keel-scheme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`.
 // Spec text (k.schemes): "It renders with `hidden` on the element it returns, the wrapper holding its label and its select, which the runtime removes at mount and at resume, so a visitor with no script sees no control and gets the system preference."
 // Seed: 1337 (fc.assert below).
 // `fire(id, { type: 'change', value })` is the @keel/testing harness call; here `value` is set on the `select` and a bubbling `change` event is dispatched, the path `fire` takes.
@@ -58,7 +58,7 @@ function logCookieWrites(): { writes: string[]; stop: () => void } {
   });
   return { writes, stop: () => void Reflect.deleteProperty(document, "cookie") };
 }
-const EXPIRED = "keel-scheme=; Path=/; Max-Age=0; SameSite=Lax";
+const EXPIRED = "keel-scheme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
 
 describe("k.schemes: SchemeSelect", () => {
   test("`<SchemeSelect id=\"scheme\" label=\"Scheme\" labels={{ system: 'System', light: 'Light', dark: 'Dark' }} />` renders a `select` with options of values `system`, `light`, `dark` and texts `System`, `Light`, `Dark`, value `system`", () => {
@@ -189,7 +189,7 @@ describe("k.schemes: picking", () => {
     );
   });
 
-  test("a pick writes `keel-scheme=<value>; Path=/; Max-Age=31536000; SameSite=Lax`, and `system` writes `keel-scheme=; Path=/; Max-Age=0; SameSite=Lax`", async () => {
+  test("a pick writes `keel-scheme=<value>; Path=/; Max-Age=31536000; SameSite=Lax`, and `system` writes `keel-scheme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`", async () => {
     const written: string[] = [];
     const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), "cookie");
     const seen = (v: string): void => {
@@ -212,7 +212,7 @@ describe("k.schemes: picking", () => {
       if (descriptor !== undefined) Object.defineProperty(Object.getPrototypeOf(document), "cookie", descriptor);
     }
     expect(written).toContain("keel-scheme=light; Path=/; Max-Age=31536000; SameSite=Lax");
-    expect(written).toContain("keel-scheme=; Path=/; Max-Age=0; SameSite=Lax");
+    expect(written).toContain("keel-scheme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax");
   });
 });
 

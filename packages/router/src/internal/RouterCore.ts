@@ -2,6 +2,7 @@ import type { Ctx } from "@keel/ctx";
 import type { KeelError, Result } from "@keel/schema";
 import type { FormHandle } from "../types/FormHandle.ts";
 import type { Href } from "../types/Href.ts";
+import type { NavigateOptions } from "../types/NavigateOptions.ts";
 import type { Verb } from "../types/Verb.ts";
 
 /**
@@ -11,7 +12,7 @@ import type { Verb } from "../types/Verb.ts";
  */
 export type RouterCore = {
   readonly ctx: Ctx;
-  navigate(href: Href, opts?: { readonly replace?: boolean }): Promise<void>;
+  navigate(href: Href, opts?: NavigateOptions): Promise<void>;
   accepts(action: Href, method: Verb): boolean | null;
   submit(req: {
     readonly action: Href;

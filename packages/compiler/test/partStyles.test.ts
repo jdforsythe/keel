@@ -109,3 +109,32 @@ describe("E1823 forwarding is resolved by binding", () => {
     expect(r.diagnostics.filter((d) => d.code === "E1823")).toHaveLength(1);
   });
 });
+
+describe("motion in part styles and looks (k.motion Animations)", () => {
+  const enter = { name: "rise", duration: "base", ease: "out" };
+  test("a part style's literal motion props are usages", () => {
+    const { usages: u } = usages(
+      `import { Dialog } from '@keel/std-headless'\nexport default function C() { return <Dialog id="d" styles={{ dialog: { enter: { name: 'rise', duration: 'base', ease: 'out' }, p: '2' } }} /> }\n`,
+    );
+    expect(u).toContainEqual({ props: { enter } });
+    expect(u).toContainEqual({ props: { p: "2" } });
+  });
+
+  test("a look's motion props lower to their classes unless the element writes its own", () => {
+    const looks = { pop: { p: "2", enter, exit: { name: "fade", duration: "base", ease: "out" } } };
+    const lowered = (jsx: string): string => {
+      const r = compile(
+        [{ path: "C.tsx", source: `import { Box } from '@keel/ui'\nexport default function C() { return ${jsx} }\n` }],
+        { looks },
+      );
+      expect(r.diagnostics).toEqual([]);
+      return r.outputs[0]?.code ?? "";
+    };
+    const code = lowered(`<Box id="b" look="pop">x</Box>`);
+    expect(code).toMatch(/k-enter-rise_base_out___\w+/);
+    expect(code).toMatch(/k-exit-fade_base_out__\w+/);
+    const own = lowered(`<Box id="b" look="pop" enter={{ name: 'fade', duration: 'base', ease: 'out' }}>x</Box>`);
+    expect(own).not.toMatch(/k-enter-rise/);
+    expect(own).toMatch(/k-exit-fade_base_out__\w+/);
+  });
+});

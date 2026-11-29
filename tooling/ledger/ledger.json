@@ -2,10 +2,10 @@
   "version": 1,
   "unsafe": 36,
   "hostElements": 4,
-  "negativeTypes": 90,
+  "negativeTypes": 93,
   "rungs": {
-    "example": 3173,
-    "probabilistic": 521,
+    "example": 3271,
+    "probabilistic": 524,
     "exhaustive": 21,
     "proven": 96,
     "monitored": 8
@@ -341,6 +341,12 @@
     ]
   },
   "exports": [
+    {
+      "pkg": "evenly",
+      "name": "MotionSetting",
+      "file": "evenly:app/MotionSetting.tsx",
+      "rung": "none"
+    },
     {
       "pkg": "evenly",
       "name": "StartPage",
@@ -2905,6 +2911,12 @@
     },
     {
       "pkg": "check",
+      "name": "motionFindings",
+      "file": "packages/check/src/motionFindings.ts",
+      "rung": "none"
+    },
+    {
+      "pkg": "check",
       "name": "outputSchemas",
       "file": "packages/check/src/outputSchemas.ts",
       "rung": "probabilistic"
@@ -4471,6 +4483,12 @@
     },
     {
       "pkg": "ui",
+      "name": "frames",
+      "file": "packages/ui/src/frames.ts",
+      "rung": "example"
+    },
+    {
+      "pkg": "ui",
       "name": "hostCode",
       "file": "packages/ui/src/hostCode.ts",
       "rung": "proven"
@@ -4763,6 +4781,14 @@
     },
     {
       "item": "k.aria#5048e710",
+      "rung": "example"
+    },
+    {
+      "item": "k.aria#1c6d26d0",
+      "rung": "example"
+    },
+    {
+      "item": "k.aria#a43f1907",
       "rung": "example"
     },
     {
@@ -7318,6 +7344,30 @@
       "rung": "example"
     },
     {
+      "item": "k.head#46985b71",
+      "rung": "example"
+    },
+    {
+      "item": "k.head#9b40ad35",
+      "rung": "example"
+    },
+    {
+      "item": "k.head#77a8e42f",
+      "rung": "example"
+    },
+    {
+      "item": "k.head#da715d56",
+      "rung": "example"
+    },
+    {
+      "item": "k.head#30279fd3",
+      "rung": "example"
+    },
+    {
+      "item": "k.head#706f4b75",
+      "rung": "example"
+    },
+    {
       "item": "k.host-code#0f28b5df",
       "rung": "example"
     },
@@ -7339,6 +7389,10 @@
     },
     {
       "item": "k.host-code#f98e8e38",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-code#d921bb72",
       "rung": "example"
     },
     {
@@ -8079,6 +8133,70 @@
     },
     {
       "item": "k.module#d190757c",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#24187494",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#8a5b4d68",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#76a9a234",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#020bc068",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#cdfa6d62",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion-rules#5f39a7f2",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#e2d7ddc1",
+      "rung": "probabilistic"
+    },
+    {
+      "item": "k.motion#407fe7c0",
+      "rung": "probabilistic"
+    },
+    {
+      "item": "k.motion#c1c797a4",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#30aaa9a7",
+      "rung": "probabilistic"
+    },
+    {
+      "item": "k.motion#4da679b1",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#1885774b",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#8a7ff20c",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#cc998704",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#ec30fd7c",
+      "rung": "example"
+    },
+    {
+      "item": "k.motion#5d8e11bb",
       "rung": "example"
     },
     {
@@ -9147,6 +9265,22 @@
     },
     {
       "item": "k.runtime#0708795b",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#a7267604",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#dd0d8b61",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#aba24962",
+      "rung": "example"
+    },
+    {
+      "item": "k.runtime#07d1eec8",
       "rung": "example"
     },
     {
@@ -10622,10 +10756,6 @@
       "rung": "example"
     },
     {
-      "item": "k.ui#5b67f514",
-      "rung": "example"
-    },
-    {
       "item": "k.ui#2979a24d",
       "rung": "example"
     },
@@ -10896,6 +11026,10 @@
     {
       "item": "k.values#2ebac48c",
       "rung": "probabilistic"
+    },
+    {
+      "item": "k.values#922815ba",
+      "rung": "example"
     },
     {
       "item": "std.brands#d54b9d13",
@@ -12632,6 +12766,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/evenly:app.start#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/evenly:app.start#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/evenly:app.start#2.4.1",
       "rung": "example"
     },
@@ -12709,6 +12851,14 @@
     },
     {
       "item": "a11y:apps/evenly:trip.show#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/evenly:trip.show#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/evenly:trip.show#2.3.3",
       "rung": "example"
     },
     {
@@ -12792,6 +12942,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/golden-1:todos.edit#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-1:todos.edit#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/golden-1:todos.edit#2.4.1",
       "rung": "example"
     },
@@ -12869,6 +13027,14 @@
     },
     {
       "item": "a11y:apps/golden-1:todos.index#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-1:todos.index#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-1:todos.index#2.3.3",
       "rung": "example"
     },
     {
@@ -12952,6 +13118,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/golden-1:todos.list#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-1:todos.list#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/golden-1:todos.list#2.4.1",
       "rung": "example"
     },
@@ -13029,6 +13203,14 @@
     },
     {
       "item": "a11y:apps/golden-2:recipes.catalog#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.catalog#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.catalog#2.3.3",
       "rung": "example"
     },
     {
@@ -13112,6 +13294,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/golden-2:recipes.index#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.index#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/golden-2:recipes.index#2.4.1",
       "rung": "example"
     },
@@ -13189,6 +13379,14 @@
     },
     {
       "item": "a11y:apps/golden-2:recipes.new#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.new#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.new#2.3.3",
       "rung": "example"
     },
     {
@@ -13272,6 +13470,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/golden-2:recipes.show#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/golden-2:recipes.show#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/golden-2:recipes.show#2.4.1",
       "rung": "example"
     },
@@ -13349,6 +13555,14 @@
     },
     {
       "item": "a11y:apps/household:app.start#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:app.start#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:app.start#2.3.3",
       "rung": "example"
     },
     {
@@ -13432,6 +13646,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/household:members.profile#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:members.profile#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/household:members.profile#2.4.1",
       "rung": "example"
     },
@@ -13509,6 +13731,14 @@
     },
     {
       "item": "a11y:apps/household:members.signin#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:members.signin#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:members.signin#2.3.3",
       "rung": "example"
     },
     {
@@ -13592,6 +13822,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/household:members.signup#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:members.signup#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/household:members.signup#2.4.1",
       "rung": "example"
     },
@@ -13669,6 +13907,14 @@
     },
     {
       "item": "a11y:apps/household:receipts.book#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:receipts.book#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:receipts.book#2.3.3",
       "rung": "example"
     },
     {
@@ -13752,6 +13998,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/household:setup.form#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:setup.form#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/household:setup.form#2.4.1",
       "rung": "example"
     },
@@ -13829,6 +14083,14 @@
     },
     {
       "item": "a11y:apps/household:shopping.list#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:shopping.list#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/household:shopping.list#2.3.3",
       "rung": "example"
     },
     {
@@ -13912,6 +14174,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:apps/inspector:inspector.index#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/inspector:inspector.index#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:apps/inspector:inspector.index#2.4.1",
       "rung": "example"
     },
@@ -13989,6 +14259,14 @@
     },
     {
       "item": "a11y:apps/sessions:ops.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/sessions:ops.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:apps/sessions:ops.home#2.3.3",
       "rung": "example"
     },
     {
@@ -14072,6 +14350,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/client-only-api:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/client-only-api:app.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/client-only-api:app.home#2.4.1",
       "rung": "example"
     },
@@ -14149,6 +14435,14 @@
     },
     {
       "item": "a11y:examples/client-only-api:app.releases#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/client-only-api:app.releases#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/client-only-api:app.releases#2.3.3",
       "rung": "example"
     },
     {
@@ -14232,6 +14526,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/codemod-place:shop.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/codemod-place:shop.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/codemod-place:shop.home#2.4.1",
       "rung": "example"
     },
@@ -14309,6 +14611,14 @@
     },
     {
       "item": "a11y:examples/compose-peers:front.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/compose-peers:front.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/compose-peers:front.home#2.3.3",
       "rung": "example"
     },
     {
@@ -14392,6 +14702,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/host-component:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/host-component:app.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/host-component:app.home#2.4.1",
       "rung": "example"
     },
@@ -14469,6 +14787,14 @@
     },
     {
       "item": "a11y:examples/library-app:app.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/library-app:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/library-app:app.home#2.3.3",
       "rung": "example"
     },
     {
@@ -14552,6 +14878,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/links-in:places.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/links-in:places.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/links-in:places.home#2.4.1",
       "rung": "example"
     },
@@ -14629,6 +14963,14 @@
     },
     {
       "item": "a11y:examples/links-in:places.place#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/links-in:places.place#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/links-in:places.place#2.3.3",
       "rung": "example"
     },
     {
@@ -14712,6 +15054,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/native-capacitor:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/native-capacitor:app.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/native-capacitor:app.home#2.4.1",
       "rung": "example"
     },
@@ -14789,6 +15139,14 @@
     },
     {
       "item": "a11y:examples/native-tauri:app.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/native-tauri:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/native-tauri:app.home#2.3.3",
       "rung": "example"
     },
     {
@@ -14872,6 +15230,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/openapi-import:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/openapi-import:app.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/openapi-import:app.home#2.4.1",
       "rung": "example"
     },
@@ -14949,6 +15315,14 @@
     },
     {
       "item": "a11y:examples/shell-mount:notes.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/shell-mount:notes.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/shell-mount:notes.home#2.3.3",
       "rung": "example"
     },
     {
@@ -15032,6 +15406,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/shell-mount:notes.note#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/shell-mount:notes.note#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/shell-mount:notes.note#2.4.1",
       "rung": "example"
     },
@@ -15109,6 +15491,14 @@
     },
     {
       "item": "a11y:examples/shell-mount:notes.signin#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/shell-mount:notes.signin#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/shell-mount:notes.signin#2.3.3",
       "rung": "example"
     },
     {
@@ -15192,6 +15582,14 @@
       "rung": "example"
     },
     {
+      "item": "a11y:examples/static-client:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/static-client:app.home#2.3.3",
+      "rung": "example"
+    },
+    {
       "item": "a11y:examples/static-client:app.home#2.4.1",
       "rung": "example"
     },
@@ -15269,6 +15667,14 @@
     },
     {
       "item": "a11y:examples/third-party-origin:app.home#2.2.2",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/third-party-origin:app.home#2.3.1",
+      "rung": "example"
+    },
+    {
+      "item": "a11y:examples/third-party-origin:app.home#2.3.3",
       "rung": "example"
     },
     {

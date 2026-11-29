@@ -1,7 +1,8 @@
 // Spec: k.schemes, clause "`keel build` of a `static` deployable, and of a `client` deployable, with both schemes and no `SchemeSelect` writes an `index.html` whose head holds a `<script src=\"/assets/keel-scheme-` before its first `<link rel=\"stylesheet\"`, naming a file of at most 300 bytes; with one scheme and no theme to choose, no `keel-scheme` script."
 // Spec: k.schemes, clause "A `createApp` whose `schemes.json` is `{ \"schemes\": [\"light\"], \"themes\": [\"slate\"] }` answers `Cookie: keel-theme=slate` with `<html` carrying `data-k-theme=\"slate\"`, and `keel-theme=nope` with none; a `static` build with one scheme and a `choice` theme has the `keel-scheme` script, and with only a `print` theme none."
-// Spec text (k.schemes): "A `client` or `static` deployable in an app with both schemes or a `choice` theme holds in each document's head, before its first stylesheet link, `<script src=\"/assets/keel-scheme-<hash>.js\"></script>`: a classic script of at most 300 bytes that sets the attributes from the cookies before the body is parsed, `data-k-theme` only to a theme name's form. `script-src 'self'` allows it and nothing is inline (k.security)."
-// Spec text (k.schemes): "An app with neither holds no scheme script."
+// Spec text (k.schemes): "A `client` or `static` deployable in an app with both schemes, a `choice` theme or a motion token (k.motion) holds in each document's head, before its first stylesheet link, `<script src=\"/assets/keel-scheme-<hash>.js\"></script>`: a classic script of at most 300 bytes that sets the attributes from the cookies before the body is parsed, `data-k-theme` only to a theme name's form. `script-src 'self'` allows it and nothing is inline (k.security)."
+// Spec text (k.schemes): "An app with none holds no scheme script."
+// Spec text (k.motion, Choice): "it ships whenever the tokens hold any `motion`, `keyframes` or `view` token, a single `motion` value too"
 // Spec text (k.schemes): "A `client` deployable builds to `dist/<name>/` with or without `servedBy` (k.hosting Artifact), its one document `index.html`."
 // Seed: 1337 (no generated input: five spawned builds per adapter (the two theme builds are the second clause's: `static` and `client` alike), shared by the cases: both schemes with no `SchemeSelect`, both schemes with one, one scheme).
 // Needs a real browser: that the script sets the attribute before the body is parsed, and that no flash shows, are end-to-end cases (RFC 0243 owed list); here the script's text is read for the cookie name and the attribute it writes, and its bytes counted. The script ships whenever the app has both schemes, whether or not a page renders a `SchemeSelect`; a `SchemeSelect` over one scheme is E1814 (packages/check/conformance/schemes-own-folder.test.ts), so the one-scheme build renders none.
@@ -23,11 +24,21 @@ const withSelect = (adapter: string): Tree => ({
   "modules/s/Page.tsx": SELECT_PAGE,
 });
 const withoutSelect = (adapter: string): Tree => ({ ...staticTree("none", undefined, adapter), "tokens.ts": TOKENS });
-const ONE_TOKENS = `import { brandTokens } from "@keel/ui/brand";\nexport const tokens = brandTokens;\n`;
+// "none": one scheme, no `choice` theme, and `brandTokens` with its `motion` group left out, so the tokens hold no `motion`, `keyframes` or `view` token.
+const BARE = `const { motion: _motion, ...rest } = brandTokens;\n`;
+const ONE_TOKENS = `import { defineTokens } from "@keel/ui/tokens";\nimport { brandTokens } from "@keel/ui/brand";\n${BARE}export const tokens = defineTokens({ ...rest });\n`;
 const oneScheme = (adapter: string): Tree => ({ ...staticTree("none", undefined, adapter), "tokens.ts": ONE_TOKENS });
+// One scheme, no `choice` theme, `brandTokens` whole: its `motion.fast` is a single `motion` value. packages/cli/conformance/motion-head-script.test.ts asserts this for `static` only; the `client` half is here.
+const MOTION_TOKENS = `import { brandTokens } from "@keel/ui/brand";\nexport const tokens = brandTokens;\n`;
+const oneMotion = (adapter: string): Tree => ({
+  ...staticTree("none", undefined, adapter),
+  "tokens.ts": MOTION_TOKENS,
+});
+const motionDirs = new Map<string, string>();
+const motionDir = (adapter: string): string => motionDirs.get(adapter) ?? "";
 
 const CHOICE_TOKENS = `import { defineTokens } from "@keel/ui/tokens";\nimport { brandTokens } from "@keel/ui/brand";\nexport const tokens = defineTokens({ ...brandTokens, themes: { slate: { color: { surface: "#F4F7FB" } } } });\n`;
-const PRINT_TOKENS = `import { defineTokens } from "@keel/ui/tokens";\nimport { brandTokens } from "@keel/ui/brand";\nexport const tokens = defineTokens({ ...brandTokens, themes: { paper: { when: "print", color: { surface: "#FFFFFF" } } } });\n`;
+const PRINT_TOKENS = `import { defineTokens } from "@keel/ui/tokens";\nimport { brandTokens } from "@keel/ui/brand";\n${BARE}export const tokens = defineTokens({ ...rest, themes: { paper: { when: "print", color: { surface: "#FFFFFF" } } } });\n`;
 const choiceTheme = (adapter: string): Tree => ({
   ...staticTree("none", undefined, adapter),
   "tokens.ts": CHOICE_TOKENS,
@@ -60,6 +71,7 @@ beforeAll(() => {
     selectDirs.set(a, materialize(withSelect(a)));
     plainDirs.set(a, materialize(withoutSelect(a)));
     oneDirs.set(a, materialize(oneScheme(a)));
+    motionDirs.set(a, materialize(oneMotion(a)));
     choiceDirs.set(a, materialize(choiceTheme(a)));
     printDirs.set(a, materialize(printTheme(a)));
   }
@@ -69,6 +81,7 @@ afterAll(() => {
     ...selectDirs.values(),
     ...plainDirs.values(),
     ...oneDirs.values(),
+    ...motionDirs.values(),
     ...choiceDirs.values(),
     ...printDirs.values(),
   ])
@@ -101,6 +114,18 @@ for (const adapter of ADAPTERS) {
       expect(one).not.toContain("keel-scheme");
       const assets = site(oneDir(adapter), "assets");
       expect((existsSync(assets) ? readdirSync(assets) : []).filter((f) => f.startsWith("keel-scheme"))).toEqual([]);
+      if (adapter === "static") {
+        expect(readFileSync(site(oneDir(adapter), "about/index.html"), "utf8")).not.toContain("keel-scheme");
+      }
+
+      // One scheme, no theme, a single `motion` value: the script ships in each document's head (k.motion Choice).
+      expect(built(motionDir(adapter)).status).toBe(0);
+      for (const doc of adapter === "static" ? ["index.html", "about/index.html"] : ["index.html"]) {
+        const mh = head(readFileSync(site(motionDir(adapter), doc), "utf8"));
+        const ms = SCRIPT.exec(mh);
+        expect(ms, `${doc}: a keel-scheme script in the head`).not.toBeNull();
+        expect(ms?.index ?? -1).toBeLessThan(mh.indexOf('<link rel="stylesheet"'));
+      }
     },
     SLOW,
   );

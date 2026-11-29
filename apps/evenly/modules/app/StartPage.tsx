@@ -1,6 +1,7 @@
 import { type Infer, s } from "@keel/schema";
 import { Box, Heading, Link, Text } from "@keel/ui";
 import { trip } from "../trip/trip.contract.ts";
+import MotionSetting from "./MotionSetting.tsx";
 
 export const Props = s.object({});
 
@@ -17,6 +18,7 @@ export default function StartPage(_props: Infer<typeof Props>) {
       <Link id="app.start.open" to={trip.href("trip.show")}>
         Open your trip
       </Link>
+      <MotionSetting id="app.start.motion" />
     </Box>
   );
 }

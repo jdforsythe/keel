@@ -8,6 +8,7 @@
     "k.fixes",
     "k.host",
     "k.looks",
+    "k.motion-rules",
     "k.privacy-reads"
   ],
   "@keel/cli": [
@@ -133,6 +134,7 @@
     "k.gamut",
     "k.host-code",
     "k.host-element",
+    "k.motion",
     "k.roles",
     "k.schemes",
     "k.themes",

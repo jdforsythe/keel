@@ -2,12 +2,14 @@ import type { Ctx } from "@keel/ctx";
 import { report } from "@keel/ctx/internal";
 import { batch, computed, owner, scope, signal } from "@keel/reactive";
 import type { CaughtError } from "@keel/runtime-dom";
+import { leave as noExits } from "@keel/runtime-dom/motion";
 import { boundary, list } from "@keel/runtime-dom/ops";
 import { type KeelError, type Result, attempt, err, ok } from "@keel/schema";
 import type { ServerState } from "@keel/store/internal";
 import { isHref } from "../../unsafe/isHref.ts";
 import { routeStateOf } from "../../unsafe/routeStateOf.ts";
 import type { Href } from "../types/Href.ts";
+import type { NavigateOptions } from "../types/NavigateOptions.ts";
 import type { RouteTable } from "../types/RouteTable.ts";
 import type { Router } from "../types/Router.ts";
 import type { RouterHistory } from "../types/RouterHistory.ts";
@@ -15,9 +17,12 @@ import type { StateOf } from "../types/StateOf.ts";
 import type { Verb } from "../types/Verb.ts";
 import type { Located } from "./Located.ts";
 import type { Match } from "./Match.ts";
+import { PAGE_TRANSITION_ATTR } from "./PAGE_TRANSITION_ATTR.ts";
 import type { Place } from "./Place.ts";
 import type { RouterCore } from "./RouterCore.ts";
 import { STORES_SERVER_ONLY } from "./STORES_SERVER_ONLY.ts";
+import { USES_ENTER_EXIT } from "./USES_ENTER_EXIT.ts";
+import { USES_VIEW } from "./USES_VIEW.ts";
 import type { View } from "./View.ts";
 import { absoluteUrl } from "./absoluteUrl.ts";
 import { afterNavigate } from "./afterNavigate.ts";
@@ -33,6 +38,7 @@ import { guardLoop } from "./guardLoop.ts";
 import { guardNext } from "./guardNext.ts";
 import { matchUrl } from "./matchUrl.ts";
 import { mounted } from "./mounted.ts";
+import { movesPage } from "./movesPage.ts";
 import { needsBare } from "./needsBare.ts";
 import { notFound } from "./notFound.ts";
 import { owned } from "./owned.ts";
@@ -48,6 +54,7 @@ import { shells } from "./shells.ts";
 import { splitUrl } from "./splitUrl.ts";
 import { unexpected } from "./unexpected.ts";
 import { userRead } from "./userRead.ts";
+import { viewTransition } from "./viewTransition.ts";
 import { withNext } from "./withNext.ts";
 import { writeHead } from "./writeHead.ts";
 
@@ -149,6 +156,8 @@ export function createRouterWith<T extends RouteTable>(
   let disposed = false;
   let entry: string | null = null;
   let popped: string | null = null;
+  // `navigate`'s or a `Link`'s `pageTransition`, for the navigation whose token it names.
+  let wish: { readonly t: number; readonly v: boolean | undefined } | null = null;
   let keys = 0;
   let anchor: Node | null = null;
   let resetRoot: (() => void) | null = null;
@@ -189,7 +198,34 @@ export function createRouterWith<T extends RouteTable>(
     return makeView(m, [], { level: at, bare: needsBare(m.route?.chain ?? [], at), error });
   };
 
+  const keyNum = (k: string | null): number => (k === null ? 0 : Number(k.slice(1)));
+  /** A navigation's commit, in a page transition where one runs; no `exit` plays in the page it leaves. */
   const commit = (t: number, next: View, at: Place, mode: Nav): void => {
+    const swap = (): void =>
+      USES_ENTER_EXIT ? noExits(() => swapView(t, next, at, mode)) : swapView(t, next, at, mode);
+    if (!USES_VIEW) {
+      swap();
+      return;
+    }
+    const want = wish?.t === t ? wish.v : undefined;
+    const prev = view.get();
+    const doc = typeof document === "undefined" ? null : document;
+    if (
+      t !== token ||
+      disposed ||
+      mode === "initial" ||
+      mode === "stay" ||
+      prev === null ||
+      !movesPage(doc, prev.chain !== next.chain, want)
+    ) {
+      swap();
+      return;
+    }
+    const back = mode === "pop" && keyNum(popped) < keyNum(entry);
+    if (doc === null) swap();
+    else viewTransition(doc, swap, back);
+  };
+  const swapView = (t: number, next: View, at: Place, mode: Nav): void => {
     if (t !== token || disposed) {
       next.scope.dispose();
       return;
@@ -258,6 +294,8 @@ export function createRouterWith<T extends RouteTable>(
       if (r.error.code !== "keel.denied") return commit(t, failedAt(m, i, r.error), placeOf(m), mode);
       const to = redirectTo(g.redirect ?? "", m.url, m.params, [...visited, m.url]);
       if (!to.ok) return commit(t, failedAt(m, i, to.error), placeOf(m), mode);
+      // The redirect is the same navigation: it carries `pageTransition` (k.head Page transitions).
+      if (USES_VIEW && wish?.t === t) wish = { t: t + 1, v: wish.v };
       return go(to.value, mode === "push" ? "push" : "replace", [...visited, m.url]);
     }
     const results = await runLoaders(
@@ -337,10 +375,12 @@ export function createRouterWith<T extends RouteTable>(
   // An `Href` is a type; a value that slipped past it at run time is E1501 and goes nowhere unless it is an `Href` once
   // each `\` reads as `/` (as a URL parser reads it) and any hash is dropped: such a path stays on the origin, and one
   // no page matches (a raw `\`, k.mount-scope) is a document navigation there.
-  const navigate = (to: Href, o?: { readonly replace?: boolean }): Promise<void> =>
-    typeof to === "string" && isHref(to.replaceAll("\\", "/").replace(/#.*$/s, ""))
-      ? go(to, o?.replace === true ? "replace" : "push", [])
-      : Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
+  const navigate = (to: Href, o?: NavigateOptions): Promise<void> => {
+    if (typeof to !== "string" || !isHref(to.replaceAll("\\", "/").replace(/#.*$/s, "")))
+      return Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
+    if (USES_VIEW) wish = { t: token + 1, v: o?.pageTransition };
+    return go(to, o?.replace === true ? "replace" : "push", []);
+  };
   const core: RouterCore = {
     ctx,
     navigate,
@@ -426,6 +466,11 @@ export function createRouterWith<T extends RouteTable>(
             // A path the table has no page for (an API route, the identity mount) is the browser's to follow.
             if (u.origin !== new URL(document.baseURI).origin || match(u.pathname).route === null) return;
             e.preventDefault();
+            // A `Link`'s `pageTransition` (k.router Links) is the navigation's, as `navigate`'s option is.
+            if (USES_VIEW) {
+              const pt = a.getAttribute(PAGE_TRANSITION_ATTR);
+              wish = { t: token + 1, v: pt === "true" ? true : pt === "false" ? false : undefined };
+            }
             reportRejection(ctx, go(`${u.pathname}${u.search}${u.hash}`, "push", []));
           };
           document.addEventListener("click", onClick);

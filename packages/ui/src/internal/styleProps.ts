@@ -24,6 +24,10 @@ const COMMON: readonly StyleProp[] = [
   "justify",
   "wrap",
   "textAlign",
+  "opacity",
+  "shift",
+  "scale",
+  "rotate",
 ];
 
 /**
