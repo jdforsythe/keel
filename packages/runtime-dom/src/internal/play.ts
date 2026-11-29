@@ -24,14 +24,14 @@ export function play(el: Element, attr: string, done: () => void): void {
   }
   const w = el.ownerDocument.defaultView;
   let ended = false;
-  let timer: number | undefined;
   const end = (): void => {
     if (ended) return;
     ended = true;
     if (timer !== undefined) w?.clearTimeout(timer);
     done();
   };
-  timer = w?.setTimeout(end, bound + FRAME_MS);
+  // `end` runs no sooner than a later turn, once `timer` holds its id.
+  const timer = w?.setTimeout(end, bound + FRAME_MS);
   // `finished` rejects when an animation is cancelled; either way it has ended.
   void Promise.allSettled(started.map((a) => a.finished)).then(end);
 }

@@ -34,9 +34,8 @@ import { formHandle } from "./formHandle.ts";
 import { guardLoop } from "./guardLoop.ts";
 import { guardNext } from "./guardNext.ts";
 import { matchUrl } from "./matchUrl.ts";
-import { movesPage } from "./movesPage.ts";
-import { viewTransition } from "./viewTransition.ts";
 import { mounted } from "./mounted.ts";
+import { movesPage } from "./movesPage.ts";
 import { needsBare } from "./needsBare.ts";
 import { notFound } from "./notFound.ts";
 import { owned } from "./owned.ts";
@@ -52,6 +51,7 @@ import { shells } from "./shells.ts";
 import { splitUrl } from "./splitUrl.ts";
 import { unexpected } from "./unexpected.ts";
 import { userRead } from "./userRead.ts";
+import { viewTransition } from "./viewTransition.ts";
 import { withNext } from "./withNext.ts";
 import { writeHead } from "./writeHead.ts";
 
