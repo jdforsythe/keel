@@ -1,0 +1,17 @@
+{
+  "skill": "keel-proofs",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 2169,
+  "maxTokens": 2250,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 40589,
+    "output": 2786
+  },
+  "costUsd": 0.28146540000000003,
+  "durationMs": 31648,
+  "startedAt": "2026-11-29T04:03:23.396Z"
+}
