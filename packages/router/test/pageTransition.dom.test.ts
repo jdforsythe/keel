@@ -7,7 +7,7 @@ import { movesPage } from "../src/internal/movesPage.ts";
 import { sharedRules } from "../src/internal/sharedRules.ts";
 
 const calls: (readonly string[])[] = [];
-/** The transition's code loads with a dynamic import: a few turns of the event loop. */
+/** A few turns of the event loop, for the navigation and its transition to settle. */
 const loaded = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   await settle();

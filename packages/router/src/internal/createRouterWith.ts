@@ -35,6 +35,7 @@ import { guardLoop } from "./guardLoop.ts";
 import { guardNext } from "./guardNext.ts";
 import { matchUrl } from "./matchUrl.ts";
 import { movesPage } from "./movesPage.ts";
+import { viewTransition } from "./viewTransition.ts";
 import { mounted } from "./mounted.ts";
 import { needsBare } from "./needsBare.ts";
 import { notFound } from "./notFound.ts";
@@ -194,8 +195,6 @@ export function createRouterWith<T extends RouteTable>(
     return makeView(m, [], { level: at, bare: needsBare(m.route?.chain ?? [], at), error });
   };
 
-  // The page transition's code loads with the first navigation that runs one (k.head Page transitions).
-  let viewCode: Promise<typeof import("./viewTransition.ts")> | null = null;
   const keyNum = (k: string | null): number => (k === null ? 0 : Number(k.slice(1)));
   /** A navigation's commit, in a page transition where one runs; no `exit` plays in the page it leaves. */
   const commit = (t: number, next: View, at: Place, mode: Nav): void => {
@@ -215,11 +214,8 @@ export function createRouterWith<T extends RouteTable>(
       return;
     }
     const back = mode === "pop" && keyNum(popped) < keyNum(entry);
-    viewCode ??= import("./viewTransition.ts");
-    void viewCode.then(
-      (m) => (doc === null ? swap() : m.viewTransition(doc, swap, back)),
-      () => swap(),
-    );
+    if (doc === null) swap();
+    else viewTransition(doc, swap, back);
   };
   const swapView = (t: number, next: View, at: Place, mode: Nav): void => {
     if (t !== token || disposed) {

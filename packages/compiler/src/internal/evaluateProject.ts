@@ -264,7 +264,7 @@ export async function evaluateProject(input: {
   looks: Readonly<Record<string, unknown>>;
   schemes: readonly string[];
   themes: readonly string[];
-  /** Whether the tokens hold `keyframes`, `view` or a `{ full, reduced }` motion value. */
+  /** `true` when the tokens hold `keyframes`, `view` or a `{ full, reduced }` motion value; absent otherwise. */
   moves?: boolean;
   routes: Record<string, RouteEntry>;
   problems: string[];
@@ -482,7 +482,7 @@ export async function evaluateProject(input: {
     looks,
     schemes,
     themes,
-    moves: json.moves === true,
+    ...(json.moves === true ? { moves: true } : {}),
     routes,
     problems,
     inputs,
