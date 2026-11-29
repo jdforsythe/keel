@@ -10,7 +10,7 @@ import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { SEED, page, simCtx, thrownSync } from "./fixtures.ts";
 
-// A throw at render surfaces through the harness's root Boundary as `keel.unexpected` carrying the thrown message (k.errors),
+// A throw at render surfaces through the harness's root Boundary as `keel.unexpected` carrying the thrown message (k.fallbacks),
 // so the E-code is read from the message.
 const codeOf = (e: unknown): string | undefined => (e instanceof Error ? /\bE\d{4}\b/.exec(e.message)?.[0] : undefined);
 

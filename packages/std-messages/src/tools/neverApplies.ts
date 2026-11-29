@@ -1,4 +1,5 @@
 import { type Edit, type Finding, type RuleDef, defineRule } from "@keel/check";
+import { Locale, pluralCategories } from "@keel/std-i18n";
 import { exactKey } from "../internal/exactKey.ts";
 import { clip } from "./internal/clip.ts";
 import { inLocaleFile } from "./internal/inLocaleFile.ts";
@@ -12,12 +13,13 @@ import { unwrap } from "./internal/unwrap.ts";
 
 const CATEGORIES = ["zero", "one", "two", "few", "many"];
 
-/** The plural categories `Intl.PluralRules` selects for `locale`; `undefined` for a tag it does not know. */
+/** The plural categories `locale` selects (`pluralCategories`); `undefined` for a tag that is no `Locale`. */
 function selected(locale: string): readonly string[] | undefined {
-  try {
-    return new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
-  } catch {
-    return undefined;
+  const r = Locale.parse(locale);
+  if (r.ok) return pluralCategories(r.value);
+  switch (r.error.code) {
+    case "schema.invalid":
+      return undefined;
   }
 }
 

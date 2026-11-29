@@ -1,5 +1,5 @@
 import { action } from "@keel/router";
-import { err, ok } from "@keel/schema";
+import { err, keelError, ok } from "@keel/schema";
 import { RecipeDraft } from "../kitchen/RecipeDraft.schema.ts";
 import { KeelFields } from "./KeelFields.schema.ts";
 import { RecipesText } from "./RecipesText.schema.ts";
@@ -15,7 +15,13 @@ export const createRecipe = action(recipes, "recipes.new", { input: RecipeDraft 
   if (r.ok) return ok(recipes.href("recipes.index", { locale: params.locale }));
   const body = r.error.data.body;
   const fields = KeelFields.parse(body);
-  if (!fields.ok || fields.value.data.title === undefined) return err(body ?? r.error);
+  if (!fields.ok)
+    switch (fields.error.code) {
+      // A refusal other than `keel.fields` passes on as the api gave it.
+      case "schema.invalid":
+        return err(body ?? r.error);
+    }
+  if (fields.value.data.title === undefined) return err(body ?? r.error);
   const text = await RecipesText.load(params.locale);
-  return err({ ...fields.value, message: text.titleTaken, data: { ...fields.value.data, title: text.titleTaken } });
+  return err(keelError.fields.make({ ...fields.value.data, title: text.titleTaken }));
 });

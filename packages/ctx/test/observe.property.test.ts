@@ -29,8 +29,8 @@ test("every reported event reaches each observer once, in report order, until it
       const ctx = createCtx({ mode: "sim" });
       const a: CtxEvent[] = [];
       const b: CtxEvent[] = [];
-      const stopA = observe(ctx, (e) => a.push(e));
-      observe(ctx, (e) => b.push(e));
+      const stopA = observe(ctx, "*", (e) => a.push(e));
+      observe(ctx, "*", (e) => b.push(e));
       for (const [i, e] of events.entries()) {
         if (i === cut) stopA();
         report(ctx, e);
@@ -48,17 +48,17 @@ test("a new observer first gets the current nav, reported even while nothing obs
   report(ctx, nav("b"));
   report(ctx, { kind: "fire", id: "x", event: { type: "click" } });
   const got: CtxEvent[] = [];
-  observe(ctx, (e) => got.push(e));
+  observe(ctx, "*", (e) => got.push(e));
   expect(got).toEqual([{ ...nav("b"), at: 0 }]);
 });
 
 test("a throwing observer is dropped per event and later observers still run", () => {
   const ctx = createCtx({ mode: "sim" });
   const got: string[] = [];
-  observe(ctx, () => {
+  observe(ctx, "*", () => {
     throw new Error("boom");
   });
-  observe(ctx, (e) => got.push(e.kind));
+  observe(ctx, ["error"], (e) => got.push(e.kind));
   expect(() => report(ctx, { kind: "error", error: { code: "x", message: "m", data: null } })).not.toThrow();
   expect(got).toEqual(["error"]);
 });
@@ -67,7 +67,7 @@ test("stop is idempotent; observed() is false with no observer and for undefined
   const ctx = createCtx({ mode: "sim" });
   expect(observed(ctx)).toBe(false);
   expect(observed(undefined)).toBe(false);
-  const stop = observe(ctx, () => undefined);
+  const stop = observe(ctx, "*", () => undefined);
   expect(observed(ctx)).toBe(true);
   stop();
   stop();
@@ -78,8 +78,8 @@ test("stop is idempotent; observed() is false with no observer and for undefined
 test("an observer stopping itself mid-report does not skip the next observer", () => {
   const ctx = createCtx({ mode: "sim" });
   const got: string[] = [];
-  const stop = observe(ctx, () => stop());
-  observe(ctx, () => got.push("second"));
+  const stop = observe(ctx, "*", () => stop());
+  observe(ctx, "*", () => got.push("second"));
   report(ctx, { kind: "fire", id: "x", event: { type: "click" } });
   expect(got).toEqual(["second"]);
 });
@@ -88,7 +88,7 @@ test("observers of one ctx never see another ctx's events", () => {
   const a = createCtx({ mode: "sim" });
   const b = createCtx({ mode: "sim" });
   const got: CtxEvent[] = [];
-  observe(a, (e) => got.push(e));
+  observe(a, "*", (e) => got.push(e));
   report(b, nav("b"));
   expect(got).toEqual([]);
 });

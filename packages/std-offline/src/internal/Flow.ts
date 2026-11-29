@@ -19,4 +19,6 @@ export interface Flow {
   readonly held: Set<string>;
   /** Stored entries the load left out because another ctx's entry has their key; each write of this ctx keeps them. */
   readonly kept: unknown[];
+  /** The values `ctx.clock` threw in this outbox's waits and that went on to be reported (`clockWait`). */
+  readonly clockFaults: Set<unknown>;
 }

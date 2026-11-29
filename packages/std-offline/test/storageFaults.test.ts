@@ -1,5 +1,5 @@
 // Storage and ctx faults around the flush and `resolve` (std.outbox). Seed 1337.
-import { type Ctx, type SimCtx, createCtx } from "@keel/ctx";
+import { type Ctx, type SimCtx, createCtx, observe } from "@keel/ctx";
 import { scope } from "@keel/reactive";
 import { contract } from "@keel/router/contract";
 import { s } from "@keel/schema";
@@ -14,9 +14,12 @@ const Api = contract("app", {
 let n = 0;
 function declare() {
   const held: { o?: ReturnType<typeof outbox<typeof Api>> } = {};
-  const sc = scope(() => {
-    held.o = outbox(`faults${++n}.outbox`, Api);
-  });
+  const sc = scope(
+    () => {
+      held.o = outbox(`faults${++n}.outbox`, Api);
+    },
+    { detached: true },
+  );
   if (held.o === undefined) throw new Error("no outbox");
   return { o: held.o, sc };
 }
@@ -57,7 +60,7 @@ test("a rejected flush write leaves no `queued` copy of the failed entry in stor
   sc.dispose();
 });
 
-test("a throw in the flush that is not a storage write is rethrown, not reported as offline.storage", async () => {
+test("a throw in the flush that is not a storage write is the outbox task's failure, reported to the ctx and not as offline.storage", async () => {
   const base = sim([]);
   base.net.route(`${ORIGIN}/add`, () => {
     throw new TypeError("network down");
@@ -80,13 +83,21 @@ test("a throw in the flush that is not a storage write is rethrown, not reported
   process.removeAllListeners("unhandledRejection");
   process.on("unhandledRejection", (reason) => reasons.push(reason));
   const { o, sc } = declare();
+  const errors: string[] = [];
+  const stop = observe(ctx, ["error"], (e) => {
+    if (e.kind === "error") errors.push(e.error.message);
+  });
   try {
     const r = await send(ctx, o, "add", { body: { t: "a" } }, { base: 0, owner: "u1" });
     await settle();
     await new Promise<void>((done) => setImmediate(done));
     expect(r).toEqual({ state: "queued" });
     expect(o.get("entries").map((e) => e.state)).toEqual(["queued"]);
-    expect(reasons).toEqual([thrown]);
+    // A clock that throws is the ctx's error, never the process's, and one thrown value is one `error` event however
+    // many of the outbox's waits it fails (std.outbox Other throws).
+    expect(errors).toHaveLength(1);
+    expect(reasons).toEqual([]);
+    stop();
   } finally {
     process.removeAllListeners("unhandledRejection");
     for (const listener of saved) process.on("unhandledRejection", listener);
@@ -196,9 +207,12 @@ test("an entry another owner fails while its own write is in flight resolves off
   const storage = holding(ctx);
   const a = send(ctx, o, "add", { body: { t: "a" } }, { base: 0, owner: "a" });
   await settle();
-  const stop = scope(() => {
-    void drain(ctx, o, { owner: "b" });
-  });
+  const stop = scope(
+    () => {
+      void drain(ctx, o, { owner: "b" });
+    },
+    { detached: true },
+  );
   await settle();
   for (let i = 0; i < 4; i++) {
     await storage.land();

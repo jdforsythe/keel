@@ -1,10 +1,10 @@
-import type { Ctx } from "@keel/ctx";
-import { computed, owner, signal } from "@keel/reactive";
-import { type Result, attempt } from "@keel/schema";
+import { type Ctx, supervise } from "@keel/ctx";
+import { computed, owner, signal, task } from "@keel/reactive";
+import { type KeelError, type Result, attempt, defect } from "@keel/schema";
 import { type Channel, subscribe } from "@keel/std-channels";
 import { type Transaction, tx } from "@keel/store";
-import { outsideScope } from "../unsafe/outsideScope.ts";
 import type { LiveStatus } from "./LiveStatus.schema.ts";
+import { Rejected } from "./Rejected.schema.ts";
 
 const FIRST_MS = 1000;
 const MAX_MS = 30_000;
@@ -29,7 +29,7 @@ const refused = (e: unknown): boolean => {
  * the status is `denied` from then on.
  * Returns the status read.
  */
-export function live<C extends Ctx, T, P, Q, M, E>(
+export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unknown>>(
   ctx: C,
   origin: string,
   channel: Channel<Q, M>,
@@ -37,7 +37,7 @@ export function live<C extends Ctx, T, P, Q, M, E>(
   opts: { readonly read: (ctx: C, signal: AbortSignal) => Promise<Result<P, E>>; readonly hydrate: Transaction<T, P> },
 ): () => LiveStatus {
   const sc = owner();
-  if (sc === undefined) return outsideScope();
+  if (sc === undefined) return defect("live() called outside any scope; wrap it in scope(fn)", { code: "E1203" });
   const fresh = signal(false);
   const denied = signal(false);
   let alive = true;
@@ -47,6 +47,10 @@ export function live<C extends Ctx, T, P, Q, M, E>(
   let retry = new AbortController();
   let bound = new AbortController();
   let sig = new AbortController();
+  // Each read is a task of the caller's scope (k.reactive Tasks): leaving it aborts the read, and a throw reaches its Boundary.
+  const reread = (): void => {
+    if (alive) sc.run(() => task(ctx, read));
+  };
   const read = async (): Promise<void> => {
     retry.abort();
     if (reading) {
@@ -59,32 +63,71 @@ export function live<C extends Ctx, T, P, Q, M, E>(
     bound = b;
     const s = new AbortController();
     sig = s;
-    const bounded = attempt(() => ctx.clock.after(BOUND_MS, b.signal)).then((w) => {
+    const bounded = attempt(
+      () => ctx.clock.after(BOUND_MS, b.signal),
+      (x) => (x === b.signal.reason ? Rejected.make({}) : undefined),
+    ).then((w) => {
       if (w.ok) s.abort();
     });
-    const r = await Promise.race([attempt(() => opts.read(ctx, s.signal)), bounded]);
+    // The read's `Result` rides in an object so `supervise` hands it back whole, not as its own. A throw of any value,
+    // a defect among them, is reported once and is a failed read (k.supervise `live.read`).
+    const pending = supervise(
+      ctx,
+      "live.read",
+      async () => ({ got: await opts.read(ctx, s.signal) }),
+      Rejected.make({}),
+    );
+    const r = await Promise.race([pending, bounded]);
     b.abort();
+    // The bound settles once aborted; awaiting it leaves no promise of the race behind.
+    await bounded;
     reading = false;
     if (!alive) return;
-    if (r?.ok === true && !r.value.ok && refused(r.value.error)) {
+    if (r?.ok === true && !r.value.got.ok && refused(r.value.got.error)) {
       alive = false;
       denied.set(true);
       return sub.close();
     }
-    const done = r?.ok === true && r.value.ok && tx(opts.hydrate, r.value.value).ok;
+    let done = false;
+    if (r?.ok === true && r.value.got.ok) {
+      const hydrated = tx(opts.hydrate, r.value.got.value);
+      if (hydrated.ok) done = true;
+      else
+        switch (hydrated.error.code) {
+          // A value the hydrate transaction refuses is a failed read: nothing is committed and the read runs again.
+          case "schema.invalid":
+          case "store.invariant":
+          case "keel.conflict":
+            break;
+          case "store.undeclared":
+            defect("std.live: the calling scope does not declare the hydrate transaction", { cause: hydrated.error });
+        }
+    }
     fresh.set(done);
     delay = done ? FIRST_MS : delay;
-    if (again) return void read();
+    if (again) {
+      reread();
+      return;
+    }
     if (done) return;
     const t = new AbortController();
     retry = t;
-    const wait = attempt(() => ctx.clock.after(delay, t.signal));
+    const wait = attempt(
+      () => ctx.clock.after(delay, t.signal),
+      (x) => (x === t.signal.reason ? Rejected.make({}) : undefined),
+    );
     delay = Math.min(delay * 2, MAX_MS);
-    if ((await wait).ok && sub.status() === "open") void read();
+    const waited = await wait;
+    if (!waited.ok)
+      switch (waited.error.code) {
+        case "live.rejected":
+          return;
+      }
+    if (sub.status() === "open") reread();
   };
   const sub = subscribe(ctx, origin, channel, params, (e) => {
     if (e.kind === "reset") fresh.set(false);
-    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") void read();
+    if (e.kind === "reset" || e.kind === "saved" || e.kind === "changed") reread();
   });
   sc.onDispose(() => {
     alive = false;

@@ -29,11 +29,11 @@ const SHELLS = {
  * `served` (the topology has a `node` deployable, whose origin a tag can name) it reads the tags even when `deployables` is empty,
  * starts the router on the browser history, and mounts its `App` into `#app` with
  * the ctx and `mode`, a string literal: `"dev"` only when Vite serves, `"production"` for a build (k.runtime, k.deploy); the
- * entry reads no `import.meta.env`. Under `"dev"` it then posts the live half of the inspect document (`{ graph, stores, sections }`, k.cli Inspect; `sections` are the registered inspector hooks read with `ctx`; with `deployable`, also that name as `deployable`) to
+ * entry reads no `import.meta.env`. Under `"dev"` it then posts the live half of the inspect document (`{ graph, stores, sections }`, k.inspect; `sections` are the registered inspector hooks read with `ctx`; with `deployable`, also that name as `deployable`) to
  * `/__keel/inspect`: once after mount, then at most once a second when it changed. An interval rather than an
  * `effect`, so the reporter is not part of the graph it reports. With `shell` (a `keel build --target` build, k.shell
  * Shell ctx) the ctx is `createCtx({ mode: 'shell', drivers })`, the drivers of that shell's std.shells package for
- * the build's `origin` (`KEEL_ORIGIN`; none passed when the build has none, k.shell Without a server) and `connect`, the other origins its `net` sends to (k.shell Origins); with `shell.id` the entry, before the router starts, calls that package's `shellMount` with the shell's `id`, the
+ * the build's `origin` (`KEEL_ORIGIN`; none passed when the build has none, k.shell Without a server) and `connect`, the other origins its `net` sends to (k.shell Origins); with `shell.id` the entry, before the router starts, calls that package's `shellMount`, in a module root of its own, with the shell's `id`, the
  * origin when there is one and, with `identity` (the project has `identity.ts`, k.return), the identity mount (its default export);
  * without it page links are delivered (k.links). With `identity` (the project has `identity.ts`) the entry imports
  * its default export and starts the router with `mount` its `path`, so no page matches at or under it (k.mount). Under
@@ -54,6 +54,7 @@ export function entryCode(
   identity = false,
   served = false,
   deployable?: string,
+  themes: readonly string[] = [],
 ): string {
   const native = shell === undefined ? undefined : SHELLS[shell.kind];
   const given = shell?.origin;
@@ -69,6 +70,7 @@ export function entryCode(
     `import { createCtx } from ${q(CTX)};`,
     `import { browserHistory, createRouter, routeTable } from ${q(ROUTER)};`,
     `import { mount } from ${q(RUNTIME)};`,
+    ...(themes.length === 0 ? [] : [`import { rendered as __keelRendered } from ${q(`${RUNTIME}/internal`)};`]),
     `import { inspect } from ${q(REACTIVE)};`,
     `import { stores } from ${q(STORE)};`,
     `import { inspectorSections } from ${q(SECTIONS)};`,
@@ -76,7 +78,10 @@ export function entryCode(
     ...(native === undefined ? [] : [`import { ${native[1]} as __keelDrivers } from ${q(native[0])};`]),
     ...(native === undefined || id === undefined
       ? []
-      : [`import { shellMount as __keelMount } from ${q(`${native[0]}/shellMount`)};`]),
+      : [
+          `import { shellMount as __keelMount } from ${q(`${native[0]}/shellMount`)};`,
+          `import { moduleRoot as __keelRoot } from ${q(`${REACTIVE}/internal`)};`,
+        ]),
     ...(identity ? [`import __keelIdentity from ${q(IDENTITY)};`] : []),
     ...imports,
     native === undefined
@@ -85,7 +90,9 @@ export function entryCode(
     ...(id === undefined
       ? []
       : [
-          `__keelMount(ctx, { id: ${q(id)}${given === undefined ? "" : `, origin: new URL(${q(given)})`}${identity ? ", mount: __keelIdentity" : ""} });`,
+          // A top-level statement in a module root, as the compiler runs one (k.reactive Module roots): the root owns
+          // what the shell's mount starts and lives as long as the page.
+          `__keelRoot(() => __keelMount(ctx, { id: ${q(id)}${given === undefined ? "" : `, origin: new URL(${q(given)})`}${identity ? ", mount: __keelIdentity" : ""} }));`,
         ]),
     ...(bind ? [`bindStd(ctx, ${JSON.stringify(std)});`] : []),
     ...(peers
@@ -101,6 +108,10 @@ export function entryCode(
     `const router = createRouter(${table}, { ctx, history: browserHistory(), mode${identity ? ", mount: __keelIdentity.path" : ""} });`,
     `const el = document.getElementById("app");`,
     `if (el === null) throw new Error("keel: index.html has no #app element");`,
+    // The `choice` themes, kept with the document for this ctx so `appearance(ctx)` knows them (k.schemes Choice); none, no bytes.
+    ...(themes.length === 0
+      ? []
+      : [`__keelRendered.set(ctx, { document, artifacts: { themes: ${JSON.stringify(themes)} } });`]),
     "mount(router.App, el, { ctx, mode });",
     'if (mode === "dev") {',
     '  let last = "";',

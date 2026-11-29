@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { canonicalJson, hashOf } from "@keel/compiler/internal";
+import { tempDir } from "@keel/tooling/test-tmp";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { check } from "../src/check.ts";
 import type { SourceFile } from "../src/index.ts";
@@ -18,12 +19,12 @@ const put = (rel: string, text: string): void => {
 };
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "keel-frag-root-"));
+  root = tempDir("keel-frag-root-", fs.realpathSync(os.tmpdir()));
   put(
     "apps/a/modules/m/module.ts",
     `export default module({ id: "m", deps: ["${PKG}"], capabilities: [], public: { exports: [], routes: [] } });\n`,
   );
-  elsewhere = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "keel-frag-else-"));
+  elsewhere = tempDir("keel-frag-else-", fs.realpathSync(os.tmpdir()));
   put(
     `apps/a/node_modules/${PKG}/package.json`,
     JSON.stringify({ exports: { "./contract": "./src/contract.ts", "./routes": "./src/routes.ts" } }),
@@ -85,6 +86,6 @@ it("reads the fragment from the nested project's node_modules under the workspac
   expect(routesDiags(root)).toEqual([]);
 });
 
-it("is W1005 for the unread stdlib module when the root holds no such project", () => {
-  expect(routesDiags(elsewhere).map((d) => d.code)).toEqual(["W1005"]);
+it("reports nothing on routes.json when the root holds no such project: W1005 is never reported", () => {
+  expect(routesDiags(elsewhere)).toEqual([]);
 });

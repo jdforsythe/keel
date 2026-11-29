@@ -1,6 +1,7 @@
+import "@keel/ctx/sim";
 import type { MessagePort } from "node:worker_threads";
 import { Schedule, type SimCtx, createCtx } from "@keel/ctx";
-import type { RouteTable } from "@keel/router";
+import { type RouteTable, isRouteTable } from "@keel/router";
 import { type JsonValue, s } from "@keel/schema";
 import { type RouteHarness, renderRoute } from "@keel/testing";
 import type { Recorder } from "../../Recorder.ts";
@@ -41,10 +42,6 @@ const Ms = s.object({ ms: s.number() });
 const Index = s.object({ index: s.number() });
 /** Statuses whose response has no body. */
 const EMPTY = new Set([101, 204, 205, 304]);
-
-function isTable(x: unknown): x is Table {
-  return field(x, "kind") === "keel.routeTable" && Array.isArray(field(x, "contracts"));
-}
 
 function parsed<T>(schema: { parse(x: unknown): { ok: true; value: T } | { ok: false } }, x: unknown, what: string): T {
   const r = schema.parse(x);
@@ -146,7 +143,7 @@ export function userRealm(port: MessagePort, load: (url: string) => Promise<unkn
     const o = parsed(Open, arg, "open");
     const mod = await load(o.user);
     const table = field(mod, "routes");
-    if (!isTable(table)) throw new TypeError(`group: ${o.user} exports no routes`);
+    if (!isRouteTable(table)) throw new TypeError(`group: ${o.user} exports no routes`);
     routes = table;
     const c = createCtx({ mode: "sim", seed: o.seed, ...(o.schedule === null ? {} : { schedule: o.schedule }) });
     ctx = c;
@@ -254,30 +251,33 @@ export function userRealm(port: MessagePort, load: (url: string) => Promise<unkn
     },
   };
 
-  const call = async (m: unknown): Promise<void> => {
+  const answer = async (id: number, op: string, arg: unknown): Promise<void> => {
+    const run = Object.hasOwn(ops, op) ? ops[op] : undefined;
+    if (run === undefined) throw new TypeError(`group: unknown call ${op}`);
+    port.postMessage({ t: "ret", id, ok: true, value: await run(arg) });
+  };
+  // The caller across the port owns a call's failure: it gets a `ret` with the error.
+  const failed = (id: number, error: unknown): void => {
+    const code = field(error, "code");
+    port.postMessage({
+      t: "ret",
+      id,
+      ok: false,
+      value: null,
+      message: error instanceof Error ? error.message : String(error),
+      ...(typeof code === "string" ? { code } : {}),
+    });
+  };
+  const call = (m: unknown): void => {
     const r = wire.call.parse(m);
     if (!r.ok) return;
     const { id, op, arg } = r.value;
-    try {
-      const run = Object.hasOwn(ops, op) ? ops[op] : undefined;
-      if (run === undefined) throw new TypeError(`group: unknown call ${op}`);
-      port.postMessage({ t: "ret", id, ok: true, value: await run(arg) });
-    } catch (error) {
-      const code = field(error, "code");
-      port.postMessage({
-        t: "ret",
-        id,
-        ok: false,
-        value: null,
-        message: error instanceof Error ? error.message : String(error),
-        ...(typeof code === "string" ? { code } : {}),
-      });
-    }
+    answer(id, op, arg).then(undefined, (error: unknown) => failed(id, error));
   };
 
   port.on("message", (m: unknown) => {
     const t = field(m, "t");
-    if (t === "call") void call(m);
+    if (t === "call") call(m);
     else if (t === "head") onHead(m);
     else if (t === "chunk") onChunk(m);
     else if (t === "end") onEnd(m);

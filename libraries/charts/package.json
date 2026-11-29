@@ -15,9 +15,9 @@
   "files": ["module.ts", "src", "dist", ".keel/ledger.json", "README.md"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "check": "keel check && keel pack --check",
+    "check": "keel check && keel pack --frozen",
     "test": "keel test",
-    "prepack": "tsc -p tsconfig.build.json && keel pack --check"
+    "prepack": "tsc -p tsconfig.build.json && keel pack --frozen"
   },
   "peerDependencies": {
     "@keel/compiler": "workspace:^",
@@ -33,9 +33,12 @@
     "@keel/runtime-dom": "workspace:*",
     "@keel/schema": "workspace:*",
     "@keel/ui": "workspace:*",
+    "@keel/router": "workspace:*",
+    "@keel/server": "workspace:*",
     "@keel/testing": "workspace:*",
     "@types/node": "^22",
     "happy-dom": "^21.0.4",
+    "playwright-core": "1.65.0",
     "typescript": "^5.6",
     "vite": "^8.3.6",
     "vitest": "^4.1.12",

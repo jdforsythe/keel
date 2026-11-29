@@ -1,4 +1,5 @@
-import { scope } from "@keel/reactive";
+import { clientCtxs } from "@keel/ctx/internal";
+import { owner as running, scope } from "@keel/reactive";
 import type { Scope } from "@keel/reactive";
 import { createOwner } from "./internal/createOwner.ts";
 import { createRoot } from "./internal/createRoot.ts";
@@ -21,7 +22,9 @@ import type { MountOptions } from "./types/MountOptions.ts";
  * removes the rendered nodes, every root listener, and every binding and subscription. Idempotent.
  */
 export function mount(component: Component, el: Element, options: MountOptions): () => void {
-  const root = createRoot(el, options.ctx, options.mode);
+  // The ctx a mount renders with is a client ctx: an error no observer takes reaches the platform (k.ctx Reports).
+  clientCtxs.add(options.ctx);
+  const root = createRoot(el, options.ctx, options.mode, options.artifacts);
   const owner = createOwner(null, root, null);
   const before = el.lastChild;
   const anchor = el.appendChild(el.ownerDocument.createComment(""));
@@ -38,22 +41,26 @@ export function mount(component: Component, el: Element, options: MountOptions):
     }
   };
   try {
-    sc = scope(() => {
-      withCx(owner, null, () =>
-        boundary(
-          anchor,
-          () => component({}, options.ctx),
-          (error) => {
-            const fallback = rootFallback(error, options.mode);
-            options.onError?.(error);
-            return fallback;
-          },
-          // A throw at no element of its own (the root component's effect, computed or render): the stamp at the
-          // root's place, as for a resumed island (k.errors).
-          { at: stampOf(el) },
-        ),
-      );
-    });
+    sc = scope(
+      () => {
+        withCx(owner, null, () =>
+          boundary(
+            anchor,
+            () => component({}, options.ctx),
+            (error) => {
+              const fallback = rootFallback(error, options.mode);
+              options.onError?.(error);
+              return fallback;
+            },
+            // A throw at no element of its own (the root component's effect, computed or render): the stamp at the
+            // root's place, as for a resumed island (k.errors).
+            { at: stampOf(el) },
+          ),
+        );
+      },
+      // A root of its own only where none runs (an entry point); under a scope it nests (a request's, k.store).
+      { detached: running() === undefined },
+    );
   } catch (error) {
     dispose();
     throw error;

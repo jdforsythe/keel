@@ -12,6 +12,10 @@
       "types": "./src/internal/start.ts",
       "default": "./src/internal/start.ts"
     },
+    "./internal/startFailed": {
+      "types": "./src/internal/startFailed.ts",
+      "default": "./src/internal/startFailed.ts"
+    },
     "./internal/prerender": {
       "types": "./src/internal/prerender.ts",
       "default": "./src/internal/prerender.ts"
@@ -27,6 +31,10 @@
     "./csp": {
       "types": "./src/csp/index.ts",
       "default": "./src/csp/index.ts"
+    },
+    "./internal/markServer": {
+      "types": "./src/internal/markServer.ts",
+      "default": "./src/internal/markServer.ts"
     }
   },
   "publishConfig": {
@@ -38,6 +46,10 @@
       "./internal/start": {
         "types": "./dist/src/internal/start.d.ts",
         "default": "./dist/src/internal/start.js"
+      },
+      "./internal/startFailed": {
+        "types": "./dist/src/internal/startFailed.d.ts",
+        "default": "./dist/src/internal/startFailed.js"
       },
       "./internal/prerender": {
         "types": "./dist/src/internal/prerender.d.ts",
@@ -54,6 +66,10 @@
       "./csp": {
         "types": "./dist/src/csp/index.d.ts",
         "default": "./dist/src/csp/index.js"
+      },
+      "./internal/markServer": {
+        "types": "./dist/src/internal/markServer.d.ts",
+        "default": "./dist/src/internal/markServer.js"
       }
     }
   },

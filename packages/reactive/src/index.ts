@@ -6,6 +6,7 @@ export { owner } from "./owner.ts";
 export { resource } from "./resource.ts";
 export { scope } from "./scope.ts";
 export { signal } from "./signal.ts";
+export { task } from "./task.ts";
 export type { Computed } from "./types/Computed.ts";
 export type { Effect } from "./types/Effect.ts";
 export type { Resource } from "./types/Resource.ts";

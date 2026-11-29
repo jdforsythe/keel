@@ -7,4 +7,5 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s CMD ["node","-e","const PORT = process.env.PORT || 8080; fetch(`http://127.0.0.1:${PORT}/__keel/health`).then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "--experimental-webstorage", "--localstorage-file=/data/storage", "--disable-warning=ExperimentalWarning", "server.mjs"]

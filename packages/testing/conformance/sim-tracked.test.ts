@@ -24,8 +24,8 @@ import { fileURLToPath } from "node:url";
 import { gzip, gzipSync } from "node:zlib";
 import type { Ctx } from "@keel/ctx";
 import { observe } from "@keel/ctx";
-import { s } from "@keel/schema";
 import { clone, on, template } from "@keel/runtime-dom/ops";
+import { s } from "@keel/schema";
 import { render, simulate } from "@keel/testing";
 import { fixedTime, testTime } from "@keel/tooling/test-time";
 import fc from "fast-check";
@@ -254,7 +254,7 @@ test("Under `simulate` with `replay` of a `SimRun` of seed 1 whose schedule's `o
   let started = false;
   await simulate(
     async ({ ctx, run }) => {
-      observe(ctx, (e) => {
+      observe(ctx, "*", (e) => {
         if (started || ctx.clock.now() !== 100 || !JSON.stringify(e).includes('"net"')) return;
         started = true;
         setTimeout(() => void seen.push(ctx.clock.now()), 20);

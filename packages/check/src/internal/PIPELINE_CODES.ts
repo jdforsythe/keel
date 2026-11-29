@@ -4,7 +4,23 @@
  * command produces (build, cli, dev and runtime, scaffold, harness) are not here.
  */
 export const PIPELINE_CODES: readonly string[] = [
-  ...["E1000", "E1001", "E1003", "E1453", "E1501", "E1751", "E1802"],
+  ...[
+    "E1000",
+    "E1001",
+    "E1003",
+    "E1203",
+    "E1208",
+    "E1209",
+    "E1259",
+    "E1453",
+    "E1456",
+    "E1459",
+    "E1460",
+    "E1501",
+    "E1751",
+    "E1762",
+    "E1802",
+  ],
   ...[
     "E1002",
     "E1004",
@@ -19,7 +35,6 @@ export const PIPELINE_CODES: readonly string[] = [
     "E1406",
     "E1405",
     "E1823",
-    "W1005",
     "W1012",
   ],
   ...[
@@ -43,6 +58,7 @@ export const PIPELINE_CODES: readonly string[] = [
     "E1813",
     "E1815",
     "E1167",
+    "E1171",
   ],
   ...[
     "E1454",
@@ -73,6 +89,7 @@ export const PIPELINE_CODES: readonly string[] = [
     "E1584",
     "E1586",
     "E1587",
+    "E1765",
     "E1589",
     "E1590",
     "E1591",

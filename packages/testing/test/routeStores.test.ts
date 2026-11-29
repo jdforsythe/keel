@@ -97,7 +97,7 @@ describe("renderRoute with server stores", () => {
     const ctx = sim();
     await ctx.storage.set(KEY, JSON.stringify({ state: { items: ["seed"] }, log: [], initial: { items: ["seed"] } }));
     const events: CtxEvent[] = [];
-    const stop = observe(ctx, (e) => {
+    const stop = observe(ctx, ["save"], (e) => {
       if (e.kind === "save") events.push(e);
     });
     const h = await renderRoute("rs.page", { routes, ctx });

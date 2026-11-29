@@ -1,5 +1,6 @@
 import { computed, effect } from "@keel/reactive";
 import { For, If } from "@keel/runtime-dom";
+import { defect } from "@keel/schema";
 import { formatNumber } from "@keel/std-i18n";
 import { Box, type Child, Link } from "@keel/ui";
 import { Part, type PartStyle } from "@keel/ui/aria";
@@ -34,7 +35,7 @@ export function DataTable<T extends object, S extends Field<T>, F extends Field<
   const styles: TableStyles = props.styles ?? {};
   for (const key of Object.keys(styles))
     if (key.startsWith("column.") && !cols.show.some((c) => c === key.slice(7)))
-      throw new Error(`E2851 styles key ${JSON.stringify(key.slice(0, 40))} names no shown column`);
+      defect("a styles key names no shown column", { code: "E2851", data: { key: key.slice(0, 40) } });
   const columnStyle = (col: string): PartStyle => styles[`column.${col}`] ?? {};
   const text = () => props.text;
   const view = computed(
@@ -74,11 +75,12 @@ export function DataTable<T extends object, S extends Field<T>, F extends Field<
     const n = keys.filter(isChosen).length;
     return n === 0 ? false : n === keys.length ? true : "mixed";
   });
-  const toggle = (keys: readonly Key[], on: boolean): void => {
+  // The app's `Handler` result goes back to the click: the runtime owns its promise.
+  const toggle = (keys: readonly Key[], on: boolean): void | Promise<void> => {
     const had = chosen.get();
     const drop = new Set(keys.map(String));
     const kept = had.filter((k) => !drop.has(String(k)));
-    props.onSelect?.(on ? [...kept, ...keys] : kept);
+    return props.onSelect?.(on ? [...kept, ...keys] : kept);
   };
   const columnCount = cols.show.length + (select ? 1 : 0) + (props.actions ? 1 : 0);
 
@@ -276,10 +278,13 @@ export function DataTable<T extends object, S extends Field<T>, F extends Field<
     const v = view.get();
     if ((was === "next" && v.page >= v.pages) || (was === "previous" && v.page <= 1)) {
       was = "";
+      // Read in a microtask after the render, through the document holding `status`: focus fell to no element or
+      // the body when the removed link held it, and anything else means the person moved it on.
       queueMicrotask(() => {
-        const lost = document.activeElement === null || document.activeElement === document.body;
         const s = made.status;
-        if (lost && s instanceof HTMLElement && s.isConnected) s.focus();
+        if (!(s instanceof HTMLElement) || !s.isConnected) return;
+        const a = s.ownerDocument.activeElement;
+        if (a === null || a === s.ownerDocument.body) s.focus();
       });
     }
   });

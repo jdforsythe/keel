@@ -1,43 +1,48 @@
 import type { OutRecord, Outcome, StdOperation } from "@keel/cli";
-import { s } from "@keel/schema";
-import { Tally } from "./Tally.ts";
+import { attempt, s } from "@keel/schema";
+import { Tally } from "./Tally.schema.ts";
 import { callerCookie } from "./callerCookie.ts";
+import { Failed } from "./internal/Failed.schema.ts";
+import { InspectDoc } from "./internal/InspectDoc.schema.ts";
+import { LoaderAnswer } from "./internal/LoaderAnswer.schema.ts";
+import { OkResult } from "./internal/OkResult.schema.ts";
 
 const DEFAULT_URL = "http://localhost:5173";
 const URL_MAX = 48;
 const JSON_ONLY = { accept: "application/json" };
 
-/** The parts of `GET /__keel/inspect` (k.cli Inspect) that mark an inspect document; `sections` is absent without inspector hooks. */
-const InspectDoc = s.object({
-  live: s.boolean(),
-  graph: s.object({}),
-  stores: s.record(s.json()),
-  ids: s.record(s.json()),
-  a11y: s.record(s.json()),
-  routes: s.record(s.json()),
-  sections: s.record(s.json()).optional(),
-});
-
-/** A loader's answer (k.api): the route's `id` and the `Result` of each loader that ran, by route id. */
-const LoaderAnswer = s.object({ id: s.string(), results: s.record(s.json()) });
-
-/** A loader's `Result` that is ok. */
-const OkResult = s.object({ ok: s.literal(true), value: s.json() });
-
 /** The tallies a route-form body holds, a lone `Tally` as an array of one; `undefined` for a body of another shape. */
 const talliesOf = (body: unknown): OutRecord[] | undefined => {
   const one = Tally.parse(body);
   if (one.ok) return [one.value];
-  const many = s.array(Tally).parse(body);
-  return many.ok ? many.value : undefined;
+  switch (one.error.code) {
+    // No lone tally: the body may be an array of them.
+    case "schema.invalid": {
+      const many = s.array(Tally).parse(body);
+      if (many.ok) return many.value;
+      switch (many.error.code) {
+        case "schema.invalid":
+          return undefined;
+      }
+    }
+  }
 };
 
 /** The `value` of the ok `results[id]` in a loader's answer; `undefined` for any other body. */
 const loaded = (body: unknown): unknown => {
   const answer = LoaderAnswer.parse(body);
-  if (!answer.ok || !Object.hasOwn(answer.value.results, answer.value.id)) return undefined;
+  if (!answer.ok)
+    switch (answer.error.code) {
+      case "schema.invalid":
+        return undefined;
+    }
+  if (!Object.hasOwn(answer.value.results, answer.value.id)) return undefined;
   const result = OkResult.parse(answer.value.results[answer.value.id]);
-  return result.ok ? result.value.value : undefined;
+  if (result.ok) return result.value.value;
+  switch (result.error.code) {
+    case "schema.invalid":
+      return undefined;
+  }
 };
 
 const done = (records: OutRecord[], counts: Record<string, number>, ok: boolean): Outcome => ({
@@ -45,7 +50,12 @@ const done = (records: OutRecord[], counts: Record<string, number>, ok: boolean)
   writes: [],
 });
 
-const diag = (code: string, message: string): OutRecord => ({ kind: "diag", code, message, see: "k.cli" });
+const diag = (code: string, message: string): OutRecord => ({
+  kind: "diag",
+  code,
+  message,
+  see: code === "E1056" ? "k.inspect" : "k.cli",
+});
 
 /** `url` without its query and fragment, cut to `URL_MAX`: the form an E1056 message names. */
 const shown = (url: string): string => {
@@ -55,7 +65,7 @@ const shown = (url: string): string => {
 
 /** The parsed `url` when it names a route of the app: a path beyond `/` or a query. */
 const routeOf = (url: string): URL | undefined => {
-  const parsed = URL.canParse(url) ? new URL(url) : undefined;
+  const parsed = URL.parse(url) ?? undefined;
   return parsed === undefined || (/^\/*$/.test(parsed.pathname) && parsed.search === "") ? undefined : parsed;
 };
 
@@ -78,7 +88,7 @@ const routeOf = (url: string): URL | undefined => {
  */
 export const command: StdOperation = {
   name: "report",
-  description: "Print the tallies of a dev app's inspect sections, or of a route url answering them (std.report).",
+  description: "Tallies of a dev app's inspect sections, or of a route url's (std.report).",
   input: s.object({
     url: s.string().optional(),
     format: s.enum(["compact", "json", "pretty"]).optional(),
@@ -97,22 +107,32 @@ export const command: StdOperation = {
     const url = route === undefined ? given.replace(/[?#].*$/s, "").replace(/\/+$/, "") : given;
     const fail = (why: string): Outcome => done([diag("E1056", `${why}: ${shown(url)}`)], {}, false);
     const cookie = route === undefined ? undefined : callerCookie(route.href, io.env?.KEEL_REPORT_TOKEN);
-    let res: Response;
-    try {
-      res =
+    const sent = await attempt(
+      (): Promise<Response> =>
         route === undefined
-          ? await get(`${url}/__keel/inspect`)
-          : await get(url, { headers: cookie === undefined ? JSON_ONLY : { ...JSON_ONLY, cookie } });
-    } catch {
-      return fail("report target unreachable");
-    }
+          ? get(`${url}/__keel/inspect`)
+          : get(url, { headers: cookie === undefined ? JSON_ONLY : { ...JSON_ONLY, cookie } }),
+      (x) => (x instanceof Error ? Failed.make({ step: "fetch" }) : undefined),
+    );
+    if (!sent.ok)
+      switch (sent.error.code) {
+        case "report.failed":
+          return fail("report target unreachable");
+      }
+    const res = sent.value;
     if (!res.ok) return fail(`report target answered ${res.status}`);
+    const read = await attempt(
+      (): Promise<unknown> => res.json(),
+      (x) => (x instanceof Error ? Failed.make({ step: "json" }) : undefined),
+    );
+    // A body that is no JSON is read as none: each form then answers E1056.
     let body: unknown;
-    try {
-      body = await res.json();
-    } catch {
-      body = undefined;
-    }
+    if (read.ok) body = read.value;
+    else
+      switch (read.error.code) {
+        case "report.failed":
+          body = undefined;
+      }
     if (route !== undefined) {
       const tallies = talliesOf(body) ?? talliesOf(loaded(body));
       return tallies === undefined
@@ -120,12 +140,22 @@ export const command: StdOperation = {
         : done(tallies, { tallies: tallies.length }, true);
     }
     const doc = InspectDoc.parse(body);
-    if (!doc.ok) return fail("not an inspect document");
+    if (!doc.ok)
+      switch (doc.error.code) {
+        case "schema.invalid":
+          return fail("not an inspect document");
+      }
     const sections = doc.value.sections ?? {};
     const tallies: OutRecord[] = [];
     for (const id of Object.keys(sections).sort()) {
       const section = s.object({ value: Tally }).parse(sections[id]);
-      if (section.ok && !("error" in section.value)) tallies.push(section.value.value);
+      if (!section.ok)
+        switch (section.error.code) {
+          // A section of another shape is skipped.
+          case "schema.invalid":
+            continue;
+        }
+      if (!("error" in section.value)) tallies.push(section.value.value);
     }
     return done(tallies, { tallies: tallies.length }, true);
   },

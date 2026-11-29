@@ -12,7 +12,11 @@ import type { Scan } from "./Scan.ts";
 export function scanOf<S extends string, D>(m: Model<S, D>): (ctx: Ctx) => Promise<Scan | undefined> {
   return async (ctx) => {
     const r = await commitStores(ctx, m.open, (S) => ok(S.store.get("instances")));
-    if (!r.ok) return undefined;
+    if (!r.ok)
+      switch (r.error.code) {
+        case "keel.conflict":
+          return undefined;
+      }
     const plans: Plan[] = [];
     const counts: Record<string, number> = {};
     for (const [id, row] of Object.entries(r.value)) {

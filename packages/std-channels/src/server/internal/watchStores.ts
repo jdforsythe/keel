@@ -1,5 +1,6 @@
-import type { Ctx } from "@keel/ctx";
+import { type Ctx, supervise } from "@keel/ctx";
 import { attempt } from "@keel/schema";
+import { Rejected } from "../../internal/Rejected.schema.ts";
 import type { Hub } from "./Hub.ts";
 import type { StoreWatch } from "./StoreWatch.ts";
 import { remoteSaves } from "./remoteSaves.ts";
@@ -11,7 +12,8 @@ const LISTEN_MS = 5_000;
  * Holds the hub's one watch on `ctx.storage` (k.persist Watch) for a stream of a route with `stores`, starting it with the
  * first holder: resolves the release once it is listening, which stops the watch with the last; `lost` runs when the watch
  * reports `lost` or a read of a reported key fails. Resolves a no-op release when the storage has no `watch`, and `undefined`
- * when the watch refused or was not listening within 5,000 ms on `ctx.clock`.
+ * when the watch refused or was not listening within 5,000 ms on `ctx.clock`. Starting the watch is supervised as
+ * `channels.storage` (k.supervise): a rejection of any value is reported once and is a refusal.
  */
 export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise<(() => void) | undefined> {
   const { storage } = ctx;
@@ -26,7 +28,13 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     };
     const started = storage.watch((report) => {
       if (report.kind === "committed") {
-        remoteSaves(ctx, hub, report.keys);
+        // Supervised (k.supervise): a sink that throws is reported once, and the hub holds the delivery.
+        hub.delivering = supervise(
+          ctx,
+          "channels.storage",
+          () => remoteSaves(ctx, hub, report.keys),
+          Rejected.make({}),
+        );
         return;
       }
       if (hub.watch === made) hub.watch = undefined;
@@ -34,13 +42,13 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
       holders.clear();
       for (const f of gone) f();
     });
-    made.ready = started.then(
-      (stop) => {
-        made.stop = stop;
-        return true;
-      },
-      () => false,
-    );
+    made.ready = supervise(ctx, "channels.storage", () => started, Rejected.make({})).then((got) => {
+      if (!got.ok) return false;
+      made.stop = got.value;
+      // Every holder released it while it was starting: it stops as it starts listening.
+      if (holders.size === 0) got.value();
+      return true;
+    });
     hub.watch = made;
     watch = made;
   }
@@ -50,15 +58,22 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.holders.delete(lost);
     if (mine.holders.size > 0) return;
     if (hub.watch === mine) hub.watch = undefined;
-    void mine.ready.then((ok) => {
-      if (ok && mine.holders.size === 0) mine.stop?.();
-    });
+    // Listening: it stops now; still starting, `ready` stops it once it listens.
+    mine.stop?.();
   };
   const timer = new AbortController();
-  const late = attempt(() => ctx.clock.after(LISTEN_MS, timer.signal)).then(() => "late" as const);
-  const won = await Promise.race([mine.ready.then((ok) => (ok ? "on" : "refused")), late]);
+  const late = attempt(
+    () => ctx.clock.after(LISTEN_MS, timer.signal),
+    (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
+  ).then(() => "late" as const);
+  // The start answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
+  const heard = supervise(ctx, "channels.storage", () => mine.ready, Rejected.make({}));
+  const won = await Promise.race([heard, late]);
   timer.abort();
-  if (won === "on") return release;
+  await late;
+  // Listening: `ready` said so; a refusal (`channels.rejected`) or the bound is not.
+  const listening = won !== "late" && (won.ok ? won.value : won.error.code !== "channels.rejected");
+  if (listening) return release;
   release();
   return undefined;
 }

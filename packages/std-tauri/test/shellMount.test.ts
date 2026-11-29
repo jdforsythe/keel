@@ -5,9 +5,11 @@
 // relaunch admits a launch link).
 // The plugins are stood in for; a sim ctx's net answers the mount requests. Seed 1337 for the property.
 import { createCtx } from "@keel/ctx";
+import { type Scope, scope } from "@keel/reactive";
 import { identityMount } from "@keel/router";
+import { isDefect } from "@keel/schema";
 import fc from "fast-check";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { shellMount } from "../src/shellMount.ts";
 
 const native = vi.hoisted(() => {
@@ -76,9 +78,15 @@ async function start(opts: { launch?: string[]; pending?: boolean } = {}) {
       ? new Response(null, { status: 302, headers: { location: "https://provider.example/a" } })
       : new Response("");
   });
-  shellMount(ctx, { id: "dev.keel.app", origin: ORIGIN, mount: MOUNT });
+  // A test owns the shell's root and disposes it at the test's end (k.reactive Module roots).
+  roots.push(scope(() => shellMount(ctx, { id: "dev.keel.app", origin: ORIGIN, mount: MOUNT }), { detached: true }));
   return { sent, link: (...urls: string[]) => native.listeners.at(-1)?.(urls) };
 }
+
+const roots: Scope[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) r.dispose();
+});
 
 beforeEach(() => {
   native.fails = false;
@@ -150,4 +158,16 @@ test("the launch is reported once as getCurrent settles: its URLs, null as no li
     expect(reports).toEqual([expected]);
     expect(native.listeners).toHaveLength(1);
   }
+});
+
+test("called while no scope runs, the mount raises E1208 and starts nothing", () => {
+  const ctx = createCtx({ mode: "sim", seed: 1337 });
+  let thrown: unknown;
+  try {
+    shellMount(ctx, { id: "dev.keel.app", origin: ORIGIN, mount: MOUNT });
+  } catch (e) {
+    thrown = e;
+  }
+  expect(isDefect(thrown, "E1208")).toBe(true);
+  expect(native.listeners).toEqual([]);
 });

@@ -75,7 +75,7 @@ async function resumed() {
   const ctx = createCtx({ mode: "real", seed: SEED });
   vi.stubGlobal("window", host);
   const seen: CtxEvent[] = [];
-  observe(ctx, (e) => void seen.push(e));
+  observe(ctx, "*", (e) => void seen.push(e));
   const components = {
     "own.layout": compileIsland("own.layout", LEVELS[0].source),
     "own.page": compileIsland("own.page", LEVELS[1].source),

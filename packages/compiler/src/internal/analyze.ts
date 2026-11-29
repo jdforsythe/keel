@@ -10,15 +10,12 @@ import { coverage } from "./coverage.ts";
 import { patternIdents } from "./patternIdents.ts";
 import { patternNames } from "./patternNames.ts";
 
-const INTRINSICS: ReadonlySet<string> = new Set(["If", "For", "Match", "Case", "Boundary"]);
-const REACTIVE: ReadonlySet<string> = new Set(["signal", "computed", "resource"]);
-
 function isIntrinsic(name: string): name is IntrinsicKind {
-  return INTRINSICS.has(name);
+  return name === "If" || name === "For" || name === "Match" || name === "Case" || name === "Boundary";
 }
 
 function isReactiveKind(name: string): name is ReactiveDecl["kind"] {
-  return REACTIVE.has(name);
+  return name === "signal" || name === "computed" || name === "resource";
 }
 
 function langOf(path: string): "js" | "jsx" | "ts" | "tsx" {
@@ -68,6 +65,7 @@ export function analyze(file: SourceFile): Analysis {
     reactive: [],
     consts: new Map(),
     effects: [],
+    tasks: [],
     calls: [],
   };
   const excluded: Span[] = [];
@@ -182,6 +180,7 @@ export function analyze(file: SourceFile): Analysis {
     CallExpression: (n) => {
       if (n.callee.type === "Identifier") a.calls.push(n);
       if (n.callee.type === "Identifier" && n.callee.name === "effect") a.effects.push(span(n));
+      if (n.callee.type === "Identifier" && n.callee.name === "task") a.tasks.push(span(n));
     },
     CatchClause: (n) => {
       enterScope(n);

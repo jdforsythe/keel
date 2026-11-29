@@ -1,6 +1,7 @@
 // Child process for migrations-by-module-0175.test.ts (not a test file). Run with `node --experimental-strip-types` in an app folder.
 // argv: <database name> <table>; prints `{ "ok": true, "sum": <sum of column n> }` or `{ "ok": false, "error": <text> }` for the first sim query of `database(name)` (no `migrations`).
 import { createCtx } from "@keel/ctx";
+import "@keel/ctx/sim";
 import { s } from "@keel/schema";
 import { fragment, sql } from "@keel/std-postgres";
 import { database } from "@keel/std-postgres/server";

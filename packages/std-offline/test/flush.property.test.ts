@@ -19,8 +19,9 @@ const Api = contract("app", {
   },
 });
 
+// Microtask turns enough for every entry's post, storage write and the outbox's task around each to finish.
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 200; i++) await Promise.resolve();
+  for (let i = 0; i < 2000; i++) await Promise.resolve();
 };
 
 type Step = { send: true } | { online: boolean } | { drop: true } | { advance: number };
@@ -54,10 +55,13 @@ async function run(script: readonly Step[]): Promise<{ added: string[]; applied:
     });
   });
   const held: { o?: ReturnType<typeof outbox<typeof Api>> } = {};
-  const sc = scope(() => {
-    held.o = outbox(`prop${++n}.outbox`, Api);
-    if (held.o !== undefined) void drain(ctx, held.o, { owner: OWNER });
-  });
+  const sc = scope(
+    () => {
+      held.o = outbox(`prop${++n}.outbox`, Api);
+      if (held.o !== undefined) void drain(ctx, held.o, { owner: OWNER });
+    },
+    { detached: true },
+  );
   const o = held.o;
   if (o === undefined) throw new Error("no outbox");
   let sent = 0;

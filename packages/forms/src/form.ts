@@ -1,5 +1,6 @@
 import { quiet } from "@keel/ctx/internal";
-import { batch, effect, owner, signal } from "@keel/reactive";
+import { batch, owner, signal } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { formHandle } from "@keel/router/internal";
 import { type Infer, type ObjectSchema, type Result, type SchemaError, pathToString } from "@keel/schema";
 import { asSchemaValue } from "../unsafe/asSchemaValue.ts";

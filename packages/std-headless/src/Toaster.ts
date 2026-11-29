@@ -1,12 +1,15 @@
 import type { Ctx } from "@keel/ctx";
-import { computed, owner } from "@keel/reactive";
+import { computed, owner, task } from "@keel/reactive";
+import type { Handler } from "@keel/runtime-dom";
 import { For } from "@keel/runtime-dom";
+import { attempt } from "@keel/schema";
 import { instance } from "@keel/std-statecharts";
-import { tx } from "@keel/store";
 import { Box } from "@keel/ui";
 import { Part, type PartStyle } from "@keel/ui/aria";
 import type { ToastItem } from "./ToastItem.ts";
+import { Cancelled } from "./internal/Cancelled.schema.ts";
 import { checkKeys } from "./internal/checkKeys.ts";
+import { send } from "./internal/send.ts";
 import { toastKey } from "./internal/toastKey.ts";
 import { stableRows } from "./stableRows.ts";
 import { toastChart } from "./toastChart.ts";
@@ -23,7 +26,7 @@ export function Toaster(
   props: {
     readonly id: string;
     readonly items: () => readonly ToastItem[];
-    readonly onDismiss: (id: string) => void;
+    readonly onDismiss: Handler<[string]>;
     readonly dismiss: string;
     readonly duration?: number;
     readonly styles?: {
@@ -53,27 +56,39 @@ export function Toaster(
     let slot = 0;
     while (live.has(slot)) slot += 1;
     live.add(slot);
-    owner()?.onDispose(() => live.delete(slot));
+    const here = owner();
+    here?.onDispose(() => live.delete(slot));
     const c = instance(toastChart, toastKey(id, slot));
     let timer: AbortController | undefined;
     let told = false;
-    const after = () => {
-      if (told || c.store.get("state") !== "gone") return;
+    // The app's `Handler` result goes back to the click, or to the expiry's task: either owns its promise.
+    const after = (): void | Promise<void> => {
+      if (told || c.store.get("state") !== "gone") return undefined;
       told = true;
       timer?.abort();
-      props.onDismiss(key);
+      return props.onDismiss(key);
     };
     const start = () => {
       timer?.abort();
       if (tone !== "status" || props.duration === undefined) return;
       const run = new AbortController();
       timer = run;
-      ctx.clock.after(Math.max(LEAST, props.duration), run.signal).then(
-        () => {
-          void tx(c.events.expire, {});
-          after();
-        },
-        () => undefined,
+      const duration = props.duration;
+      // The wait starts now, on the clock's current time, and its cancellation (focus, a dismissal, the toast's
+      // disposal, any of which can come before the task's work runs or with no task at all) is settled here as
+      // `headless.cancelled`, after which nothing follows. The toast's scope owns the task and the dismissal the expiry
+      // calls: a rejection reaches its Boundary.
+      const waiting = attempt(
+        () => ctx.clock.after(Math.max(LEAST, duration), run.signal),
+        (x) => (x === run.signal.reason ? Cancelled.make({}) : undefined),
+      );
+      here?.run(() =>
+        task(ctx, async () => {
+          const waited = await waiting;
+          if (!waited.ok && waited.error.code === "headless.cancelled") return;
+          send(c.events.expire, {});
+          await after();
+        }),
       );
     };
     start();
@@ -92,15 +107,15 @@ export function Toaster(
           controls: part,
           onFocus: () => {
             timer?.abort();
-            void tx(c.events.pause, {});
+            send(c.events.pause, {});
           },
           onBlur: () => {
-            void tx(c.events.resume, {});
+            send(c.events.resume, {});
             if (c.store.get("state") === "showing") start();
           },
           onClick: () => {
-            void tx(c.events.dismiss, {});
-            after();
+            send(c.events.dismiss, {});
+            return after();
           },
           children: () => computed(() => props.dismiss),
         }),

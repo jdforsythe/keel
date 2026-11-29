@@ -9,7 +9,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { testTime } from "../test-time.ts";
+import { fixedTime } from "../test-time.ts";
+
+// Every bound in the built smokes is fixed time (docs/TESTING.md, Time scale): each guards a build, a server start,
+// a reload or a page navigation, work that takes as long at scale 0.1 as at 1.
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const app = join(root, "apps", "golden-1");
@@ -145,7 +148,9 @@ export function buildIn(dir) {
     execFile(
       process.execPath,
       [cli, "build"],
-      { cwd: dir, env: { ...process.env, KEEL_AGENT: "1" }, maxBuffer: 64 * 1024 * 1024 },
+      // The copy is the smoke's own scratch tree, often edited (a planted origin): its build keeps its views as a
+      // developer's does, not frozen as CI's own checks are (k.derived Frozen).
+      { cwd: dir, env: { ...process.env, KEEL_AGENT: "1", CI: "", KEEL_FROZEN: "" }, maxBuffer: 64 * 1024 * 1024 },
       (err, stdout, stderr) => {
         if (err !== null) keepOutput(`build ${basename(dir)}`, `${stdout}\n${stderr}`.split("\n"));
         resolve(err === null);
@@ -203,7 +208,7 @@ export const post = (base, path, body = {}) =>
   );
 
 /** Poll `GET /api/lists` for 200, at most `ms`. */
-export async function ready(base, ms = testTime(20_000)) {
+export async function ready(base, ms = fixedTime(20_000)) {
   for (const end = Date.now() + ms; Date.now() < end; ) {
     if ((await get(base, "/api/lists")).status === 200) return true;
     await wait(100);

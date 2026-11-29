@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "After `resume`, an `effect` created in an island's component that throws on a later `signal.set` reports one `keel.unexpected` with `data.at` `\"\"` (no stamped parent) and renders the root fallback in place of the island, also for an island re-rendered on the client after a mismatch; the other islands keep handling events."
+// Spec: k.fallbacks, clause "After `resume`, an `effect` created in an island's component that throws on a later `signal.set` reports one `keel.unexpected` with `data.at` `\"\"` (no stamped parent) and renders the root fallback in place of the island, also for an island re-rendered on the client after a mismatch; the other islands keep handling events."
 // Boundaries: a throw at no element of its own (the root component's own `effect`, `computed` or render) has `data.at` the `data-k` at the root's place (the `mount` element, the island's parent), else `""`.
 // Seed 1337
 import { type CtxEvent, createCtx, observe } from "@keel/ctx";
@@ -26,7 +26,7 @@ const errors = (events: CtxEvent[]) => events.filter((e) => e.kind === "error");
 function observed() {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   return { ctx, events };
@@ -89,7 +89,7 @@ async function expectFallbackAndLiveB(s: ReturnType<typeof setup>, at = "") {
   expect(errors(s.events)).toHaveLength(1);
 }
 
-describe('k.errors: after resume, an effect created in an island\'s component that throws on a later signal.set reports one keel.unexpected with data.at "" and renders the root fallback in place of the island', () => {
+describe('k.fallbacks: after resume, an effect created in an island\'s component that throws on a later signal.set reports one keel.unexpected with data.at "" and renders the root fallback in place of the island', () => {
   it('after resume, a throwing island effect reports exactly one keel.unexpected with data.at "", renders pre[data-k-error=""] in place of the island, and other islands keep handling events', async () => {
     const s = setup(A_HTML);
     expect(JSON.stringify(s.res.warnings)).not.toContain("E1253");

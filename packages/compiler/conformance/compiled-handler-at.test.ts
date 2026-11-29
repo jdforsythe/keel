@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.errors, clause "In a compiled module, a throwing `onClick` on a k.ui base element with a literal `id` (a `.tsx` tag or a `.ts` call `Button({ id: \"…\" })`) reports that id as `data.at`; with `id={expr}` and no stamped ancestor it reports `\"\"`; on a plain element it reports the element's compiler id."
+// Spec: k.fallbacks, clause "In a compiled module, a throwing `onClick` on a k.ui base element with a literal `id` (a `.tsx` tag or a `.ts` call `Button({ id: \"…\" })`) reports that id as `data.at`; with `id={expr}` and no stamped ancestor it reports `\"\"`; on a plain element it reports the element's compiler id."
 // Seed 1337 (no random inputs: three fixed shapes).
 import { compile } from "@keel/compiler";
 import { evaluate } from "@keel/compiler/testing";
@@ -53,14 +53,17 @@ async function clickIt(
   if (!isMountable(C)) throw new Error("default export is not a component");
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, ["error"], (e) => {
     events.push(e);
   });
   const host = document.createElement("div");
   document.body.appendChild(host);
-  const sc = scope(() => {
-    mount(C, host, { ctx });
-  });
+  const sc = scope(
+    () => {
+      mount(C, host, { ctx });
+    },
+    { detached: true },
+  );
   const btn = host.querySelector("button");
   if (btn === null) throw new Error("fixture: missing button");
   const compilerId = btn.id;

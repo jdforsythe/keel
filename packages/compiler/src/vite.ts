@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { markNoPage } from "@keel/reactive/internal";
 import { type Program, parseSync } from "oxc-parser";
+import { devAppOf } from "../unsafe/devAppOf.ts";
 import { compile } from "./compile.ts";
 import { CLIENT_MANIFEST } from "./entry/CLIENT_MANIFEST.ts";
 import { DEV_ENTRY } from "./entry/DEV_ENTRY.ts";
@@ -17,18 +20,23 @@ import { shellConnect } from "./hosting/shellConnect.ts";
 import { topologyReadProblems } from "./hosting/topologyReadProblems.ts";
 import type { HeldLibrary } from "./internal/HeldLibrary.ts";
 import { SERVER_ONLY_NAME } from "./internal/SERVER_ONLY_NAME.ts";
-import { STUB_NAME } from "./internal/STUB_NAME.ts";
 import { addSchemeScript } from "./internal/addSchemeScript.ts";
 import { artifactText } from "./internal/artifactText.ts";
 import { browserBreach } from "./internal/browserBreach.ts";
+import { browserStub } from "./internal/browserStub.ts";
+import { builtCssProblem } from "./internal/builtCssProblem.ts";
+import { builtTextFiles } from "./internal/builtTextFiles.ts";
 import { bundledFiles } from "./internal/bundledFiles.ts";
 import { calledModules } from "./internal/calledModules.ts";
 import { canonicalJson } from "./internal/canonicalJson.ts";
+import { censusSource } from "./internal/censusSource.ts";
 import { devEntryCode } from "./internal/devEntryCode.ts";
 import { devMiddleware } from "./internal/devMiddleware.ts";
 import { entryCode } from "./internal/entryCode.ts";
 import { evaluateProject } from "./internal/evaluateProject.ts";
-import { exportNames } from "./internal/exportNames.ts";
+import { firstPaint } from "./internal/firstPaint.ts";
+import { guardP3 } from "./internal/guardP3.ts";
+import { holdStrays } from "./internal/holdStrays.ts";
 import { hostClient } from "./internal/hostClient.ts";
 import { indexHtml } from "./internal/indexHtml.ts";
 import { inspectMiddleware } from "./internal/inspectMiddleware.ts";
@@ -36,6 +44,7 @@ import { isNodeBuiltin } from "./internal/isNodeBuiltin.ts";
 import { isSourcePath } from "./internal/isSourcePath.ts";
 import { islandsCode } from "./internal/islandsCode.ts";
 import { keelMark } from "./internal/keelMark.ts";
+import { lacksColorFunction } from "./internal/lacksColorFunction.ts";
 import { libraryRegisters } from "./internal/libraryRegisters.ts";
 import { listSources } from "./internal/listSources.ts";
 import { mergeArtifacts } from "./internal/mergeArtifacts.ts";
@@ -50,12 +59,14 @@ import { readJson } from "./internal/readJson.ts";
 import { registeredIn } from "./internal/registeredIn.ts";
 import { registersCapability } from "./internal/registersCapability.ts";
 import { rewriteLiftedReads } from "./internal/rewriteLiftedReads.ts";
+import { routeEntries } from "./internal/routeEntries.ts";
 import { serverEntryCode } from "./internal/serverEntryCode.ts";
 import { shortPath } from "./internal/shortPath.ts";
-import { stubCode } from "./internal/stubCode.ts";
+import { storesFileMark } from "./internal/storesFileMark.ts";
 import { stylesMiddleware } from "./internal/stylesMiddleware.ts";
 import { unmappedModule } from "./internal/unmappedModule.ts";
 import { urlLiterals } from "./internal/urlLiterals.ts";
+import { usesFlagCode } from "./internal/usesFlagCode.ts";
 import { writeArtifact } from "./internal/writeArtifact.ts";
 import { writeStatic } from "./internal/writeStatic.ts";
 import { allLibraries } from "./std/allLibraries.ts";
@@ -71,12 +82,16 @@ import type { Artifacts } from "./types/Artifacts.ts";
 import type { Library } from "./types/Library.ts";
 import type { Output } from "./types/Output.ts";
 import type { RouteEntry } from "./types/RouteEntry.ts";
+import type { StyleUsage } from "./types/StyleUsage.ts";
 import type { Topology } from "./types/Topology.ts";
 
 const CODE = /\.[cm]?[jt]sx?$/;
-/** Test code and tool configs are not app code: no rules, no lowering (k.testing lint E1701 covers tests). */
+/**
+ * Test code (k.check App code: `*.test.*`, `*.spec.*`, under `test/`, `tests/`, `conformance/`, `__tests__/`) and tool
+ * configs are not app code: no rules, no lowering (k.testing lint E1701 covers tests).
+ */
 const NOT_APP =
-  /(?:^|\/)(?:test|tests|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)vitest(?:\.[\w-]+)?\.config\.[cm]?[jt]s$/;
+  /(?:^|\/)(?:test|tests|conformance|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)vitest(?:\.[\w-]+)?\.config\.[cm]?[jt]s$/;
 const NAMES: readonly (keyof Artifacts)[] = ["a11y.json", "deps.json", "ids.json", "routes.json", "styles.json"];
 /** What app code (the generated entry) imports for the atomic CSS, and the id it resolves to. */
 /**
@@ -97,6 +112,12 @@ const shellOf = (
   return { kind, origin: given, id, connect };
 };
 const CSS_IMPORT = "virtual:keel.css";
+/**
+ * The CSS each browser build loaded (`keel.css`, its P3 blocks guarded for an old `cssTarget`), by its output folder:
+ * what that output must hold (k.gamut CSS). Module-wide, since a deployable's `buildApp` runs in a plugin instance
+ * other than the one its client environment loads through.
+ */
+const SHIPPED = new Map<string, string>();
 /** The ESM bundle of a `'postgres'` entry gives `pg`'s CommonJS `require` of node built-ins a real `require`. */
 const PG_BANNER =
   "import { createRequire as keelCreateRequire } from 'node:module'; const require = keelCreateRequire(import.meta.url);";
@@ -175,6 +196,7 @@ type DevServer = {
   reloadModule(module: ModuleNode): Promise<void>;
   ssrLoadModule?(id: string): Promise<Record<string, unknown>>;
   middlewares: Middlewares;
+  watcher?: { add(paths: string | readonly string[]): unknown };
 };
 type DevApp = {
   readonly name: string;
@@ -182,15 +204,6 @@ type DevApp = {
   served(path: string): boolean;
   readonly mount: string | undefined;
 };
-const isDevApp = (v: unknown): v is [string, DevApp["app"], DevApp["served"], DevApp["mount"]] =>
-  Array.isArray(v) &&
-  typeof v[0] === "string" &&
-  typeof v[2] === "function" &&
-  (v[3] === undefined || typeof v[3] === "string") &&
-  typeof v[1] === "object" &&
-  v[1] !== null &&
-  typeof Reflect.get(v[1], "fetch") === "function" &&
-  typeof Reflect.get(v[1], "close") === "function";
 type Warn = (message: string) => void;
 type BuildConfig = {
   build: {
@@ -260,6 +273,20 @@ type Config = {
 } & (BuildConfig | ClientConfig | Record<never, never>);
 /** What the plugin reads of the project's config before Vite resolves it. */
 type UserConfig = { root?: string; envPrefix?: unknown; define?: unknown };
+/**
+ * The CSS minifier a browser build gets when the project sets none (k.gamut CSS): esbuild's keeps each custom
+ * property's value as written, whatever the `cssTarget`. Whatever minifies, `keel build` verifies the built CSS.
+ */
+type CssMinify = "esbuild";
+
+/** The sha-256 digest of `file`'s bytes, or `""` when it cannot be read. */
+function bytesDigest(file: string): string {
+  try {
+    return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  } catch {
+    return "";
+  }
+}
 
 /**
  * The Keel Vite plugin (k.compiler): no options. Each transform compiles only the changed module
@@ -291,7 +318,7 @@ type UserConfig = { root?: string; envPrefix?: unknown; define?: unknown };
  * deployable's route matches is answered by that deployable's dev app (`DEV_ENTRY`, `devMiddleware`), anything else by
  * Vite; a changed app source closes the dev apps and the next request loads them again, after they have closed.
  *
- * Dev and preview servers serve `/__keel/inspect` (k.cli Inspect): the `.keel/` artifacts plus the live graph and
+ * Dev and preview servers serve `/__keel/inspect` (k.inspect): the `.keel/` artifacts plus the live graph and
  * stores the open page's dev entry last posted, to the server's own origin and those `KEEL_INSPECT_ORIGINS` lists.
  */
 export default function (): {
@@ -300,8 +327,12 @@ export default function (): {
   config: (user: UserConfig, env: { command: "build" | "serve"; isSsrBuild?: boolean }) => Config;
   configEnvironment: (
     name: string,
-    env: { consumer?: "client" | "server"; resolve?: { conditions?: string[] } },
-  ) => { resolve: { conditions: string[] } } | null;
+    env: {
+      consumer?: "client" | "server";
+      resolve?: { conditions?: string[] };
+      build?: { cssMinify?: unknown; minify?: unknown };
+    },
+  ) => { resolve?: { conditions: string[] }; build?: { cssMinify: CssMinify } } | null;
   configResolved: (config: {
     root: string;
     command?: "build" | "serve";
@@ -317,10 +348,21 @@ export default function (): {
   buildEnd: (this: Ctx, error?: Error) => void;
   renderStart: () => void;
   generateBundle: { order: "post"; handler: (this: Ctx, options: unknown, bundle: Record<string, Emitted>) => void };
-  closeBundle: () => void;
-  transform: (code: string, id: string, options?: HookOptions) => { code: string; map: null } | null;
+  closeBundle: { order: "post"; handler: () => Promise<void> };
+  transform: (code: string, id: string, options?: HookOptions) => { code: string; map: string | null } | null;
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
+  api: {
+    derivedRoutes: (routes: unknown) => void;
+    ownRoutes: () => void;
+    derivedProblems: (lines: readonly string[]) => void;
+  };
 } {
+  // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
+  // rejection it leaves is the command's E1577 line (k.process Stray rejections).
+  if (process.env.KEEL_NO_PAGE === "1") {
+    markNoPage();
+    holdStrays();
+  }
   let root = process.cwd();
   /** The app's libraries (`appLibraries`), compiled as its own files; read again when a manifest changes. */
   let libraries: Library[] = [];
@@ -338,18 +380,28 @@ export default function (): {
   let server: DevServer | undefined;
   let topology: Topology | undefined;
   let routes: Record<string, RouteEntry> = {};
+  /**
+   * Whether `keel dev` derives `routes.json` (k.derived Refresh) and hands each derivation over (`api.derivedRoutes`):
+   * then the plugin's evaluation is of the tokens alone, and `routes.json` is no view it writes.
+   */
+  let routesOwned = false;
   let css = "";
   /** The tokens' `look` sets, once evaluated: `compile` lowers a `look` to their classes. */
   let looks: Readonly<Record<string, unknown>> | undefined;
   // The tokens' color schemes (k.schemes First paint).
   let schemes: readonly string[] = ["light"];
+  let themes: readonly string[] = [];
   let schemesRead = false;
   let looksKey = "";
   let stale = true;
+  /** Whether no refresh has run yet: `keel dev`'s first reports E1209 through the command (`refresh`). */
+  let firstRefresh = true;
   let usageKeys = "";
   let warn: Warn = () => {};
   /** The latest evaluation's problems: each fails a build at its end (k.compiler Build-time evaluation). */
   let problems: readonly string[] = [];
+  /** The problems of `keel dev`'s own latest evaluation of the routes (`api.derivedProblems`), while it owns them. */
+  let derivedProblems: readonly string[] = [];
   /** A node deployable's client build (`config`) leaves `.keel/` to the project's own build: no artifact writes. */
   let clientBuild = false;
   /** The root is a library's own folder (k.library-pack Own folder): its `.keel/` holds the ledger file alone. */
@@ -361,6 +413,8 @@ export default function (): {
    * inside their package are rewritten (`rewriteLiftedReads`, k.server-deps); unset in any other run.
    */
   let liftedLibraries: readonly HeldLibrary[] | undefined;
+  /** A `node` deployable's build: the folder its `server.mjs` is written to; unset in any other run. */
+  let serverDir: string | undefined;
   /** The app modules the client entry's service map names, and the client's own; unset until the entry loads. */
   let mapped: ReadonlySet<string> | undefined;
   const modules = new Map<string, Entry>();
@@ -378,6 +432,12 @@ export default function (): {
   const urlEdges = new Map<string, Set<string>>();
   /** Whether the project's own config sets `envPrefix` or `define` (k.bundle Environment), and whether this is an SSR build. */
   let projectEnv = false;
+  /**
+   * A browser build's output folder, set when its bundle is generated, that `closeBundle` verifies once written (k.gamut
+   * CSS); a `node` or `static` deployable's whole folder is verified by its `buildApp` instead (`appVerifies`).
+   */
+  let builtOut = "";
+  let appVerifies = false;
   let ssrBuild = false;
   /** Each file's path as its name on disk has it (`realpath`), and the root's, for the name tests and E1010. */
   const disk = new Map<string, string>();
@@ -399,6 +459,13 @@ export default function (): {
     .map((o) => o.trim())
     .filter((o) => o !== "");
   const written = new Map<string, string>();
+  /**
+   * The real path of each file the last evaluation loaded or its code read (k.derived Refresh): a change to one
+   * evaluates again, a contract file the route tables import included.
+   */
+  let evaluatedFiles: ReadonlySet<string> = new Set();
+  /** The files outside the root an evaluation read that the dev server's watcher was given, once each. */
+  const watchedOutside = new Set<string>();
   let devApps: DevApp[] = [];
   /** Whether this dev server answers for `node` or `static` deployables (`keel dev` of a topology that has one). */
   let hasNode = false;
@@ -408,6 +475,8 @@ export default function (): {
   let loading: Promise<DevApp[]> | undefined;
   /** Whether a load has evaluated the server graph since it was last invalidated whole: an edit then has one to reload. */
   let evaluated = false;
+  /** Each watched file's bytes at its last `watchChange`, as a digest (`""`: unreadable or gone), by id. */
+  const seenBytes = new Map<string, string>();
   /** Under `keel dev`: the stack each capability was registered on, by name, as `register` records it (k.data Dev). */
   const registrations = new Map<string, string>();
   /** Invalidate the server graph whole, so the next load starts with an empty registry (k.data Dev). */
@@ -420,12 +489,14 @@ export default function (): {
   const dev: ReturnType<typeof devMiddleware> = devMiddleware(() => {
     const run = (async (): Promise<DevApp[]> => {
       await closed;
+      // A server graph whose build-time evaluation never finished (E1048) would never finish loading here either: the
+      // request is answered with that problem, and the next change evaluates again.
+      const unfinished = [...problems, ...(routesOwned ? derivedProblems : [])].find((p) => p.startsWith("E1048 "));
+      if (unfinished !== undefined) throw new Error(unfinished);
       evaluated = true;
       const mod = await server?.ssrLoadModule?.(DEV_ENTRY);
       const apps: unknown = mod?.apps;
-      return (Array.isArray(apps) ? apps : [])
-        .filter(isDevApp)
-        .map(([name, app, served, mount]) => ({ name, app, served, mount }));
+      return (Array.isArray(apps) ? apps : []).flatMap((a) => devAppOf(a) ?? []);
     })();
     loading = run;
     // Only the load no edit overtook becomes the live apps. One an edit overtook is closed by `reloadDev`, and its
@@ -453,6 +524,12 @@ export default function (): {
       if (!hasNode) return [];
       await dev.apps();
       return devApps.map((a) => ({ name: a.name, app: a.app }));
+    },
+    // The derivation this plugin holds of the tree it serves (k.derived Readers), not the files on disk.
+    () => {
+      const parts = [...modules].filter(([k]) => isSourcePath(k)).map(([, e]) => e.artifacts);
+      const { artifacts } = mergeArtifacts(parts);
+      return { ids: artifacts["ids.json"], a11y: artifacts["a11y.json"], routes };
     },
   );
   /** Close the dev apps (their runners and streams) so the next request loads them again, once they have closed. */
@@ -686,9 +763,10 @@ export default function (): {
     const wrong = command === "build" ? miscased(id) : undefined;
     if (wrong !== undefined) throw new Error(wrong);
     if (!browser || id.includes("?") || !path.isAbsolute(id) || !serverOnlyFile(id)) return null;
-    if (!STUB_NAME.test(onDisk(id))) return null;
+    const stub = browserStub(id, onDisk(id), show(id), routerOf(id));
+    if (stub === null) return null;
     (command === "build" ? stubbed : devStubbed).add(id);
-    return stubCode(show(id), exportNames(id), routerOf(id));
+    return stub;
   };
   /**
    * Note what a browser module holds for E1007 (k.bundle): its parsed program, when it is app code or names
@@ -767,15 +845,24 @@ export default function (): {
     }
     const { artifacts, duplicates } = mergeArtifacts(parts);
     artifacts["routes.json"] = routes;
-    const writes = resolved && !clientBuild && !ownLibrary;
-    if (writes) fs.mkdirSync(path.join(root, ".keel"), { recursive: true });
-    const texts: [string, string][] = NAMES.map((n) => [n, artifactText(artifacts[n])]);
+    // A frozen command (k.derived Frozen) sets `KEEL_FROZEN=1` for its children: no view is written.
+    const writes = resolved && !clientBuild && !ownLibrary && process.env.KEEL_FROZEN !== "1";
+    const texts: [string, string][] = NAMES.filter((n) => !routesOwned || n !== "routes.json").map((n) => [
+      n,
+      artifactText(artifacts[n]),
+    ]);
     texts.push(["std.json", artifactText(stdArtifact(manifests()).data)]);
     // Written once the tokens are evaluated, so a run that compiles no CSS leaves the file as it is.
-    if (schemesRead) texts.push(["schemes.json", artifactText({ schemes: [...schemes] })]);
+    if (schemesRead) texts.push(["schemes.json", artifactText({ schemes: [...schemes], themes: [...themes] })]);
     for (const [name, text] of writes ? texts : []) {
       if (written.get(name) === text) continue;
-      writeArtifact(root, name, text);
+      // A view that cannot be written is W1018 and the run goes on (k.derived Refresh): no write failure ends it.
+      try {
+        writeArtifact(root, name, text);
+      } catch (e) {
+        const why = Reflect.get(Object(e), "code");
+        warn(`keel: W1018 .keel/${name} not written (${String(why ?? e)}); judged from the derivation`);
+      }
       written.set(name, text);
     }
     const usages = canonicalJson(artifacts["styles.json"]);
@@ -844,29 +931,65 @@ export default function (): {
     return parts.join("\n");
   };
 
+  /**
+   * Built output folder `out` against the CSS its browser build loaded (`builtCssProblem`, k.gamut CSS): a difference
+   * removes `drop` and fails the build with E1819. A build that loaded none is read against the evaluated CSS.
+   */
+  const verifyBuilt = async (out: string, drop: string): Promise<void> => {
+    const shipped = SHIPPED.get(out);
+    if (shipped === undefined && stale) await refresh();
+    const problem = builtCssProblem(shipped ?? css, builtTextFiles(out));
+    if (problem === undefined) return;
+    fs.rmSync(drop, { recursive: true, force: true });
+    throw evaluationFailed([`E1819 ${problem}`]);
+  };
+
+  /** Every compiled module's style usages, merged. */
+  const styleUsages = (): readonly StyleUsage[] =>
+    mergeArtifacts([...modules.values()].map((e) => e.artifacts)).artifacts["styles.json"].usages;
+
+  /** The refresh a file change queued and that has not started yet, if any. */
+  let queued: Promise<void> | undefined;
   /** Re-evaluate tokens and route manifests: `keel.css` and `routes.json`. */
   const refresh = async (): Promise<void> => {
     stale = false;
-    const usages = mergeArtifacts([...modules.values()].map((e) => e.artifacts)).artifacts["styles.json"].usages;
-    const r = await evaluateProject({
-      root,
-      tokensFile: exists("tokens.ts") ? "tokens.ts" : undefined,
-      routesFiles: routesFiles(),
-      usages,
-    });
-    for (const p of r.problems) warn(`keel: ${p}`);
+    const usages = styleUsages();
+    let r: Awaited<ReturnType<typeof evaluateProject>>;
+    try {
+      r = await evaluateProject({
+        root,
+        tokensFile: exists("tokens.ts") ? "tokens.ts" : undefined,
+        routesFiles: routesOwned ? [] : routesFiles(),
+        usages,
+      });
+    } catch (e) {
+      // An evaluation that gave no result (E1048, E1049, a refusal that ended it) is one problem as any other: dev
+      // prints it and keeps serving, and a build fails at render start (k.evaluator Placing).
+      const code: unknown = e instanceof Error ? Reflect.get(e, "code") : undefined;
+      if (!(e instanceof Error) || typeof code !== "string" || !e.message.startsWith(code)) throw e;
+      warn(`keel: ${e.message}`);
+      problems = [e.message];
+      return;
+    }
+    // At `keel dev`'s start a task the routes evaluation started is the command's own E1209 record (k.task Where it
+    // runs); a later edit that starts one warns here.
+    const shown = firstRefresh && command === "serve" ? r.problems.filter((p) => !p.startsWith("E1209 ")) : r.problems;
+    firstRefresh = false;
+    for (const p of shown) warn(`keel: ${p}`);
     problems = r.problems;
+    const files = [...(r.inputs ?? []), ...(r.observe?.().reads ?? [])].map(onDisk);
+    evaluatedFiles = new Set(files);
+    // A file outside the root (a linked package's) is watched too, so its change reaches `watchChange`.
+    const outside = files.filter((f) => path.relative(root, f).startsWith("..") && !watchedOutside.has(f));
+    for (const f of outside) watchedOutside.add(f);
+    if (outside.length > 0) server?.watcher?.add(outside);
     css = r.css;
     looks = r.looks;
     schemes = r.schemes;
+    themes = r.themes;
     schemesRead = true;
     looksKey = canonicalJson(r.looks);
-    routes = r.routes;
-    // `keel check` cannot verify routes.json beside a routes.ts (W1005); the build can, before it rewrites it.
-    const prior = path.join(root, ".keel", "routes.json");
-    const next = artifactText(routes);
-    if (command === "build" && !clientBuild && fs.existsSync(prior) && fs.readFileSync(prior, "utf8") !== next)
-      warn("keel: W1005 .keel/routes.json differed from routes.ts; rewritten");
+    if (!routesOwned) routes = r.routes;
     flush();
     stale = false;
   };
@@ -874,6 +997,37 @@ export default function (): {
   return {
     name: "keel",
     enforce: "pre",
+    api: {
+      /**
+       * `keel dev`'s derivation of the root project's `routes.json` (k.derived Refresh), after each refresh that gave
+       * one: the inspect document holds it (k.derived Readers), and the plugin evaluates the tokens alone and writes no
+       * `routes.json`. `undefined` (a refresh that derived none) gives both back to the plugin.
+       */
+      derivedRoutes: (next: unknown): void => {
+        if (next === undefined) {
+          if (routesOwned) stale = true;
+          routesOwned = false;
+          return;
+        }
+        routesOwned = true;
+        routes = routeEntries(next);
+      },
+      /**
+       * `keel dev` derives `routes.json` from its start: called before the server's `buildStart`, so the plugin's first
+       * evaluation, and each after it, is of the tokens alone, and an edit to a file only the routes read evaluates
+       * nothing here. The inspect document's `routes` is empty until the first `derivedRoutes`.
+       */
+      ownRoutes: (): void => {
+        routesOwned = true;
+      },
+      /**
+       * The problem lines (`<code> <message>`) of `keel dev`'s latest evaluation of the routes, after each refresh: an
+       * E1048 among them answers each request with that problem, as one of the plugin's own evaluations does.
+       */
+      derivedProblems: (lines: readonly string[]): void => {
+        derivedProblems = [...lines];
+      },
+    },
     config(user, env) {
       const name = process.env.KEEL_DEPLOYABLE;
       const file = path.join(path.resolve(user.root ?? process.cwd()), "topology.ts");
@@ -913,12 +1067,14 @@ export default function (): {
       const adapter = top[name]?.adapter;
       if (adapter !== "node" && adapter !== "static") return own;
       clientBuild = true;
+      appVerifies = true;
       const built = adapter === "static";
       const pg = !built && top[name]?.storage === "postgres";
       const at = path.resolve(user.root ?? process.cwd());
       // A `static` deployable's server bundle is the build's alone: it renders the documents and is removed.
       const ssrOut = built ? `node_modules/.keel/prerender/${name}` : out;
       if (!built) liftedLibraries = allLibraries(at);
+      serverDir = path.join(at, ssrOut);
       return {
         ...own,
         build: {
@@ -960,18 +1116,55 @@ export default function (): {
           buildApp: async (b) => {
             await b.build(b.environments.client);
             const bundled = await b.build(b.environments.ssr);
+            // The artifacts every server render reads beside `server.mjs` (`createApp({ artifacts })`): the routes of
+            // every module, not the project build's (forwarding needs each peer deployable's paths), `std.json`, and the
+            // tokens' schemes and `choice` themes (k.schemes First paint), so a served or prerendered document lists the
+            // themes the client's resume knows. Each deployable is read as `node`, so the client's modules and every
+            // placed stdlib module are listed. `std.json` is the derivation of the project's module manifests (its own
+            // and its libraries'), never the file in `.keel/` (k.derived Readers): a frozen build writes no view, and the
+            // bundle is the same.
+            const onDisk = [
+              ...listSources(at)
+                .filter((f) => MANIFEST.test(f))
+                .map((f) => ({ path: f, source: fs.readFileSync(path.join(at, f), "utf8") })),
+              ...librarySources(at).filter((f) => MANIFEST.test(f.path)),
+            ];
+            const stdText = artifactText(stdArtifact(onDisk).data);
+            const serverArtifacts = async (dir: string): Promise<void> => {
+              const asNode = (d: { modules: readonly string[] }): Topology[string] => ({
+                modules: d.modules,
+                adapter: "node",
+              });
+              const every = Object.fromEntries(Object.entries(top).map(([n, d]) => [n, asNode(d)]));
+              const all = projectManifests(every, listSources(at), at);
+              const tokensFile = fs.existsSync(path.join(at, "tokens.ts")) ? "tokens.ts" : undefined;
+              const table = await evaluateProject({ root: at, tokensFile, routesFiles: all, usages: [] });
+              if (table.problems.length > 0) throw evaluationFailed(table.problems);
+              fs.writeFileSync(path.join(dir, "routes.json"), artifactText(table.routes));
+              fs.writeFileSync(path.join(dir, "std.json"), stdText);
+              fs.writeFileSync(
+                path.join(dir, "schemes.json"),
+                `${JSON.stringify({ schemes: table.schemes, themes: table.themes })}\n`,
+              );
+            };
             if (built) {
-              const std = path.join(at, ".keel", "std.json");
+              const std = path.join(at, ssrOut, "std.json");
+              // Beside the build entry, which `writeStatic` removes with them.
+              await serverArtifacts(path.join(at, ssrOut)).catch((e: unknown) => {
+                fs.rmSync(path.join(at, ssrOut), { recursive: true, force: true });
+                throw e;
+              });
               const failed = await writeStatic(
                 path.join(at, out),
                 path.join(at, ssrOut, "server.mjs"),
                 name,
                 top,
                 process.env,
-                fs.existsSync(std) ? std : undefined,
+                std,
               );
               if (failed.length > 0) throw evaluationFailed(failed);
               if (await offersScheme(at)) addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
+              await verifyBuilt(path.join(at, out), path.join(at, out));
               return;
             }
             // The files bundled package files read beside themselves (k.server-deps); a problem fails the build, which
@@ -982,23 +1175,10 @@ export default function (): {
               throw evaluationFailed(read.problems);
             }
             for (const c of read.copies) fs.cpSync(c.from, path.join(at, out, c.rel), { recursive: true });
-            // Every module's routes, not the project build's: forwarding needs each peer deployable's paths.
-            // Each deployable read as `node`, so the client's modules and every placed stdlib module are listed.
-            const asNode = (d: { modules: readonly string[] }): Topology[string] => ({
-              modules: d.modules,
-              adapter: "node",
-            });
-            const every = Object.fromEntries(Object.entries(top).map(([n, d]) => [n, asNode(d)]));
-            const all = projectManifests(every, listSources(at), at);
-            // The tokens too, for the schemes the server's first paint reads (k.schemes First paint).
-            const tokensFile = fs.existsSync(path.join(at, "tokens.ts")) ? "tokens.ts" : undefined;
-            const table = await evaluateProject({ root: at, tokensFile, routesFiles: all, usages: [] });
-            if (table.problems.length > 0) throw evaluationFailed(table.problems);
+            await serverArtifacts(path.join(at, out));
             copyMigrations(at, path.join(at, out), top[name]?.modules ?? []);
-            fs.writeFileSync(path.join(at, out, "routes.json"), artifactText(table.routes));
-            if (fs.existsSync(path.join(at, ".keel", "std.json")))
-              fs.copyFileSync(path.join(at, ".keel", "std.json"), path.join(at, out, "std.json"));
-            fs.writeFileSync(path.join(at, out, "schemes.json"), `${JSON.stringify({ schemes: table.schemes })}\n`);
+            // Before the `client` deployables it serves join it: each was verified by its own build.
+            await verifyBuilt(path.join(at, out), path.join(at, out));
             for (const c of Object.keys(top).filter((n) => top[n]?.adapter === "client" && top[n]?.servedBy === name))
               hostClient(path.join(at, "dist", c), path.join(at, out), c);
           },
@@ -1007,14 +1187,19 @@ export default function (): {
     },
     // Every environment (dev, build, test) resolves with the `keel` condition beside its own, so a library's entry is
     // its source (k.library In an app); one that sets none gets Vite's defaults with it.
+    // A browser environment that sets no CSS minifier gets esbuild's, which keeps every color as compiled (k.gamut CSS).
     configEnvironment(name, env) {
       const own = env.resolve?.conditions;
-      if (own?.includes("keel") === true) return null;
       const client = env.consumer === "client" || (env.consumer === undefined && name === "client");
+      const unset = env.build?.cssMinify === undefined && env.build?.minify !== false;
+      const cssMinify: CssMinify = "esbuild";
+      const build = client && unset ? { build: { cssMinify } } : {};
+      if (own?.includes("keel") === true) return client && unset ? build : null;
       return {
         resolve: {
           conditions: ["keel", ...(own === undefined ? (client ? CLIENT_CONDITIONS : SERVER_CONDITIONS) : [])],
         },
+        ...build,
       };
     },
     configResolved(config) {
@@ -1028,10 +1213,9 @@ export default function (): {
       // build before bundling, as does a prefix another plugin merged into the lock.
       const prefix = [config.envPrefix ?? NO_ENV].flat();
       const locked = prefix.length === 1 && prefix[0] === NO_ENV;
+      const configName = config.configFile === undefined ? "vite.config.ts" : show(config.configFile);
       if (command === "build" && !ssrBuild && (projectEnv || !locked))
-        throw new Error(
-          `E1007 server code in browser build: environment config: ${config.configFile === undefined ? "vite.config.ts" : show(config.configFile)}`,
-        );
+        throw new Error(`E1007 server code in browser build: environment config: ${configName}`);
       readTopology();
     },
     configureServer(s) {
@@ -1091,6 +1275,11 @@ export default function (): {
       return null;
     },
     async load(this: unknown, id, options) {
+      // A build serves `@keel/ui`'s `USES_*` flags from the usages `buildStart` collected (k.compiler Build).
+      if (command === "build") {
+        const flag = usesFlagCode(id, styleUsages());
+        if (flag !== null) return flag;
+      }
       if (options?.ssr === false) {
         const stub = browserLoad(id, forBrowser(this, options));
         if (stub !== null) return stub;
@@ -1102,7 +1291,16 @@ export default function (): {
       if (shown !== undefined) return indexHtml(shown, ENTRY_PATH);
       if (id === CSS_ID) {
         if (stale) await refresh();
-        return css;
+        const config = Object(Reflect.get(Object(Reflect.get(Object(this), "environment")), "config"));
+        if (command !== "build" || Reflect.get(config, "consumer") !== "client") return css;
+        // A target older than `color()` gets each P3 block under `@supports` (k.gamut CSS).
+        const target = Reflect.get(Object(Reflect.get(config, "build")), "cssTarget");
+        const shipped = lacksColorFunction(target) ? guardP3(css) : css;
+        SHIPPED.set(
+          path.resolve(root, String(Reflect.get(Object(Reflect.get(config, "build")), "outDir") ?? "dist")),
+          shipped,
+        );
+        return shipped;
       }
       const q = keyed(id);
       if (q?.path === ISLANDS_PATH)
@@ -1127,7 +1325,8 @@ export default function (): {
       const d = deployable(q.d);
       if (d === undefined) throw new Error(noDeployable(ENTRY_PATH, topology, q.d ?? process.env.KEEL_DEPLOYABLE));
       const mode = command === "serve" ? "dev" : "production";
-      if (!d.client) return styleImports(q.d ?? d.name) + resumeEntry(q.d, mode, CSS_IMPORT);
+      if (!d.client)
+        return styleImports(q.d ?? d.name) + resumeEntry(q.d, mode, CSS_IMPORT, (await firstPaint(root)).themes);
       const all = topology ?? {};
       const served = Object.values(all).some((x) => x.adapter === "node");
       const targets = served ? calledByClient(all, d.modules) : {};
@@ -1144,6 +1343,7 @@ export default function (): {
           exists("identity.ts"),
           served,
           d.name,
+          (await firstPaint(root)).themes,
         )
       );
     },
@@ -1208,8 +1408,10 @@ export default function (): {
       // After bundling, no emitted browser file holds a `KEEL_*` value of 8 characters or more (k.bundle Environment).
       handler(_options, bundle) {
         if (command !== "build" || this?.environment?.config.consumer !== "client") return;
-        const values = Object.entries(process.env).filter(
-          (e): e is [string, string] => e[0].startsWith("KEEL_") && !PUBLIC_ENV.test(e[0]) && (e[1] ?? "").length >= 8,
+        const at = path.resolve(root, this.environment.config.build?.outDir ?? "dist");
+        builtOut = at;
+        const values = Object.entries(process.env).flatMap(([k, v]): [string, string][] =>
+          k.startsWith("KEEL_") && !PUBLIC_ENV.test(k) && v !== undefined && v.length >= 8 ? [[k, v]] : [],
         );
         if (values.length === 0) return;
         const decoder = new TextDecoder();
@@ -1229,15 +1431,25 @@ export default function (): {
       // keeps serving (k.compiler Build-time evaluation).
       if (command === "build" && problems.length > 0) throw evaluationFailed(problems);
     },
-    async closeBundle() {
-      // A `client` document loads the first-paint scheme script when the app has both schemes (k.schemes First paint).
-      const index = path.join(root, "dist", hosting ?? "", "index.html");
-      if (hosting !== undefined && shellOf() === undefined && fs.existsSync(index) && (await offersScheme(root)))
-        addSchemeScript(path.dirname(index), ["index.html"]);
-      const mark = path.join(root, "dist", hosting ?? "", "keel-mark.svg");
-      // A failed build wrote no `dist/<name>/`, and gets no mark either.
-      if (hosting !== undefined && fs.existsSync(path.dirname(mark)) && !fs.existsSync(mark))
-        fs.writeFileSync(mark, keelMark());
+    closeBundle: {
+      order: "post",
+      async handler() {
+        // A browser build's output, as written once every plugin's hooks have run, holds Keel's CSS as compiled (k.gamut
+        // CSS); a `node` or `static` deployable's is verified whole when its `buildApp` has written everything.
+        const built = builtOut;
+        builtOut = "";
+        const name = process.env.KEEL_DEPLOYABLE;
+        if (built !== "" && !appVerifies)
+          await verifyBuilt(built, name === undefined ? built : path.join(root, "dist", name));
+        // A `client` document loads the first-paint scheme script when the app has both schemes (k.schemes First paint).
+        const index = path.join(root, "dist", hosting ?? "", "index.html");
+        if (hosting !== undefined && shellOf() === undefined && fs.existsSync(index) && (await offersScheme(root)))
+          addSchemeScript(path.dirname(index), ["index.html"]);
+        const mark = path.join(root, "dist", hosting ?? "", "keel-mark.svg");
+        // A failed build wrote no `dist/<name>/`, and gets no mark either.
+        if (hosting !== undefined && fs.existsSync(path.dirname(mark)) && !fs.existsSync(mark))
+          fs.writeFileSync(mark, keelMark());
+      },
     },
     transform(this: unknown, code, id, options) {
       if (options?.ssr === false) note(code, id);
@@ -1246,7 +1458,15 @@ export default function (): {
         liftedLibraries !== undefined && command === "build" && options?.ssr === true
           ? rewriteLiftedReads(id, code, liftedLibraries)
           : null;
-      const kept = lifted === null ? null : { code: lifted, map: null };
+      // A census module in a bundle names its own file, so two copies inlined from two folders differ (k.realm One
+      // copy): in a browser bundle by its path from the project, in the server bundle by its path from `server.mjs`,
+      // resolved when it runs.
+      const census =
+        command !== "build"
+          ? undefined
+          : censusSource(id, lifted ?? code, options?.ssr === true ? { bundle: serverDir ?? root } : { project: root });
+      const kept =
+        census !== undefined ? { code: census, map: null } : lifted === null ? null : { code: lifted, map: null };
       const rel = relOf(id);
       if (rel === null || stubbed.has(id) || (devStubbed.has(id) && forBrowser(this, options))) return kept;
       const entry = compileModule(rel, lifted ?? code);
@@ -1255,7 +1475,11 @@ export default function (): {
         .map((d) => `E1404 ${rel} duplicate element id "${d.id.slice(0, 30)}" (also in another module)`);
       const failures = [...entry.failures, ...dupes];
       if (failures.length > 0) throw new Error(failures.join("\n"));
-      return entry.output === undefined ? kept : { code: entry.output.code, map: null };
+      const out = entry.output === undefined ? kept : { code: entry.output.code, map: entry.output.map ?? null };
+      // k.data Dev: under `keel dev` alone, each app file the server graph loads names itself as its top level begins.
+      if (command !== "serve" || !hasNode || options?.ssr !== true || process.env.KEEL_DEV_DIR === undefined)
+        return out;
+      return { code: `${storesFileMark(id.split("?")[0] ?? id)}${out?.code ?? lifted ?? code}`, map: null };
     },
     watchChange(id, change) {
       const rel = relOf(id);
@@ -1293,7 +1517,18 @@ export default function (): {
           })
           .catch((e: unknown) => warn(`keel: ${e instanceof Error ? e.message : String(e)}`));
       }
-      if (rel === null || !PROJECT_FILE.test(rel)) return;
+      // A file the last evaluation read, or a code file created or deleted (the code file paths), evaluates again.
+      const read = evaluatedFiles.has(onDisk(id)) || evaluatedFiles.has(id);
+      const paths = change.event !== "update" && rel !== null;
+      // With `routes.json` owned, a route table or schema file evaluates nothing it did not read.
+      const named = rel !== null && PROJECT_FILE.test(rel) && (!routesOwned || /^(?:tokens|topology)\.ts$/.test(rel));
+      if (!read && !paths && !named) return;
+      // The watcher reports one write more than once (an event per environment, a second one for the same bytes): an
+      // update whose bytes are those the file had at its last event starts no evaluation.
+      const digest = bytesDigest(id);
+      const unchanged = change.event === "update" && seenBytes.get(id) === digest;
+      seenBytes.set(id, digest);
+      if (unchanged) return;
       if (rel === "topology.ts") {
         readTopology();
         for (const [k, e] of [...modules]) {
@@ -1302,10 +1537,14 @@ export default function (): {
         }
       }
       stale = true;
-      if (server !== undefined)
-        void refresh()
-          .then(reloadCss)
-          .catch((e: unknown) => warn(`keel: ${e instanceof Error ? e.message : String(e)}`));
+      // One watcher event reaches `watchChange` once per environment: an event before the queued refresh starts joins it.
+      if (server !== undefined && queued === undefined) {
+        queued = new Promise<void>((started) => setImmediate(started)).then(() => {
+          queued = undefined;
+          return refresh();
+        });
+        void queued.then(reloadCss).catch((e: unknown) => warn(`keel: ${e instanceof Error ? e.message : String(e)}`));
+      }
     },
   };
 }

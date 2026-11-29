@@ -1,5 +1,6 @@
 import { observed, report as tell } from "@keel/ctx/internal";
-import { computed, effect, scope } from "@keel/reactive";
+import { computed, scope } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { lastResource } from "@keel/reactive/internal";
 import type { Unit } from "../internal/Unit.ts";
 import { consumed } from "../internal/consumed.ts";
@@ -53,7 +54,13 @@ export function match<U extends object>(
         return;
       }
       const ctx = parent.root.ctx;
-      if (rid > 0 && key === "state" && (t === "loading" || t === "ready" || t === "error") && observed(ctx))
+      if (
+        rid > 0 &&
+        key === "state" &&
+        (t === "loading" || t === "ready" || t === "error") &&
+        ctx !== undefined &&
+        observed(ctx)
+      )
         tell(ctx, { kind: "resource", id: String(rid), state: t });
       const render = Object.hasOwn(cases, t) ? cases[t] : undefined;
       if (render === undefined) {

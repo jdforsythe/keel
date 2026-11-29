@@ -1,12 +1,13 @@
-import { scope, signal } from "@keel/reactive";
+import { signal } from "@keel/reactive";
 import { servedForm } from "@keel/runtime-dom/internal";
 import { cond, element, on } from "@keel/runtime-dom/ops";
 import type { KeelError } from "@keel/schema";
+import { isHref } from "../unsafe/isHref.ts";
 import { codedError } from "./internal/codedError.ts";
 import { findRouter } from "./internal/findRouter.ts";
 import { formHandle } from "./internal/formHandle.ts";
 import { formSeams } from "./internal/formSeams.ts";
-import { isHref } from "./internal/isHref.ts";
+import { onOwnerDispose } from "./internal/onOwnerDispose.ts";
 import { renderChildren } from "./internal/renderChildren.ts";
 import type { FormProps } from "./types/FormProps.ts";
 import type { Href } from "./types/Href.ts";
@@ -94,7 +95,7 @@ export function Form(
       });
     }
     // A server render has no window; the page listener is added at a submit, which only a browser makes.
-    scope(() => {}).onDispose(() => {
+    onOwnerDispose(() => {
       el.removeEventListener("submit", files);
       globalThis.removeEventListener?.("pageshow", onShow);
     });
@@ -117,11 +118,10 @@ export function Form(
     const shown = r !== null && !r.ok && (props.form === undefined || r.error.code !== "keel.fields") ? r.error : null;
     status.set(shown);
   };
-  const onSubmit = (e: Event): void => {
+  // Through the runtime's `on`: a rejected submit reaches the nearest Boundary, and the scope's end removes it.
+  on(el, "submit", (e) => {
     e.preventDefault();
-    void run();
-  };
-  el.addEventListener("submit", onSubmit);
-  scope(() => {}).onDispose(() => el.removeEventListener("submit", onSubmit));
+    return run();
+  });
   return el;
 }

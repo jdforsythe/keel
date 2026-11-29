@@ -1,16 +1,18 @@
 import { pid } from "node:process";
 import { attempt } from "@keel/schema";
 import pg from "pg";
-import { raise } from "../../../unsafe/raise.ts";
 import type { FollowEvent } from "../FollowEvent.ts";
 import type { Changes } from "./Changes.ts";
+import { errors } from "./errors.server.ts";
+import { isAnswer } from "./isAnswer.server.ts";
 import { verifiedSslmode } from "./verifiedSslmode.server.ts";
 
 const CHANNEL = "keel_changes";
 
 type Follow = { readonly on: (e: FollowEvent) => void; listening: boolean };
 type Listener = {
-  readonly ready: Promise<void>;
+  /** Whether it is listening: `false` when the connection or `listen` failed, by the database's answer or the network's. */
+  readonly ready: Promise<boolean>;
   readonly follows: Map<string, Set<Follow>>;
   readonly end: () => void;
   done: boolean;
@@ -20,7 +22,7 @@ type Listener = {
  * Shared by every evaluation of this module in the process (a `keel dev` reload evaluates it again): one listening
  * connection per URL.
  */
-const KEY = Symbol.for("keel.postgres.listeners");
+const KEY = Symbol.for("@keel/std-postgres:listeners");
 
 function sharedListeners(): Map<string, Listener> {
   const shared: unknown = Reflect.get(globalThis, KEY);
@@ -31,13 +33,25 @@ function sharedListeners(): Map<string, Listener> {
 }
 
 const listeners = sharedListeners();
+/**
+ * The end of each URL's last listening connection (`attempt`: it never rejects). The next connection of that URL opens
+ * once it has ended, so a URL has one listening connection at a time.
+ */
+const ending = new Map<string, Promise<unknown>>();
+
+/** `client`'s end, as a `Result`: a driver that fails to end a connection already lost is `errors.unreachable`. */
+const endOf = (client: pg.Client) =>
+  attempt(
+    () => client.end(),
+    (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
+  );
 
 const count = (l: Listener): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
 
 /**
  * The listening connection of `url`, opened outside the pool: `LISTEN keel_changes`, each notification handed to the
  * follows of its payload. Its error or end, unless the last follow stopped it, is `lost` once to every follow that was
- * listening, and the next `follow` opens a new one. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
+ * listening, and the next `follow` opens a new one once that one has ended. Its `application_name` is `keel-listen-<pid>`, so an operator (and a test)
  * tells this process's listener from another's in `pg_stat_activity`.
  */
 function open(url: string): Listener {
@@ -54,7 +68,7 @@ function open(url: string): Listener {
     const all = [...follows.values()].flatMap((set) => [...set]);
     follows.clear();
     for (const f of all) if (f.listening) f.on({ kind: "lost" });
-    void attempt(() => client.end());
+    ending.set(url, endOf(client));
   };
   client.on("error", lost);
   client.on("end", lost);
@@ -62,21 +76,39 @@ function open(url: string): Listener {
     if (m.channel !== CHANNEL || m.payload === undefined) return;
     for (const f of [...(follows.get(m.payload) ?? [])]) if (f.listening) f.on({ kind: "changed" });
   });
+  const listening = async (): Promise<boolean> => {
+    let up = false;
+    try {
+      const r = await attempt(
+        async () => {
+          await client.connect();
+          await client.query(`listen ${CHANNEL}`);
+        },
+        (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
+      );
+      if (r.ok) up = true;
+      else
+        switch (r.error.code) {
+          case "keel.unreachable":
+            up = false;
+        }
+      return up;
+    } finally {
+      if (!up) lost();
+    }
+  };
+  // With no earlier connection of the URL still ending, this one connects at once.
+  const before = ending.get(url);
   const l: Listener = {
-    ready: client.connect().then(async () => {
-      await client.query(`listen ${CHANNEL}`);
-    }),
+    ready: before === undefined ? listening() : before.then(listening),
     follows,
     done: false,
     end: () => {
       l.done = true;
       if (listeners.get(url) === l) listeners.delete(url);
-      void attempt(() => client.end());
+      ending.set(url, endOf(client));
     },
   };
-  void attempt(() => l.ready).then((r) => {
-    if (!r.ok) lost();
-  });
   return l;
 }
 
@@ -99,12 +131,12 @@ export function listenChanges(url: string): Changes {
         if (set.size === 0 && at.follows.get(text) === set) at.follows.delete(text);
         if (!at.done && count(at) === 0) at.end();
       };
-      const opened = await attempt(() => at.ready);
-      if (!opened.ok) {
+      const opened = await at.ready;
+      if (!opened || at.done) {
         stop();
-        return raise(new Error("std.postgres: the listening connection did not open"));
+        on({ kind: "lost" });
+        return stop;
       }
-      if (at.done) return raise(new Error("std.postgres: the listening connection closed"));
       f.listening = true;
       return stop;
     },

@@ -1,6 +1,6 @@
 import type { Ctx } from "@keel/ctx";
 import { signal } from "@keel/reactive";
-import { type Infer, s } from "@keel/schema";
+import { type Infer, defect, s } from "@keel/schema";
 import { Dialog } from "@keel/std-headless";
 import { line } from "@keel/std-text";
 import { tx } from "@keel/store";
@@ -14,9 +14,23 @@ export default function AddPerson(_props: Infer<typeof Props>, ctx: Ctx) {
   const name = signal("");
   const add = (close: () => void) => {
     const written = line({ max: 60 }).parse(name.get().trim());
-    if (!written.ok) return;
+    if (!written.ok)
+      switch (written.error.code) {
+        case "schema.invalid":
+          return;
+      }
     const added = tx(addPerson, { person: { id: ctx.random.id("Person"), name: written.value } });
-    if (!added.ok) return;
+    if (!added.ok)
+      switch (added.error.code) {
+        // A name the payload refuses adds no one.
+        case "schema.invalid":
+          return;
+        // The transaction keeps ids unique, takes no base and is in `uses`.
+        case "store.undeclared":
+        case "store.invariant":
+        case "keel.conflict":
+          return defect("trip.addPerson refused a new person", { cause: added.error });
+      }
     name.set("");
     close();
   };

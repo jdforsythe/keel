@@ -1,4 +1,5 @@
-import { effect, owner } from "@keel/reactive";
+import { owner } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { on, prop } from "@keel/runtime-dom/ops";
 import type { Value } from "@keel/runtime-dom/ops";
 import { appendChildren } from "../internal/appendChildren.ts";
@@ -138,7 +139,10 @@ export function Part(props: PartProps): Node {
     for (const k of HTML) put(el, p, k, k, plain);
     put(el, p, "colSpan", "colspan", ariaText);
     put(el, p, "hidden", "hidden", flag);
-    if (tag === "button" || tag === "input") put(el, p, "disabled", "disabled", flag);
+    // A `button` or `switch` in a roving group (`tabIndex` set) stays focusable while disabled (k.roles #15).
+    const roving = (role === "button" || role === "switch") && props.tabIndex !== undefined;
+    if ((tag === "button" || tag === "input") && !roving) put(el, p, "disabled", "disabled", flag);
+    else if (roving) put(el, p, "disabled", "aria-disabled", (v) => (v === true ? "true" : null));
     else put(el, p, "disabled", "aria-disabled", ariaText);
     put(el, p, "tabIndex", "tabindex", ariaText);
     if (role === "checkbox" || role === "radio") {
@@ -173,17 +177,18 @@ export function Part(props: PartProps): Node {
     const key = props.onKey;
     if (key !== undefined)
       listen(el, "keydown", (e) => {
-        if (
-          e instanceof KeyboardEvent &&
-          key({ key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey })
-        ) {
-          // Handled: an ancestor part's `onKey` (a Dialog around a Menu) does not see it.
-          e.preventDefault();
-          e.stopPropagation();
-        }
+        if (!(e instanceof KeyboardEvent)) return undefined;
+        const handled = key({ key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey });
+        if (handled === false) return undefined;
+        // Handled, decided as the event dispatches: an ancestor part's `onKey` (a Dialog around a Menu) does not see
+        // it. A promise is handled too, and goes back to the runtime, whose Boundary takes its rejection.
+        e.preventDefault();
+        e.stopPropagation();
+        return handled === true ? undefined : handled;
       });
     const click = props.onClick;
-    listen(el, "click", click && (() => click()));
+    const off = (): boolean => roving && read(p.disabled) === true;
+    listen(el, "click", click && (() => (off() ? undefined : click())));
     const focusIn = props.onFocus;
     listen(el, "focus", focusIn && (() => focusIn()));
     const blur = props.onBlur;
@@ -256,11 +261,9 @@ export function Part(props: PartProps): Node {
       });
       on(el, "cancel", (e) => {
         e.preventDefault();
-        dismiss?.();
+        return dismiss?.();
       });
-      on(el, "close", () => {
-        if (read(props.open) === true) dismiss?.();
-      });
+      on(el, "close", () => (read(props.open) === true ? dismiss?.() : undefined));
     });
   }
   return make(tag, fill);

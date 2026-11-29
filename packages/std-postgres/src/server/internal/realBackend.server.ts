@@ -1,9 +1,9 @@
-import { attempt } from "@keel/schema";
 import type { Backend } from "./Backend.ts";
 import type { Changes } from "./Changes.ts";
 import type { Engine } from "./Engine.ts";
 import type { Migration } from "./Migration.ts";
 import { engineFor } from "./engineFor.server.ts";
+import { forgetting } from "./forgetting.server.ts";
 import { listenChanges } from "./listenChanges.server.ts";
 import { migrate } from "./migrate.server.ts";
 import { pgliteChanges } from "./pgliteChanges.server.ts";
@@ -12,7 +12,7 @@ import { reloadTypes } from "./reloadTypes.server.ts";
 import { schemeOf } from "./schemeOf.server.ts";
 
 /** The URL and capability pairs whose migrations this process has applied or found applied. */
-const migrated = new Map<string, Promise<void>>();
+const migrated = new Map<string, { readonly done: Promise<void> }>();
 
 /**
  * The real (and shell) side's backend: the URL (`postgresUrl`), read at the first query on the ctx, picks the engine;
@@ -41,18 +41,22 @@ export function realBackend(name: string, files: () => readonly Migration[]): Ba
       urlOf();
       const engine = await engineFor(url);
       const key = `${url ?? ""}\u0000${name}`;
-      let done = migrated.get(key);
-      if (done === undefined) {
-        const running = migrate(engine, name, files(), async () => {}).then(async (ran) => {
-          if (ran) await reloadTypes(engine);
-        });
-        done = running;
-        migrated.set(key, running);
-        void attempt(() => running).then((r) => {
-          if (!r.ok) migrated.delete(key);
-        });
-      }
-      await done;
+      // Each pass is its own entry, so a failed one forgets only itself.
+      const start = (): { readonly done: Promise<void> } => {
+        const pass: { done: Promise<void> } = { done: Promise.resolve() };
+        pass.done = forgetting(
+          () =>
+            migrate(engine, name, files(), async () => {}).then(async (ran) => {
+              if (ran) await reloadTypes(engine);
+            }),
+          () => {
+            if (migrated.get(key) === pass) migrated.delete(key);
+          },
+        );
+        migrated.set(key, pass);
+        return pass;
+      };
+      await (migrated.get(key) ?? start()).done;
       return engine;
     },
   };

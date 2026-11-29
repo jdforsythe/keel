@@ -24,7 +24,7 @@ const need = (sel: string): Element => {
 const observed = (): { ctx: ReturnType<typeof createCtx>; errors: () => CtxEvent[] } => {
   const ctx = createCtx({ mode: "sim", seed: SEED });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => void events.push(e));
+  observe(ctx, ["error"], (e) => void events.push(e));
   return { ctx, errors: () => events.filter((e) => e.kind === "error") };
 };
 

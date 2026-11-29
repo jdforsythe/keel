@@ -35,7 +35,7 @@ const library = (rel: string): boolean =>
  * `server.mjs`, a position under `<artifacts>/` is one Node already mapped (`--enable-source-maps` resolves the map's
  * project-relative sources against its folder), so it is taken relative to `<artifacts>`. A position outside the root,
  * or under `packages/`, `node_modules/` or `.keel/`, is dropped; function names, a `?query` and a `#hash` are not kept.
- * No `artifacts`, or no string `stack`: `[]`.
+ * No `artifacts`, or no string `stack` (or a read of it that throws): `[]`. Never throws.
  */
 export function appFrames(
   artifacts: string | undefined,
@@ -63,7 +63,9 @@ export function appFrames(
       : undefined;
   };
   return (thrown) => {
-    const stack = thrown instanceof Error ? thrown.stack : undefined;
+    // `instanceof` and the `stack` read run a hostile value's traps (a Proxy's), so they run inside `attempted`.
+    const read = attempted(() => (thrown instanceof Error ? thrown.stack : undefined));
+    const stack = read.ok ? read.value : undefined;
     if (typeof stack !== "string") return [];
     const out: string[] = [];
     for (const raw of stack.split("\n").slice(1)) {

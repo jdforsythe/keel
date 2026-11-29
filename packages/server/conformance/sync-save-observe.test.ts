@@ -72,7 +72,7 @@ async function setup() {
   const ctx = { ...base, storage };
   const saves: Array<{ store: unknown; head: unknown; stored: readonly string[] }> = [];
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
     if (e.kind === "save") saves.push({ store: e.store, head: e.head, stored: [...map.keys()].sort() });
   });
@@ -205,7 +205,7 @@ describe("k.sync: save reports", () => {
     const { app, ctx } = await setup();
     await postJson(app, "/both", { n: 1 });
     const late: CtxEvent[] = [];
-    observe(ctx, (e) => {
+    observe(ctx, "*", (e) => {
       late.push(e);
     });
     expect(late.filter((e) => e.kind === "save")).toEqual([]);

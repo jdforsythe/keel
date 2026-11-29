@@ -1,11 +1,11 @@
 # k.server: Thin server
-status: conformance-covered
+status: implemented
 
 **API.** App code imports only `topology` and `commitStores` (k.persist) from `@keel/server` (a test also imports `createApp`); `loader`/`action` (`@keel/router`) run over HTTP.
-- `loader(contract, id, { output?, stores? }, fn)`: `fn` gets `{ params, search, url, caller, user, bearer, stores }` and `ctx`; returns `Promise<Result<T, KeelError>>` encoded with `output` (the entry's on an API entry, k.contract).
+- `loader(contract, id, { output?, stores? }, fn)`: `fn` gets `{ params, search, url, caller, user, bearer, stores, signal }` and `ctx`; a route that must judge where a request came from declares `local` (k.contract Local routes); `url` carries `KEEL_ORIGIN`'s origin where set; returns `Promise<Result<T, KeelError>>` encoded with `output` (the entry's on an API entry, k.contract).
 - `action(contract, id, { input?, stores? }, fn)`: `fn` gets the decoded input, `{ params, url, caller, user, stores, routes }` and `ctx`, `routes` the route table it is served from (k.router Return targets); returns `Result<Href | null, KeelError>` on a page (an API entry's `output` on one: k.api); the binding places it (k.contract).
 - A loader's `run(args, ctx)` and an action's `run(input, args, ctx)` call `fn` directly, outside a request (tests). `args.url` is the absolute request URL as a string. `args.stores` is optional: absent, `fn` gets the value the declared factory returns for `ctx` (Server state), `undefined` without one; `run` saves nothing. An action's `args.routes` is optional: absent, `fn` gets `routeTable()`, a table with no pages.
-- Only an `events: true` entry's loader is live (E1515, E1558), `fn` an async generator: a JSON GET takes its first yield, event-stream GET all; args add `signal` and `currentUser` (k.user).
+- Only an `events: true` entry's loader is live (E1515, E1558), `fn` an async generator: a JSON GET takes its first yield, event-stream GET all; args add `currentUser` (k.user).
 
 **Server state.** `stores` names a factory `(ctx) => S` of stores (explicit `id`s) and transactions. Per request each named factory runs once, restoring its stores from `ctx.storage` `keel.store.<id>`; `fn` gets `S`. A request holds one live store per id (k.store Registries), so the loaders of one route chain share a store by naming one factory; two factories they name that create one id are E1550. An action's `ok` saves its changed stores unless another request saved any of the factory's since (409 `keel.conflict`), in one `commit`; `err` or a throw saves none; saves reach `observe` (k.sync). `caller` is the base64url SHA-256 of the cookie token, HMAC-signed with `createApp({ secret })` (<32 bytes: E1556; default per process, W1556 in production); `tx` meta `{ caller }` scopes `undoWhere`. Factory stores skip `#k-state` and inspect; server code never writes module stores; client routers refuse `stores`.
 
@@ -16,11 +16,11 @@ status: conformance-covered
 
 Status: `keel.notFound` 404 · `keel.denied` 403 · `keel.fields` 422 · `keel.payloadTooLarge` 413 · `keel.conflict` 409 · `keel.unreachable` 502 (names no host) · `keel.busy` 503 · other `err` 400 · uncaught throw 500 `keel.unexpected` (production: message `unexpected`). `mode` defaults to `production`. `#k-state` stores: k.leave.
 
-**Document.** Each route level is a candidate island root by route id. Head, `<html lang>`, the `keel.notFound` alert: k.head. Headers, policy, caller cookie, `/__keel/csp`: k.security.
+**Document.** Each route level is a candidate island root by route id. Head, `<html lang>`, the `keel.notFound` alert: k.head. Headers, policy, caller cookie, `/__keel/csp`: k.security. In dev, or with no `assets` in development/test, a document scripts `/@keel/entry.ts?d=<deployable>`, the resume entry of the islands of `createApp({ deployable })`'s modules (none given: every `node` module's).
 
 **Build.** k.deploy, k.topology.
 
-**Log.** Stdout log (OUTPUT.md), a record per event: `req`, `diag` per diagnostic or uncaught throw (personal data dropped, k.privacy; a throw's `frames`: k.deploy), `csp` (k.security), `reload`; `createApp({ log: { format: 'compact' | 'json', write } })` gets each line. A throw past the handler's guards (a throwing `log.write`) is a bare 500 and one fixed `keel.unexpected` `diag` naming the matched route id, if any; if that write throws, one fixed stderr line, once per process. Neither holds a thrown or request value.
+**Log.** Stdout log (OUTPUT.md), a record per event: `req`, `diag` per diagnostic or uncaught throw (personal data dropped, k.privacy; a throw's `frames`: k.deploy), `csp` (k.security), `reload`; `createApp({ log: { format: 'compact' | 'json', write } })` gets each line. A component's throw while the server renders a route level (its component, its `errorElement`, the root default alert) is one `diag` `keel.unexpected` `render <id> threw: ` then the thrown value's form (k.serverlog Thrown values), `<id>` that level's route id, with its `frames`; a thrown kernel code keeps its own record. A throw past the handler's guards (a throwing `log.write`) is a bare 500 and one fixed `keel.unexpected` `diag` naming the matched route id, if any; if that write throws, one fixed stderr line, once per process. Neither holds a thrown or request value.
 
 **Rules.** E1550 two `stores` factories the loaders of one route chain (its layouts' and its page's) name create one store id: `keel check` at the deeper loader's `stores` value, naming both factories, the id and the other route id, reading a factory as E1558 reads a loader `fn` (a top-level function or `const`, or an import of one; its ids the literal `id` of each `store` call in its body and in each factory it calls); one it cannot read is not judged there; `keel build` and `createApp` run each factory once on a sim ctx (k.compat Surface) and refuse it (`createApp` throws) · E1551 `loader`/`action` outside `*.server.ts` · E1554 loader or action data fails its output schema (dev diag; production 500) · E1558 (k.topology).
 
@@ -31,6 +31,7 @@ Status: `keel.notFound` 404 · `keel.denied` 403 · `keel.fields` 422 · `keel.p
 - A POST with invalid FormData or JSON (empty JSON too) returns 422, does not call the action, and lists the field errors.
 - For a document request, `ok(href)` yields 303 with `Location: href`; `ok(null)` yields 303 to the request URL.
 - An uncaught throw in production mode yields 500 whose body contains neither the thrown message nor a stack frame.
+- In production, a page component of route `app.c` that throws `Error('bad ' + v)` while rendering, `v` a `.pii()` field of its loader's output, answers 500 and logs one `req` record with status 500 and one `diag` `keel.unexpected` whose message matches `^render app\.c threw: Error #[0-9a-f]{8}( at \S+:\d+)?$`; with `mode: 'dev'` a second `diag` follows whose message is `render app.c threw: Error: bad [pii]`, and with `v` a field that is not `.pii()`, `render app.c threw: Error: bad ` followed by `v`'s value.
 - The dev log stream emits exactly one `req` record per request; in json mode every line parses.
 - A JSON or FormData action body over `maxBodyBytes` yields 413 `keel.payloadTooLarge` and does not call the action.
 - A loader's `url` is the absolute URL of the request it serves.

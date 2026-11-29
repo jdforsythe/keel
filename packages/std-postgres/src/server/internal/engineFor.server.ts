@@ -1,5 +1,5 @@
-import { attempt } from "@keel/schema";
 import type { Engine } from "./Engine.ts";
+import { forgetting } from "./forgetting.server.ts";
 import { pgEngine } from "./pgEngine.server.ts";
 import { pgliteEngine } from "./pgliteEngine.server.ts";
 import { pgliteModules } from "./pgliteModules.server.ts";
@@ -13,7 +13,7 @@ type Open = { engine: Promise<Engine>; busy: number; used: number; readonly clos
  * Shared by every evaluation of this module in the process: a `keel dev` reload evaluates it again, and the new
  * evaluation reuses the folders and pools the last one opened instead of opening them a second time.
  */
-const KEY = Symbol.for("keel.postgres.engines");
+const KEY = Symbol.for("@keel/std-postgres:engines");
 
 function sharedEngines(): Map<string, Open> {
   const shared: unknown = Reflect.get(globalThis, KEY);
@@ -43,16 +43,21 @@ const tracked = (open: Open, engine: Engine): Engine => {
   };
 };
 
-/** Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. */
-function evict(): void {
+/**
+ * Closes idle `pglite:` folders past `OPEN_FOLDERS`, least recently used first; a later query opens one again. The
+ * folder that needed the room opens once they have closed, and fails if a close fails.
+ */
+function evict(): Promise<unknown> {
   const folders = [...engines.entries()].filter(([u]) => u.startsWith("pglite:"));
-  if (folders.length < OPEN_FOLDERS) return;
+  if (folders.length < OPEN_FOLDERS) return Promise.resolve();
   folders.sort((a, b) => a[1].used - b[1].used);
+  const closing: Promise<void>[] = [];
   for (const [u, o] of folders.slice(0, folders.length - OPEN_FOLDERS + 1)) {
     if (o.busy > 0) continue;
     engines.delete(u);
-    void o.close();
+    closing.push(o.close());
   }
+  return Promise.all(closing);
 }
 
 /**
@@ -67,26 +72,37 @@ export function engineFor(value: string | undefined): Promise<Engine> {
     found.used = ++clock;
     return found.engine;
   }
-  if (scheme === "pglite") evict();
+  // The room is made before this folder is listed, so the folders open before it are the ones that close.
+  const room = scheme === "pglite" ? evict() : Promise.resolve();
   let closer: (() => Promise<void>) | undefined;
-  const made: Promise<Engine> =
-    scheme === "pglite"
-      ? import("@electric-sql/pglite").then(async ({ PGlite }) => {
-          const db = await PGlite.create({ dataDir: url.slice("pglite:".length), ...(await pgliteModules()) });
-          closer = () => db.close();
-          return pgliteEngine(db);
-        })
-      : Promise.resolve(pgEngine(url));
+  let settle = (): void => undefined;
+  const settled = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const make = async (): Promise<Engine> => {
+    try {
+      if (scheme !== "pglite") return tracked(open, pgEngine(url));
+      const [, { PGlite }] = await Promise.all([room, import("@electric-sql/pglite")]);
+      const db = await PGlite.create({ dataDir: url.slice("pglite:".length), ...(await pgliteModules()) });
+      closer = () => db.close();
+      return tracked(open, await pgliteEngine(db));
+    } finally {
+      settle();
+    }
+  };
   // A folder evicted while it is still opening closes once it has opened, so no second PGlite holds the folder.
   const close = async (): Promise<void> => {
-    void (await attempt(() => made));
+    await settled;
     await closer?.();
   };
-  const open: Open = { engine: made, busy: 0, used: ++clock, close };
-  open.engine = made.then((e) => tracked(open, e));
-  void attempt(() => open.engine).then((r) => {
-    if (!r.ok) engines.delete(url);
-  });
+  const open: Open = {
+    engine: forgetting(make, () => {
+      if (engines.get(url) === open) engines.delete(url);
+    }),
+    busy: 0,
+    used: ++clock,
+    close,
+  };
   engines.set(url, open);
   return open.engine;
 }

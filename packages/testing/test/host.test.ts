@@ -46,7 +46,7 @@ describe("the harness and the host element", () => {
         picked.length = 0;
         const ctx = createCtx({ mode: "sim", seed: 1337 });
         const seen: CtxEvent[] = [];
-        observe(ctx, (e) => seen.push(e));
+        observe(ctx, "*", (e) => seen.push(e));
         const t = render(Picker, { props: { day }, ctx });
         expect(t.find("k.host")).toEqual({
           id: "k.host",

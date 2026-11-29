@@ -61,7 +61,7 @@ export type Observed = {
 export function resumeObserved(components: Record<string, Component>): Observed {
   const ctx = createCtx({ mode: "sim", seed: 1337 });
   const events: CtxEvent[] = [];
-  observe(ctx, (e) => {
+  observe(ctx, "*", (e) => {
     events.push(e);
   });
   const { warnings } = resume(document.body, components, { ctx, mode: "dev" });
