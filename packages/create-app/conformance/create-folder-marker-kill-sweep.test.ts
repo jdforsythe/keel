@@ -1,12 +1,13 @@
-// Spec: k.create-folder, clause "A run's `.keel-create` lists `.keel-create.part`, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; `.keel-create.part` and no other entry the run made, where a second run exits 0 and leaves no `.keel-create.part`; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. No `.keel-create` is ever seen empty or missing a path of the plan."
+// Spec: k.create-folder, clause "A run's `.keel-create` lists `.keel-create.part`, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; `.keel-create.part` and no other entry the run made, where a second run exits 0 and leaves no `.keel-create.part`; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. On a volume with hard links, no `.keel-create` is ever seen empty or missing a path of the plan." The clause's last sentence (a volume that refuses hard links) is create-folder-no-hard-links.test.ts.
 // Seed 1337 (recorded; the kill moments are a fixed list, not drawn). SIGKILL is sent at spawn, once `.keel-create.part` or `.keel-create` exists, and once `.keel-create`
 // exists with N further entries beside it, for several N (polled with a blocking `Atomics.wait`, no timer API), so runs are killed before, during and after the marker is made,
 // whatever the machine's speed. The poll is bounded by MAX_POLLS. Every run the kill reached is judged in whichever of the three states it left; at least MIN_KILLED runs must
 // leave a `.keel-create`, since the moments after the marker are most of the run. A run that finished before the kill is not judged by the states, only by what the poll saw.
-// "Ever seen": on every poll of every run, a `.keel-create` that exists is read whole, and must be non-empty and list each file of the plan.
+// "Ever seen": on every poll of every run, a `.keel-create` that exists is read whole, and must be non-empty and list each file of the plan. The runs are in the OS temp folder, which the
+// first case probes for hard links (a `linkSync` there must succeed), so "on a volume with hard links" holds for every run judged here.
 // The marker's syntax is the spec's: one path per line, relative to the folder, a folder ending in `/`, `.keel-create` itself not listed.
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, rmdirSync } from "node:fs";
+import { existsSync, linkSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { testTime } from "@keel/tooling/test-time";
 import { afterAll, describe, expect, it } from "vitest";
@@ -197,8 +198,15 @@ async function sweep({ flags, setup }: Sweep): Promise<Count> {
 afterAll(cleanAll);
 
 describe("k.create-folder: the folder after a kill -9", () => {
+  it("the runs here are on a volume with hard links: a hard link in the OS temp folder succeeds", () => {
+    const d = sandbox();
+    writeFileSync(join(d, "a"), "a\n");
+    linkSync(join(d, "a"), join(d, "b"));
+    expect(readFileSync(join(d, "b"), "utf8")).toBe("a\n");
+  });
+
   it(
-    "after a `kill -9` at any moment of the writes in a new folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves no entries, and a second run exits 0); no `.keel-create` is ever seen empty or missing a path of the plan",
+    "after a `kill -9` at any moment of the writes in a new folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves no entries, and a second run exits 0); on a volume with hard links, no `.keel-create` is ever seen empty or missing a path of the plan",
     async () => {
       const count = await sweep({ flags: [], setup: () => undefined });
       expect(
@@ -210,7 +218,7 @@ describe("k.create-folder: the folder after a kill -9", () => {
   );
 
   it(
-    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0); no `.keel-create` is ever seen empty or missing a path of the plan",
+    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0); on a volume with hard links, no `.keel-create` is ever seen empty or missing a path of the plan",
     async () => {
       const count = await sweep({
         flags: ["--existing"],

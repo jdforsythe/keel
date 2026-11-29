@@ -16,7 +16,7 @@
 // Spec: k.create, clause "`--adapter node --library @a/b`, a second folder argument and `--nope` are each E1052, exit 2, nothing written."
 // Spec: k.create-folder, clause "`createPlan` with `caseless` and a listing holding `agents.md` is E1361 whose `paths` are `AGENTS.md` and `agents.md`, and one holding `Modules/` E1361 whose `paths` are `Modules/` and `modules/`; without `caseless`, neither collides."
 // Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds `.keel-create.part`; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
-// Spec: k.create-folder, clause "A folder holding only `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and `.keel-create.part`, the same."
+// Spec: k.create-folder, clause "A folder holding only a file `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and a file `.keel-create.part`, whoever wrote it, the same. A folder holding a folder `.keel-create.part` is E1360, and with `--existing` E1361 naming `.keel-create.part/`; nothing is written."
 // Spec: k.create, clause "`--name café` is E1352 holding `--name cafe`, `--name 123` one naming no `--name <n>`; every name a fix names passes the name rule."
 // k.create-folder, Rules "E1360 the folder holds files (fix: name a new folder, or add `--existing`)"
 // k.create-folder, Rules "E1361 `--existing` and a file the project writes exists (fix: move it aside, or use a new folder)"
@@ -24,7 +24,7 @@
 // k.create, Rules "E1363 the workspace has `@keel/cli` at another version (fix: `pnpm create @keel/app@<that version>`)"
 // k.create, Rules "W1364 the workspace's package globs leave the folder out (fix: add it to them)."
 // k.create-folder, Rules "E1365 a write failed; this run's files are removed (fix by its cause: the folder's permission, disk space, or the path)"
-// k.create-folder, Rules "E1366 `.keel-create` left by a stopped run lists its paths (fix: remove them and it, or the folder)"
+// k.create-folder, Rules "E1366 `.keel-create` left by a stopped run lists its paths, or none when empty (fix: remove them and it, or the folder)"
 // k.create-folder, Rules "E1367 interrupted; this run's files are removed (fix: run it again)."
 // Seed 1337 (properties over names, versions, listings, Node versions). Untestable here, tested in packages/create-app/conformance/create-bin.test.ts:
 // E1365 and E1367 (a write failing, a signal: the bin's), E1366's signal half, the `.keel-create.part` clause's exit, removal and the marker's listing (the bin writes them; `createPlan` returns no marker), E1357 (a link is the bin's real path), the standard-input, permission-model and output-format clauses.
@@ -307,7 +307,7 @@ describe("k.create createPlan: folder", () => {
     }
   });
 
-  it("A folder holding only `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and `.keel-create.part`, the same.", () => {
+  it("A folder holding only a file `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and a file `.keel-create.part`, whoever wrote it, the same.", () => {
     for (const existing of [false, true]) {
       const p = plan({ existing, listing: [".keel-create.part"] });
       expect(p.ok, `existing ${existing} ${p.text}`).toBe(true);
@@ -328,7 +328,22 @@ describe("k.create createPlan: folder", () => {
     expect(refused.text).toContain("E1360");
   });
 
-  it("E1366 `.keel-create` left by a stopped run lists its paths (fix: remove them and it, or the folder)", () => {
+  it("A folder holding a folder `.keel-create.part` is E1360, and with `--existing` E1361 naming `.keel-create.part/`; nothing is written.", () => {
+    for (const listing of [[".keel-create.part/"], [".keel-create.part/", ".keel-create.part/kept.txt"]]) {
+      const where = `listing ${listing.join()}`;
+      const p = plan({ listing });
+      expect(p.ok, where).toBe(false);
+      expect(p.text, where).toContain("E1360");
+      expect(p.files.size, where).toBe(0);
+      const e = plan({ existing: true, listing: ["notes.txt", ...listing] });
+      expect(e.ok, `existing ${where}`).toBe(false);
+      expect(e.text, `existing ${where}`).toContain("E1361");
+      expect(e.text, `existing ${where}`).toContain(".keel-create.part/");
+      expect(e.files.size, `existing ${where}`).toBe(0);
+    }
+  });
+
+  it("E1366 `.keel-create` left by a stopped run lists its paths, or none when empty (fix: remove them and it, or the folder)", () => {
     const p = plan({ listing: [".keel-create", ".keel/.gitkeep"] });
     expect(p.text).toContain("E1366");
     expect(p.text).toMatch(/remove/);
