@@ -1,6 +1,6 @@
 ---
 name: keel
-description: "Read first in a Keel app: app shape, one export per file, the rules, the commands, and which Keel skill to load next; E1104, E1108, E1013, E1015, E1005, E1065, E1155, E1401, E1403, E1407, E145x, E1501, E1515, E1601, W1608, E1301, E1751, E1752, E1757, E1760, E1761"
+description: "Read first: app shape, one export per file, the rules, the commands, and which Keel skill to load next; E1104, E1108, E1013, E1015, E1005, E1065, E1155, E1401, E1403, E1407, E145x, E1501, E1515, E1601, W1608, E1301, E1751, E1752, E1757, E1760, E1761"
 ---
 
 # Building a Keel app

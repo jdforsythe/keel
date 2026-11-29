@@ -1,6 +1,6 @@
 ---
 name: keel-library
-description: "Write a Keel library: scaffold, pack, peers, ids, colour and tokens, a chart's text alternative; E1161, E1162, E1164, E1166, E1810, E1811, E1812, E1813"
+description: "Scaffold, pack, peers, ids, colour and tokens, a chart's text alternative; E1161, E1162, E1164, E1166, E1810, E1811, E1812, E1813"
 ---
 
 # Writing a Keel library

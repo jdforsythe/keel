@@ -1,6 +1,6 @@
 ---
 name: keel-data
-description: "Durable Keel storage, app data (std-postgres), concurrent and offline writes, conflicts, live updates and workflows: topology storage, KEEL_DATABASE_URL, commitStores, transaction concurrent, keel.conflict 409, std-offline outbox, std-conflicts, std-channels, std-live, std-workflows; E1560, E1563, E1572, E2151-E2153, E2351-E2355, E1607, E2451-E2460, E2601, E2602, E2651, E2701"
+description: "Durable storage, app data (std-postgres), concurrent and offline writes, conflicts, live updates and workflows: topology storage, KEEL_DATABASE_URL, commitStores, transaction concurrent, keel.conflict 409, std-offline outbox, std-conflicts, std-channels, std-live, std-workflows; E1560, E1563, E1572, E2151-E2153, E2351-E2355, E1607, E2451-E2460, E2601, E2602, E2651, E2701"
 ---
 
 # Data: storage, writes, live views, workflows
