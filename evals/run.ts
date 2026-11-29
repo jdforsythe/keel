@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { emit, mode } from "../tooling/output.ts";
 import type { Diag, Summary } from "../tooling/output.ts";
+import { SKILL_TARGETS } from "../tooling/skill-targets.ts";
 import { verdict } from "./verdict.ts";
 import { publicTask, runPublic } from "./public/mode.ts";
 
@@ -299,7 +300,7 @@ async function runSkill(a: Args, skill: string, now: Date, t0: number): Promise<
   const specRaw = await readFile(join(root, "evals", "skills", `${skill}.json`), "utf8");
   const specJson: unknown = JSON.parse(specRaw);
   const spec = isRecord(specJson) ? specJson : {};
-  const maxTokens = num(spec["maxTokens"]) || 600;
+  const maxTokens = SKILL_TARGETS[skill];
   const prompt = typeof spec["prompt"] === "string" ? spec["prompt"] : "";
   const expect = Array.isArray(spec["expect"]) ? spec["expect"].filter((x): x is string => typeof x === "string") : [];
 
@@ -313,7 +314,8 @@ async function runSkill(a: Args, skill: string, now: Date, t0: number): Promise<
     const fm = /^---\n([\s\S]*?)\n---/.exec(md)?.[1] ?? "";
     frontmatterOk = /^name:\s*\S/m.test(fm) && /^description:\s*\S/m.test(fm);
     if (!frontmatterOk) fail("frontmatter needs name and description");
-    if (tokenEstimate > maxTokens) fail(`token estimate ${tokenEstimate} exceeds ${maxTokens}`);
+    if (maxTokens === undefined) fail("no token target in tooling/skill-targets.ts");
+    else if (tokenEstimate > maxTokens) fail(`token estimate ${tokenEstimate} exceeds ${maxTokens}`);
   }
 
   let missing: string[] = [];
@@ -347,7 +349,7 @@ async function runSkill(a: Args, skill: string, now: Date, t0: number): Promise<
   });
   print(
     diags,
-    `${passed ? "ok" : "fail"} eval skill ${skill} passed=${passed} tokens~${tokenEstimate}/${maxTokens} (${(durationMs / 1000).toFixed(1)}s)`,
+    `${passed ? "ok" : "fail"} eval skill ${skill} passed=${passed} tokens~${tokenEstimate}/${maxTokens ?? "none"} (${(durationMs / 1000).toFixed(1)}s)`,
     passed,
     durationMs,
   );

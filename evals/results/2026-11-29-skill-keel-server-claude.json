@@ -1,0 +1,17 @@
+{
+  "skill": "keel-server",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 2899,
+  "maxTokens": 2900,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 43103,
+    "output": 2516
+  },
+  "costUsd": 0.2886036,
+  "durationMs": 28144,
+  "startedAt": "2026-11-29T04:31:31.392Z"
+}

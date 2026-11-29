@@ -12,6 +12,7 @@ import {
   createServer,
   edit,
   entriesOf,
+  inRun,
   makeClient,
   settle,
   simCtx,
@@ -161,26 +162,26 @@ test("Stored entries of owner `a`: `send` with `b` after `a`'s leaves `a`'s entr
     fc.asyncProperty(
       fc.string({ minLength: 1, maxLength: 8 }),
       fc.string({ minLength: 1, maxLength: 8 }),
-      async (aTitle, bTitle) => {
-        const ctx = simCtx();
-        const server = createServer();
-        server.attach(ctx);
-        const c = makeClient();
-        ctx.net.setOnline(false);
-        expect(await send(ctx, c.o, "editTodo", edit("t1", aTitle), { base: 0, owner: "a" })).toEqual({
-          state: "queued",
-        });
-        ctx.net.setOnline(true);
-        const r = await send(ctx, c.o, "editTodo", edit("t2", bTitle), { base: server.head(), owner: "b" });
-        await settle();
-        expect(r.state).toBe("sent");
-        expect(server.posts.map((p) => p.title)).toEqual([bTitle]);
-        expect(live(c.o)).toEqual([{ state: "failed", code: "offline.owner" }]);
-        expect((await kept(ctx, c.storageKey)).map(({ state, code }) => ({ state, code }))).toEqual([
-          { state: "failed", code: "offline.owner" },
-        ]);
-        c.dispose();
-      },
+      (aTitle, bTitle) =>
+        inRun(async ({ ctx, idle }) => {
+          const server = createServer();
+          server.attach(ctx);
+          const c = makeClient();
+          ctx.net.setOnline(false);
+          expect(await send(ctx, c.o, "editTodo", edit("t1", aTitle), { base: 0, owner: "a" })).toEqual({
+            state: "queued",
+          });
+          ctx.net.setOnline(true);
+          const r = await send(ctx, c.o, "editTodo", edit("t2", bTitle), { base: server.head(), owner: "b" });
+          await idle();
+          expect(r.state).toBe("sent");
+          expect(server.posts.map((p) => p.title)).toEqual([bTitle]);
+          expect(live(c.o)).toEqual([{ state: "failed", code: "offline.owner" }]);
+          expect((await kept(ctx, c.storageKey)).map(({ state, code }) => ({ state, code }))).toEqual([
+            { state: "failed", code: "offline.owner" },
+          ]);
+          c.dispose();
+        }),
     ),
     { seed: 1337, numRuns: 8 },
   );

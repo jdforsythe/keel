@@ -25,4 +25,9 @@ export type CreateInput = {
   readonly cwd?: string | undefined;
   /** The folder's file system compares names ignoring case, so `agents.md` collides with `AGENTS.md` (E1361). */
   readonly caseless?: boolean | undefined;
+  /**
+   * The text of `.keel-create` where the listing holds it and it is a file: ending in an empty line, the run that made
+   * it judged the folder after its claim, so each path it lists that exists is that run's (E1366's message).
+   */
+  readonly marker?: string | undefined;
 };

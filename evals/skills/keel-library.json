@@ -1,7 +1,6 @@
 {
   "skill": "keel-library",
-  "maxTokens": 1200,
-  "prompt": "Write a Keel library @acme/charts with one bar chart component an app installs: scaffold it, colour it from the app's tokens, give a person who cannot see it the numbers, and publish it.",
+  "prompt": "Write a Keel library @acme/charts with one bar chart component an app installs: scaffold it with the `keel` CLI, ship no token file of its own so it takes the colour of whatever theme the app uses, give a person who cannot see it the numbers, and publish it. Reply with the full contents of every file and every command, in the answer itself; do not write files or run tools.",
   "expect": [
     "keel scaffold library",
     "currentColor",

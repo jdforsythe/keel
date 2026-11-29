@@ -14,6 +14,7 @@ import { s } from "@keel/schema";
 import { contract } from "@keel/router/contract";
 import { Write, drain, outbox, writeFor } from "@keel/std-offline";
 import { store, transaction, tx } from "@keel/store";
+import { simulate } from "@keel/testing";
 
 export const SEED = 1337;
 export const MODULE = "todos";
@@ -32,6 +33,29 @@ export const simCtx = (seed = SEED, schedule?: SimSchedule): SimCtx =>
 
 export const settle = async (): Promise<void> => {
   for (let i = 0; i < 400; i++) await Promise.resolve();
+};
+
+// A replayed run under no faults, seed 1337. Its `run(0)` returns once the run holds no work, however many turns that takes
+// (k.drive); a case whose work ends by itself waits on it. A case that waits on a gate it holds, or a write that hangs by
+// design, keeps `settle`: `run(0)` would wait on those without end (E1728).
+const calm = { seed: SEED, schedule: { net: [], storage: [], offline: [], plans: {} } };
+export interface InRun {
+  ctx: SimCtx;
+  /** Waits until the sim run holds no work. */
+  idle: () => Promise<void>;
+}
+export const inRun = async (body: (run: InRun) => Promise<void>): Promise<void> => {
+  await simulate(
+    async ({ ctx, run }) => {
+      await body({
+        ctx,
+        idle: async () => {
+          await run(0);
+        },
+      });
+    },
+    { replay: calm, law: false },
+  );
 };
 
 export const tick = async (ctx: SimCtx, ms: number): Promise<void> => {

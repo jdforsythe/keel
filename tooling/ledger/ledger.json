@@ -5,7 +5,7 @@
   "negativeTypes": 90,
   "rungs": {
     "example": 3173,
-    "probabilistic": 514,
+    "probabilistic": 521,
     "exhaustive": 21,
     "proven": 96,
     "monitored": 8
@@ -3061,6 +3061,24 @@
     },
     {
       "pkg": "create-app",
+      "name": "codeOf",
+      "file": "packages/create-app/src/codeOf.ts",
+      "rung": "example"
+    },
+    {
+      "pkg": "create-app",
+      "name": "listFolder",
+      "file": "packages/create-app/src/listFolder.ts",
+      "rung": "none"
+    },
+    {
+      "pkg": "create-app",
+      "name": "markerSteps",
+      "file": "packages/create-app/src/markerSteps.ts",
+      "rung": "example"
+    },
+    {
+      "pkg": "create-app",
       "name": "ownPackage",
       "file": "packages/create-app/src/ownPackage.ts",
       "rung": "none"
@@ -5560,11 +5578,19 @@
       "rung": "example"
     },
     {
-      "item": "k.create-folder#964e816d",
+      "item": "k.create-folder#27787973",
       "rung": "example"
     },
     {
-      "item": "k.create-folder#9c3ca074",
+      "item": "k.create-folder#63a44505",
+      "rung": "example"
+    },
+    {
+      "item": "k.create-folder#d180a370",
+      "rung": "example"
+    },
+    {
+      "item": "k.create-folder#40d41212",
       "rung": "example"
     },
     {
@@ -10141,7 +10167,7 @@
     },
     {
       "item": "k.supervise#53c6d47f",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "k.supervise#d562aaa5",
@@ -11637,7 +11663,7 @@
     },
     {
       "item": "std.offline#4fc5d4cb",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.offline#6a804e34",
@@ -11649,7 +11675,7 @@
     },
     {
       "item": "std.offline#c0f4003e",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.offline#47da1e63",
@@ -11657,7 +11683,7 @@
     },
     {
       "item": "std.offline#facff7f3",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.offline#dcc35d35",
@@ -11673,15 +11699,15 @@
     },
     {
       "item": "std.offline#33cff50e",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.offline#3e6840dc",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.offline#496cf630",
-      "rung": "example"
+      "rung": "probabilistic"
     },
     {
       "item": "std.options#279c3dcc",
