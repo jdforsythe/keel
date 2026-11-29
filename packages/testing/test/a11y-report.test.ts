@@ -36,10 +36,10 @@ describe("criteriaOf", () => {
     expect(criteriaOf("no-such-rule")).toEqual([]);
   });
 
-  it("every rule's criteria are WCAG 2.2 A or AA criteria (property)", () => {
+  it("every rule's criteria are WCAG 2.2 A or AA criteria, or E1829's 2.3.3 (AAA) (property)", () => {
     fc.assert(
       fc.property(fc.constantFrom(...a11yRules(), "E1802", "E1820"), (rule) => {
-        for (const c of criteriaOf(rule)) expect(WCAG_CRITERIA).toContain(c);
+        for (const c of criteriaOf(rule)) expect([...WCAG_CRITERIA, "2.3.3"]).toContain(c);
       }),
       { seed: SEED, numRuns: 100 },
     );

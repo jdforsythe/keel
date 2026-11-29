@@ -1,8 +1,11 @@
 import { a11yRules, criteriaOf } from "@keel/testing/a11y";
 import type { A11yCriteriaMap } from "./A11yCriteriaMap.ts";
 
-/** The Keel codes `keel check` reports (k.a11y Claims); E1804 and E1820 also run at render, so they are render rules too. */
-const STATIC = ["E1802", "E1804", "E1820"];
+/**
+ * The Keel codes `keel check` reports (k.a11y Claims); E1804, E1820 and the motion checks E1828 to E1830 also run at
+ * render, so they are render rules too.
+ */
+const STATIC = ["E1802", "E1804", "E1820", "E1828", "E1829", "E1830"];
 
 /**
  * The rule map of k.a11y Claims, keyed by criterion in WCAG order: each render rule (`a11yRules` of `@keel/testing`)

@@ -11,11 +11,17 @@ const nums = (c: string): number[] => c.split(".").map(Number);
 const sortedUnique = (xs: readonly string[]): boolean => xs.every((x, i) => i === 0 || (xs[i - 1] ?? "") < x);
 
 describe("a11yRuleMap", () => {
-  test("a11yRuleMap keys are criteria of WCAG 2.2 A and AA, in the standard's order", () => {
+  test("a11yRuleMap keys are criteria of WCAG 2.2 A and AA, and 2.3.3 (AAA, E1829's), in the standard's order", () => {
     const keys = [...map.keys()];
+    const claimed = [
+      ...WCAG_CRITERIA.slice(0, WCAG_CRITERIA.indexOf("2.4.1")),
+      "2.3.3",
+      ...WCAG_CRITERIA.slice(WCAG_CRITERIA.indexOf("2.4.1")),
+    ];
     expect(keys.length).toBeGreaterThan(10);
-    for (const k of keys) expect(WCAG_CRITERIA).toContain(k);
-    expect(keys).toEqual(WCAG_CRITERIA.filter((c) => map.has(c)));
+    for (const k of keys) expect(claimed).toContain(k);
+    expect(keys).toEqual(claimed.filter((c) => map.has(c)));
+    expect(map.get("2.3.3")).toEqual({ render: ["E1829"], static: ["E1829"] });
   });
 
   test("order is numeric, not textual: 1.4.4 comes before 1.4.12, and 2.x after 1.x", () => {
@@ -52,7 +58,7 @@ describe("a11yRuleMap", () => {
   });
 
   test("a code that is not a static code is never in a static list", () => {
-    const allowed = new Set(["E1802", "E1804", "E1820"]);
+    const allowed = new Set(["E1802", "E1804", "E1820", "E1828", "E1829", "E1830"]);
     for (const v of map.values()) for (const r of v.static) expect(allowed.has(r)).toBe(true);
   });
 
