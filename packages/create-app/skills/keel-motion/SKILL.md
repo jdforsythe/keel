@@ -11,7 +11,7 @@ One way per need:
 - A value that changes (hover, press, a state, a bound prop, a theme): `transition`, compositor or paint props only.
 - A movement while shown (a spinner, a pulse): `animate` with a `keyframes` token. Scroll progress: `animate` with `timeline: 'scroll'`, or `'view'` and `range`.
 - Content an `If`, `For` or `Match` inserts or removes: `enter` and `exit`; `stagger` spaces a `For`'s new rows.
-- Between pages: a `view.page` token; `share="<value>"` on the element that flies between them.
+- Between pages: a `view.page` token; `share="<value>"` on the element that flies between them; `navigate(href, { transition: false })` cuts one, `true` runs one where the page stays.
 - A default for every button: `base.button` holding `transition` or `animate`. A named style: a look holding any of the four.
 - Canvas, a drag, a counter: `frames(ctx, step)`; in host code `out.frame(step)`.
 
@@ -114,7 +114,7 @@ export default function Confirm(props: Infer<typeof Props>) {
 }
 ```
 
-**Reduced motion** is the platform's `prefers-reduced-motion: reduce` or the visitor's `appearance(ctx).set({ motion: 'reduce' })` (`'system'` undoes it; nothing turns motion back on). Under it each `motion` token is its `reduced` (`0ms` for one value), keyframes play their `reduced` form (opacity, colour, shadow) or none, an exit with nothing to play removes at once, and a page transition is a cut. `frames` keeps running: `step(dt, reduced)` gets `reduced`, so show the end state at once. In code read `appearance(ctx).reduced()`, a reactive boolean.
+**Reduced motion** is the platform's `prefers-reduced-motion: reduce` or the visitor's `appearance(ctx).set({ motion: 'reduce' })` (`'system'` undoes it; nothing turns motion back on). Under it each `motion` token is its `reduced` (`0ms` for one value), keyframes play their `reduced` form (opacity, color, shadow) or none, an exit with nothing to play removes at once, and a page transition is a cut. `frames` keeps running: `step(dt, reduced)` gets `reduced`, so show the end state at once. In code read `appearance(ctx).reduced()`, a reactive boolean.
 
 **Tests.** No animation runs in the harness or under `simulate`: enter sets nothing and exit removes in the commit, so a test never sleeps. `frames` steps each 16 ms of `ctx.clock`.
 
@@ -124,4 +124,4 @@ export default function Confirm(props: Infer<typeof Props>) {
 - E1829 a moving transition whose duration's `reduced` is above `0ms`: give that duration `reduced: "0ms"`, or a single value.
 - E1830 a flash over 3 a second: slow the duration to the ms the message names, or `direction: "alternate"`.
 - E1831 one `share` value on two elements: one per element (`` share={`recipe.${id}`} ``).
-- E1601 `requestAnimationFrame`: `frames(ctx, step)`, or `out.frame(step)` in host code; `matchMedia` of a reduced-motion query: `appearance(ctx).reduced()`.
+- E1601 `requestAnimationFrame`: `frames(ctx, step)`, or `out.frame(step)` in host code; `matchMedia`: `appearance(ctx).reduced()`, else a breakpoint style prop.
