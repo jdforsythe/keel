@@ -20,6 +20,8 @@ const HINTS: ReadonlyMap<string, string> = new Map([
   ["requestAnimationFrame", "frames(ctx, step)"],
   ["matchMedia", "appearance(ctx).reduced()"],
 ]);
+/** Any other media query belongs in CSS, where a style prop takes a value per breakpoint token (k.ui, k.motion Rules). */
+const OTHER_QUERY = "CSS: a style prop keyed by a breakpoint";
 /** A host element code file's frame loop (k.host-code Motion), in place of `frames(ctx, step)`. */
 const HOST_FRAME = "out.frame(step)";
 /** Called path -> ctx replacement for the callee only (arguments kept). */
@@ -84,7 +86,8 @@ const endsWith = (p: readonly string[], tail: readonly string[]): boolean =>
  * names bound by lexical scope (`globalRefs`, rfc:0053). An unexported alias is reported at its uses, not at
  * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope; the
  * message names `frames(ctx, step)` for `requestAnimationFrame` (`out.frame(step)` in a host element code file) and
- * `appearance(ctx).reduced()` for `matchMedia` of a reduced-motion query (k.motion Rules).
+ * `appearance(ctx).reduced()` for `matchMedia` of a reduced-motion query and CSS, a style prop keyed by a breakpoint,
+ * for any other (k.motion Rules).
  */
 export const noAmbientCapability: RuleDef = {
   code: "E1601",
@@ -97,12 +100,13 @@ export const noAmbientCapability: RuleDef = {
     if (!isAppPath(file.path) && !isTestPath(file.path)) return [];
     const g = globalRefs(ast);
     const inHost = hostCodeFiles(project).has(file.path);
-    // `matchMedia` names `appearance(ctx).reduced()` only for a query it can read as a reduced-motion one.
+    // `matchMedia` names `appearance(ctx).reduced()` only for a query it can read as a reduced-motion one, and CSS for
+    // any other: no ctx capability reads a media query.
     const hint = (name: string, query?: string | null): string =>
       name === "requestAnimationFrame" && inHost
         ? HOST_FRAME
         : name === "matchMedia" && !(query ?? "").includes("prefers-reduced-motion")
-          ? ""
+          ? OTHER_QUERY
           : (HINTS.get(name) ?? "");
     /** Source spelling of `p` when `e` spells it (prefix kept), else the resolved path; cut after `keep` segments. */
     const spelled = (e: Expression, p: string[], keep = p.length): string => {

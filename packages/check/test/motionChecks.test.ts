@@ -92,7 +92,8 @@ describe("motion checks", () => {
     expect(e1601("matchMedia('(prefers-reduced-motion: reduce)')")[0]).toContain("appearance(ctx).reduced()");
     const other = e1601("matchMedia('(min-width: 40em)')");
     expect(other).toHaveLength(1);
-    expect(other[0]).not.toContain("appearance");
+    expect(other).toEqual(["matchMedia outside ctx; use CSS: a style prop keyed by a breakpoint"]);
+    expect(e1601("matchMedia(q)")).toEqual(other);
   });
 
   it("a transition written as no literal is not judged", () => {
