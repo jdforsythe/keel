@@ -1,6 +1,6 @@
 # Freeze review (G3)
 
-Each section's clauses are the bullets under its **Conformance** paragraph; k.create-manager has none and no row. The table is computed from the tree: a section's status is its `status:` line, its clauses are counted from its Conformance bullets, and a clause is missing a test when no `// Spec:` header in a `packages/*/conformance` file quotes it under that section's id. `conformance-covered` requires 0 partial, todo, none, and `keel ledger --diff` raises E1707 for a section at that status with a clause at `none`; a section whose clauses all have a rung stays `implemented` until its `status:` line is raised. Clause-by-clause audit of each test against its clause is not recorded here. Three conformance tests are skipped: `std-i18n/conformance/e2301.test.ts` and the two failing-case tests of `testing/conformance/a11y-e1826-status-inserted.test.ts`. Others skip by machine: seven unless a Postgres 17 service is reachable (`skipIf(!hasPg17)`: one in `std-db/conformance/postgres-watch.test.ts`, six in `std-postgres/conformance`); seven with no non-loopback IPv4 address (`cli/conformance/dev-bind.test.ts`, three in `server/conformance/local-routes-remote-address.test.ts`, and through `ctx.skip` after their loopback half two in `cli/conformance/dev-listen-address.test.ts` and one in `cli/conformance/server-listen-address.test.ts`); one with no IPv6 loopback (`server/conformance/local-routes-answered.test.ts`); one under Node 24 or older (the connection half in `create-app/conformance/create-bin.test.ts`); of the k.e2e-run sandbox cases (`cli/conformance/e2e-sandbox-*.test.ts`, `testing/conformance/e2e-run.test.ts`), thirteen skip as root and two run only as root on Linux.
+Each section's clauses are the bullets under its **Conformance** paragraph; k.create-manager has none and no row. The table is computed from the tree: a section's status is its `status:` line, its clauses are counted from its Conformance bullets, and a clause is missing a test when no `// Spec:` header in a `packages/*/conformance` file quotes it under that section's id. `conformance-covered` requires 0 partial, todo, none, and `keel ledger --diff` raises E1707 for a section at that status with a clause at `none`; a section whose clauses all have a rung stays `implemented` until its `status:` line is raised. Clause-by-clause audit of each test against its clause is not recorded here. Three conformance tests are skipped: `std-i18n/conformance/e2301.test.ts` and the two failing-case tests of `testing/conformance/a11y-e1826-status-inserted.test.ts`. Others skip by machine: seven unless a Postgres 17 service is reachable (`skipIf(!hasPg17)`: one in `std-db/conformance/postgres-watch.test.ts`, six in `std-postgres/conformance`); seven with no non-loopback IPv4 address (`cli/conformance/dev-bind.test.ts`, three in `server/conformance/local-routes-remote-address.test.ts`, and through `ctx.skip` after their loopback half two in `cli/conformance/dev-listen-address.test.ts` and one in `cli/conformance/server-listen-address.test.ts`); one with no IPv6 loopback (`server/conformance/local-routes-answered.test.ts`); five off macOS (the FAT volume cases of `create-app/conformance/create-folder-no-hard-links.test.ts`); one as root (`cli/conformance/derived.test.ts`); one under Node 24 or older (the connection half in `create-app/conformance/create-bin.test.ts`); of the k.e2e-run sandbox cases (`cli/conformance/e2e-sandbox-*.test.ts`, `testing/conformance/e2e-run.test.ts`), thirteen skip as root and two run only as root on Linux.
 
 ## 1. Per section
 
@@ -14,11 +14,11 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.errors | 10 | implemented | none; status not raised |
 | k.compiler | 33 | implemented | none; status not raised |
 | k.component | 17 | **conformance-covered** | none |
-| k.runtime | 17 | implemented | none; status not raised |
-| k.ui | 29 | **conformance-covered** | none |
+| k.runtime | 21 | implemented | clause 21 (a `For` in Chromium with an exiting row): its test's quote cites no bullet (E1732 at `ui/conformance/motion-browser-for.test.ts:2`) |
+| k.ui | 28 | **conformance-covered** | none |
 | k.router | 20 | **conformance-covered** | none |
 | k.prefix | 8 | **conformance-covered** | none |
-| k.head | 11 | **conformance-covered** | none |
+| k.head | 17 | **conformance-covered** | none |
 | k.forms | 19 | **conformance-covered** | none |
 | k.server | 20 | implemented | none; status not raised |
 | k.topology | 25 | **conformance-covered** | none |
@@ -36,7 +36,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.scaffold-shell | 9 | **conformance-covered** | none |
 | k.scaffold-needs | 7 | implemented | none; status not raised |
 | k.create | 22 | implemented | clause 18 (the packed `@keel/create-app` lists no dependency): no test |
-| k.create-folder | 7 | implemented | none; status not raised |
+| k.create-folder | 9 | implemented | none; status not raised |
 | k.testing | 28 | **conformance-covered** | none |
 | k.test-run | 12 | implemented | none; status not raised |
 | k.requests | 4 | **conformance-covered** | none |
@@ -60,7 +60,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.privacy | 15 | **conformance-covered** | none |
 | k.privacy-reads | 6 | **conformance-covered** | none |
 | k.evidence | 10 | **conformance-covered** | none |
-| k.aria | 16 | implemented | none; status not raised |
+| k.aria | 18 | implemented | none; status not raised |
 | k.guards | 11 | **conformance-covered** | none |
 | k.persist | 16 | **conformance-covered** | none |
 | k.data | 12 | **conformance-covered** | none |
@@ -113,7 +113,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | std.workflows | 9 | implemented | none; status not raised |
 | k.contract | 25 | implemented | none; status not raised |
 | k.docs | 19 | implemented | none; status not raised |
-| k.host-code | 6 | **conformance-covered** | the Chromium clause: no browser test, only its policy header asserted |
+| k.host-code | 7 | **conformance-covered** | the Chromium clause: no browser test, only its policy header asserted |
 | k.host-element | 11 | **conformance-covered** | none |
 | k.links | 12 | **conformance-covered** | none |
 | k.mount-scope | 1 | **conformance-covered** | none |
@@ -122,7 +122,7 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.roles | 15 | implemented | none; status not raised |
 | k.looks | 15 | proposed | none |
 | k.schemes | 19 | proposed | none; the first paint and the system preference have no end-to-end test |
-| k.values | 12 | proposed | none; the two Chromium clauses run in `tooling/smoke/values.mjs` |
+| k.values | 13 | proposed | none; the two Chromium clauses run in `tooling/smoke/values.mjs` |
 | k.themes | 11 | proposed | none |
 | k.gamut | 11 | proposed | none |
 | k.design-tokens | 5 | implemented | none; status not raised |
@@ -160,7 +160,9 @@ Each section's clauses are the bullets under its **Conformance** paragraph; k.cr
 | k.evaluator | 17 | implemented | none; status not raised |
 | k.process | 11 | implemented | none; status not raised |
 | k.library-pages | 5 | implemented | none; status not raised |
-| **total** | **2021** | 85 of 154 covered | |
+| k.motion | 10 | proposed | none |
+| k.motion-rules | 6 | proposed | none |
+| **total** | **2052** | 85 of 156 covered | |
 
 ## 2. One-way audit (principle 1)
 
@@ -207,7 +209,7 @@ Golden apps: `apps/golden-1` and `apps/golden-2` have converged evals (`evals/re
 
 ## Status
 
-No section is `frozen`. The kernel is provisionally frozen: a kernel change goes through an RFC with an ADR, a conformance update and a migration note, and the `frozen` flip waits until the stdlib stages have exercised the kernel (`tasks/0034-freeze/PLAN.md`). 69 of 154 sections are not `conformance-covered`: 9 `proposed` and 60 `implemented`. `proposed`: k.parity (clauses 5 and 6 uncited), k.library, k.looks, k.schemes, k.values, k.themes, k.gamut, k.check-time and k.entries. `implemented`: k.create (clause 18 uncited); every clause of the other 59 is cited, and their `status:` lines are not raised.
+No section is `frozen`. The kernel is provisionally frozen: a kernel change goes through an RFC with an ADR, a conformance update and a migration note, and the `frozen` flip waits until the stdlib stages have exercised the kernel (`tasks/0034-freeze/PLAN.md`). 71 of 156 sections are not `conformance-covered`: 11 `proposed` and 60 `implemented`. `proposed`: k.parity (clauses 5 and 6 uncited), k.library, k.looks, k.schemes, k.values, k.themes, k.gamut, k.check-time, k.entries, k.motion and k.motion-rules. `implemented`: k.create (clause 18 uncited) and k.runtime (clause 21 uncited); every clause of the other 58 is cited, and their `status:` lines are not raised.
 
 subject: spec/ packages/*/conformance/
-verified: 551fb6c1940f31e067eff85089f572a8ebcfee57
+verified: 31d95a140
