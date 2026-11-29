@@ -1,8 +1,9 @@
 import { posix } from "node:path";
-import { createPlan, managerOf, managerWord } from "@keel/scaffold/create";
+import { type CreateInput, MARKER, createPlan, managerOf, managerWord } from "@keel/scaffold/create";
 import type { Out } from "./Out.ts";
 import type { OutDiag } from "./OutDiag.ts";
 import type { Process } from "./Process.ts";
+import { listFolder } from "./listFolder.ts";
 import { ownPackage } from "./ownPackage.ts";
 import { parseFlags } from "./parseFlags.ts";
 import { readInputs } from "./readInputs.ts";
@@ -37,12 +38,19 @@ const failed = (d: OutDiag): Out[] => [d, { kind: "summary", name: "create", ok:
  * `create-app [folder] [flags]` (k.create): parse, read the folder and the Workspace files, plan, write all or nothing,
  * and print in docs/OUTPUT.md's format (compact when standard output is no terminal, `KEEL_AGENT=1` or `CI` is set).
  * It reads no standard input and starts no process. Exit 0 written (or planned, `--dry-run`), 1 refused, 2 E1052, 130
- * or 143 when `p.interrupted` or `p.stopped` reports SIGINT or SIGTERM during the writes (E1367). `seams` stand in for the file system's
- * case (`caseless`) and observe each write (`written`), so tests reach both cases and a signal mid-write on any machine.
+ * or 143 when `p.interrupted` or `p.stopped` reports SIGINT or SIGTERM during the writes (E1367). Right after its claim of
+ * `.keel-create` the run judges the folder again as it did at the start, on a new listing without its own marker: a
+ * refusal there (another run wrote the folder and finished) is that judgement's code, E1360, or E1361 with `--existing`.
+ * `seams` stand in for the file system's case (`caseless`) and its `link`, and observe each write (`written`), so tests
+ * reach both cases, a signal mid-write and a run that finishes before the claim on any machine.
  */
 export async function run(
   p: Process,
-  seams: { readonly caseless?: boolean; readonly written?: (path: string) => void } = {},
+  seams: {
+    readonly caseless?: boolean;
+    readonly written?: (path: string) => void;
+    readonly link?: (from: string, to: string) => void;
+  } = {},
 ): Promise<{ readonly stdout: string; readonly code: number }> {
   const flags = parseFlags(p.argv);
   const word = managerWord(p.env.npm_config_user_agent);
@@ -60,7 +68,7 @@ export async function run(
   });
   const own = ownPackage();
   const disk = readInputs(p.cwd, flags.folder);
-  const planned = createPlan({
+  const input: CreateInput = {
     version: own.version,
     nodeVersion: p.nodeVersion,
     skills: own.skills,
@@ -76,7 +84,9 @@ export async function run(
     userAgent: p.env.npm_config_user_agent,
     cwd: p.cwd,
     caseless: seams.caseless ?? disk.caseless,
-  });
+    marker: disk.marker,
+  };
+  const planned = createPlan(input);
   if (!planned.ok) {
     const d = planned.error.data;
     return print(failed(diag(d.code, d.message, d.path, d.paths, d.see)), d.code === "E1052" ? 2 : 1);
@@ -88,7 +98,16 @@ export async function run(
       stopped: p.stopped,
       interrupted: p.interrupted,
       written: seams.written,
+      link: seams.link,
+      judge: () => {
+        const again = createPlan({ ...input, listing: listFolder(disk.abs).filter((p) => p !== MARKER) });
+        return again.ok ? undefined : again.error.data;
+      },
     });
+    if ("judged" in wrote) {
+      const d = wrote.judged;
+      return print(failed(diag(d.code, d.message, d.path, d.paths, d.see)), 1);
+    }
     if ("stopped" in wrote)
       return print(
         failed(diag("E1367", `${wrote.stopped} stopped the writes; this run's files are removed; run it again`)),

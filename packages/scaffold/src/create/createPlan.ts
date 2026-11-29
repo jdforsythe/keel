@@ -83,11 +83,14 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
       `@keel/cli ${cut(ws.cli, 16)} is above, create is ${cut(input.version, 16)}; run ${m.name} create @keel/app@${cut(ws.cli, 16)}`,
     );
   const listing = input.listing ?? [];
+  // A marker ends in an empty line once its run judged the folder after its claim; before that the run wrote no file.
   if (listing.includes(MARKER))
     return refuse(
       "E1366",
       at(MARKER),
-      "a create-app run's, stopped or running; once none runs, remove what it lists, then it",
+      input.marker?.endsWith("\n\n") === true
+        ? "a create-app run's, stopped or running; once none runs, remove what it lists, then it"
+        : "a create-app run's, stopped or running, before its first file; once none runs, remove it",
     );
   // A part name is quiet only as a file: a run removes the file it finds there, and a folder is no file.
   const partFolder = listing.find((p) => p.endsWith("/") && MARKER_PART.test(p.slice(0, -1)));

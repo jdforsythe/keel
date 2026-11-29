@@ -23,6 +23,7 @@ for (const name of [
   "openSync",
   "closeSync",
   "writeFileSync",
+  "writeSync",
   "linkSync",
   "unlinkSync",
   "mkdirSync",

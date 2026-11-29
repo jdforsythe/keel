@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MARKER, MARKER_PART } from "@keel/scaffold/create";
+import { MARKER, MARKER_PART, partName } from "@keel/scaffold/create";
 import { testTime } from "@keel/tooling/test-time";
 import { tempDir } from "@keel/tooling/test-tmp";
 import { describe, expect, it } from "vitest";
@@ -310,5 +310,106 @@ describe("writePlan's marker is whole or absent", () => {
     expect(r).toEqual({ stopped: "SIGTERM" });
     expect(existsSync(join(shop, MARKER))).toBe(false);
     expect(readFileSync(join(shop, OTHER), "utf8")).toBe("another run\n");
+  });
+  it("a run that claims `.keel-create` after another run finished is refused by its judgement before any file: its marker and part removed, the folder as the other left it", async () => {
+    const shop = prepare(true);
+    const other: readonly (readonly [string, string])[] = [
+      ["e.txt", "the other's\n"],
+      ["z.txt", "the other's\n"],
+    ];
+    const start = tree(shop);
+    // The judgement at the start, again: anything new beside the marker and part files refuses.
+    const judge = (): string | undefined =>
+      [...tree(shop).keys()].some((p) => !start.has(p) && p !== MARKER && !isPart(p)) ? "E1360" : undefined;
+    const wrote: string[] = [];
+    const r = await writePlan(shop, new Map(FILES), {
+      judge,
+      written: (p) => wrote.push(p),
+      // The other run writes its project and removes its marker between this run's listing and its claim.
+      link: (from, to) => {
+        for (const [p, text] of other) writeFileSync(join(shop, p), text);
+        linkSync(from, to);
+      },
+    });
+    expect(r).toEqual({ judged: "E1360" });
+    expect(wrote).toEqual([]);
+    expect(tree(shop)).toEqual(new Map([...start, ...other]));
+  });
+
+  for (const existing of [false, true])
+    it(`through the bin, the late claimer's code is the start's judgement: ${existing ? "E1361 naming package.json with --existing" : "E1360"}`, async () => {
+      const cwd = tempDir("keel-whole-");
+      if (existing) writeFileSync(join(cwd, "notes.txt"), "keep\n");
+      const r = await run(proc(cwd, [".", "--name", "shop", ...(existing ? ["--existing"] : []), "--format=json"]), {
+        link: (from, to) => {
+          writeFileSync(join(cwd, "package.json"), "{}\n");
+          linkSync(from, to);
+        },
+      });
+      expect(r.code, r.stdout).toBe(1);
+      expect(r.stdout).toContain(existing ? "E1361" : "E1360");
+      expect(r.stdout).toContain("package.json");
+      expect(readdirSync(cwd).sort()).toEqual(existing ? ["notes.txt", "package.json"] : ["package.json"]);
+    });
+
+  it("a marker ends in an empty line once its run judged the folder; E1366 then says to remove what it lists, and otherwise to remove it alone", async () => {
+    for (const judged of [true, false]) {
+      const cwd = tempDir("keel-whole-");
+      writeFileSync(join(cwd, "package.json"), "{}\n");
+      writeFileSync(join(cwd, MARKER), `${partName("0123456789abcdef")}\npackage.json\n${judged ? "\n" : ""}`);
+      const r = await run(proc(cwd, [".", "--name", "shop", "--format=json"]));
+      expect(r.code, r.stdout).toBe(1);
+      expect(r.stdout).toContain("E1366");
+      expect(r.stdout).toContain(
+        judged ? "remove what it lists, then it" : "before its first file; once none runs, remove it",
+      );
+    }
+    const shop = prepare(false);
+    let marker = "";
+    const r = await writePlan(shop, new Map(FILES), {
+      written: () => {
+        if (marker === "") marker = readFileSync(join(shop, MARKER), "utf8");
+      },
+    });
+    expect(r).toEqual({ ok: true });
+    expect(marker.endsWith("\n\n")).toBe(true);
+  });
+
+  it("a folder made by another between the check and the making is judged as one that existed: a part name that is a folder is `{ notFile }`, a link out `{ linked }`", async () => {
+    const base = tempDir("keel-whole-");
+    const shop = join(base, "shop");
+    let once = false;
+    const plant = (make: () => void) => (): undefined => {
+      if (!once) {
+        once = true;
+        mkdirSync(shop);
+        make();
+      }
+      return undefined;
+    };
+    expect(await writePlan(shop, new Map(FILES), { stopped: plant(() => mkdirSync(join(shop, OTHER))) })).toEqual({
+      notFile: OTHER,
+    });
+    rmSync(shop, { recursive: true });
+    once = false;
+    mkdirSync(join(base, "outside"));
+    expect(
+      await writePlan(shop, new Map(FILES), {
+        stopped: plant(() => symlinkSync(join(base, "outside"), join(shop, "a"))),
+      }),
+    ).toEqual({ linked: "a/b/c.txt" });
+    expect(readdirSync(join(base, "outside"))).toEqual([]);
+  });
+  it("a `.keel-create` that is a folder is no marker: E1360, and with --existing E1365 at the run's link; the folder is left as it was", async () => {
+    for (const existing of [false, true]) {
+      const cwd = tempDir("keel-whole-");
+      mkdirSync(join(cwd, MARKER));
+      const r = await run(proc(cwd, [".", "--name", "shop", ...(existing ? ["--existing"] : []), "--format=json"]));
+      expect(r.code, r.stdout).toBe(1);
+      expect(r.stdout).toContain(existing ? "E1365" : "E1360");
+      expect(r.stdout).not.toContain("E1366");
+      expect(readdirSync(cwd)).toEqual([MARKER]);
+      expect(readdirSync(join(cwd, MARKER))).toEqual([]);
+    }
   });
 });

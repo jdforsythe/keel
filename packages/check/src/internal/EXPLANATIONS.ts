@@ -710,8 +710,8 @@ const ROWS: readonly Row[] = [
   [
     "E1366",
     "create-app: another run's marker is in this folder",
-    "A run makes .keel-create first (whole on a volume with hard links; elsewhere a kill can leave it empty), listing its own .keel-create.<token>.part, every file it writes and then every folder it makes, deepest first, and removes it last. It is here because another run was stopped before it finished, or is still running: this run cannot tell which, so some of those files may be half a project. Nothing is written.",
-    "make sure no create-app runs in the folder; then remove each path .keel-create lists that exists, in order, then .keel-create; or the folder",
+    "A run makes .keel-create first (whole on a volume with hard links; elsewhere a kill can leave it empty), listing its own .keel-create.<token>.part, every file it writes and then every folder it makes, deepest first, and removes it last. Right after making it the run judges the folder again and then ends it with an empty line: from then on, each path it lists that exists is that run's. One that does not end so belongs to a run that wrote no file of its plan, and its paths may be another run's finished project. It is here because another run was stopped before it finished, or is still running: this run cannot tell which. The message says which fix applies. Nothing is written.",
+    "make sure no create-app runs in the folder; then, where .keel-create ends in an empty line, remove each path it lists that exists, in order, then .keel-create; otherwise remove .keel-create alone",
     "k.create-folder",
   ],
   [

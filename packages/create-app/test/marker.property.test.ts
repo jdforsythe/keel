@@ -37,7 +37,7 @@ const copy = (from: string, to: string): void => {
 };
 
 describe("writePlan's marker", () => {
-  it("lists its own part name, the files, then the folders the run makes, deepest first, and not a folder that was there", async () => {
+  it("lists its own part name, the files, then the folders the run makes, deepest first, and not a folder that was there, then an empty line once the run judged the folder", async () => {
     const root = tempDir("keel-marker-");
     const files = new Map([
       ["a/b/c.txt", "c"],
@@ -54,7 +54,7 @@ describe("writePlan's marker", () => {
       },
     });
     expect(r).toEqual({ ok: true });
-    expect(listing).toBe(".keel-create.0123456789abcdef.part\na/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n");
+    expect(listing).toBe(".keel-create.0123456789abcdef.part\na/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n\n");
   });
 
   it("followed from the write it was read at, with or without the run's part beside it, restores the folder as it was before the run", async () => {
