@@ -124,10 +124,19 @@ describe("stallCheck", () => {
     r = stallCheck(r.state, { tested: 4 }, 7000, 5000);
     expect(r.stalled).toBe(false);
   });
-  it("counts a run with no progress file yet from its start", () => {
-    const r = stallCheck({ tested: -2, since: 0 }, undefined, 100, 5000);
+  it("a long dry run (no progress file yet) is not a stall: the clock starts at the first progress", () => {
+    let r = stallCheck({ tested: -2, since: 0 }, undefined, 100, 5000);
     expect(r.stalled).toBe(false);
-    expect(stallCheck(r.state, undefined, 5100, 5000).stalled).toBe(true);
+    r = stallCheck(r.state, undefined, 60_000, 5000);
+    expect(r.stalled).toBe(false);
+    r = stallCheck(r.state, { tested: 0 }, 61_000, 5000);
+    expect(r.stalled).toBe(false);
+    expect(stallCheck(r.state, { tested: 0 }, 65_999, 5000).stalled).toBe(false);
+  });
+  it("a run that makes no progress after its dry run is stopped", () => {
+    let r = stallCheck({ tested: -2, since: 0 }, undefined, 100, 5000);
+    r = stallCheck(r.state, { tested: 0 }, 1000, 5000);
+    expect(stallCheck(r.state, { tested: 0 }, 6000, 5000).stalled).toBe(true);
   });
 });
 
@@ -191,6 +200,19 @@ describe("pnpm mutate (mutate.mjs) with a fixture Stryker", () => {
     async () => {
       const dir = temp();
       const r = await runMutate(dir, path.join(dir, "keel-mutate.lock"), ["run", "--advance"], {
+        KEEL_MUTATE_STALL_MS: "1000",
+      });
+      expect(r.code).toBe(0);
+      expect(r.out).not.toContain("E0011");
+    },
+    fixedTime(30000),
+  );
+
+  it(
+    "leaves a dry run longer than the stall limit alone: the clock starts when it ends",
+    async () => {
+      const dir = temp();
+      const r = await runMutate(dir, path.join(dir, "keel-mutate.lock"), ["run", "--advance", "--dry", "2500"], {
         KEEL_MUTATE_STALL_MS: "1000",
       });
       expect(r.code).toBe(0);

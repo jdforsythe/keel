@@ -8,6 +8,11 @@ export default {
   ...ROOT_SANDBOX,
   // `KEEL_MUTATE_CONCURRENCY` when set (the base config carries it), else half the cores: the vitest runner is CPU-bound.
   concurrency: base.concurrency ?? Math.max(1, Math.floor(os.cpus().length / 2)),
+  // The mutated sources only (no type checker runs): by default Stryker puts `// @ts-nocheck` atop every `.ts` file of
+  // the sandbox, and the fixture modules under `conformance/` are app code `check` reads, where that comment is E1757.
+  disableTypeChecks: "src/**/*.ts",
+  // The dry run runs every test file in one runner, past Stryker's default of 5 minutes for this suite.
+  dryRunTimeoutMinutes: 20,
   vitest: { configFile: "vitest.mutate.config.ts" },
   mutate: [
     ...base.mutate,

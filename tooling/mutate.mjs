@@ -29,7 +29,7 @@ const GRACE_S = 120;
  * watchdog only ends a runner Stryker has lost.
  */
 const WATCHDOG_GRACE_MS = 10 * 60000;
-/** Milliseconds with no mutant finished before a run is stalled (E0011); `KEEL_MUTATE_STALL_MS` shortens it for tests. */
+/** Milliseconds with no mutant finished, after the dry run, before a run is stalled (E0011); `KEEL_MUTATE_STALL_MS` shortens it for tests. */
 const stallMs = () => Number(process.env.KEEL_MUTATE_STALL_MS) || 10 * 60000;
 /** Milliseconds between the runner's looks at its run (stop requests, stall); `KEEL_MUTATE_POLL_MS` shortens it for tests. */
 const pollMs = () => Number(process.env.KEEL_MUTATE_POLL_MS) || 5000;
@@ -63,12 +63,14 @@ export function statusLine(pkg, p, now) {
 }
 
 /**
- * The stall clock: `state` is `{ tested, since }`, `p` the run's progress file (undefined before its first write).
- * Returns the next state and whether the run has gone `limitMs` without a finished mutant. Before the first
- * progress the clock runs from `state.since`, so a hung dry run is cut off too.
+ * The stall clock: `state` is `{ tested, since }`, `p` the run's progress file (undefined before its first write, which
+ * the reporter makes once the dry run has ended and the mutants are planned). Returns the next state and whether the
+ * run has gone `limitMs` without a finished mutant since its dry run ended. The clock starts at the first progress: the
+ * dry run is bounded by Stryker's own `dryRunTimeoutMinutes`, and the whole run by its budget.
  */
 export function stallCheck(state, p, now, limitMs) {
-  const tested = p?.tested ?? -1;
+  if (p === undefined) return { state: { tested: -1, since: now }, stalled: false };
+  const tested = p.tested ?? -1;
   const next = tested === state.tested ? state : { tested, since: now };
   return { state: next, stalled: now - next.since >= limitMs };
 }
@@ -260,6 +262,12 @@ function mutate(args, shard) {
     for (const d of fs.readdirSync(home))
       if (d.startsWith("sandbox-")) fs.rmSync(path.join(home, d), { recursive: true, force: true });
   }
+  // A test's project root written once beside its file (`conformance/.tmp-*`, git-ignored) may hold a `node_modules`:
+  // Stryker links every `node_modules` under the package into its sandbox, so the sandbox would hold that folder with
+  // nothing else in it, and the test, finding the root there, would not write it. The tests write them again.
+  if (fs.existsSync("conformance"))
+    for (const d of fs.readdirSync("conformance"))
+      if (d.startsWith(".tmp-")) fs.rmSync(path.join("conformance", d), { recursive: true, force: true });
   linkPackages(root);
 
   const bin =

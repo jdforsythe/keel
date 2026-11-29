@@ -51,6 +51,7 @@
           "package": [
             "cli",
             "compiler",
+            "create-app",
             "ctx",
             "forms",
             "reactive",
