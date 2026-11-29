@@ -9,7 +9,7 @@ const NONE: ReadonlySet<Node> = new Set();
 
 /**
  * Exit (k.runtime Motion): each top-level element of `nodes` writing `exit`, its scope already disposed, becomes an
- * exiting element: `inert`, `data-k-exiting`, no `id` or `data-k` in its subtree, left in place until its exit
+ * exiting element: `inert`, `data-k-exiting`, no `id`, `data-k` or `name` in its subtree, left in place until its exit
  * animation ends (bounded by its timing), then removed; one still entering stops. One with no animation started is removed with the rest. Answers the nodes kept. None
  * in the harness, under a sim ctx or while a navigation commits.
  */

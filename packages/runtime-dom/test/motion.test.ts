@@ -117,6 +117,26 @@ describe("exit", () => {
     app.dispose();
   });
 
+  it("takes every name off an exiting subtree, so none of its fields is submitted with a form", () => {
+    const when = rootSignal(true);
+    const app = noteApp(when, "k-exit-a");
+    const el = app.note();
+    const field = document.createElement("input");
+    field.name = "n";
+    field.value = "v";
+    el?.append(field);
+    const form = document.createElement("form");
+    app.host.before(form);
+    form.append(app.host);
+    expect([...new FormData(form).keys()]).toEqual(["n"]);
+    when.set(false);
+    expect(el?.hasAttribute("data-k-exiting")).toBe(true);
+    expect(app.host.querySelectorAll("[name]").length).toBe(0);
+    expect([...new FormData(form).keys()]).toEqual([]);
+    app.dispose();
+    form.remove();
+  });
+
   it("removes in the commit an element with no `exit`, under a sim ctx, and while a navigation commits", () => {
     const plain = rootSignal(true);
     const a = noteApp(plain, "k-p-2");
