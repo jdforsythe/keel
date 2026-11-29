@@ -49,7 +49,8 @@ export default function TodoList(props: Infer<typeof Props>) {
 - keel-client: components, pages, forms, redirects, widgets, tables, text.
 - keel-server: loaders, actions, server stores, guards, bearer, identity, API routes, services.
 - keel-data: durable storage, concurrent and offline writes, conflicts, realtime, workflows.
-- keel-testing: component and route tests, sim ctx, properties, invariants, rungs.
+- keel-testing: component and route tests, sim ctx, properties, charts, rungs.
+- keel-proofs: explore, prove, simulate.
 - keel-deploy: `keel build`, env, hosting, shells.
 - keel-compliance: personal data, secrets, tokens, the content security policy, evidence.
 - keel-escapes: reading `keel review`, each escape by danger and novelty.

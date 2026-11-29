@@ -1,4 +1,4 @@
-// Keeps the nine published skills (packages/cli/skills/<name>/SKILL.md) true. Usage: node tooling/docs-check.mjs
+// Keeps the published skills (packages/cli/skills/<name>/SKILL.md) true. Usage: node tooling/docs-check.mjs
 // [--write]; `--write` replaces .claude/skills/<name>/ and packages/create-app/skills/<name>/ with a copy of each
 // published skill and checks nothing.
 //
@@ -53,6 +53,7 @@ export const TARGETS = {
   "keel-server": 2900,
   "keel-data": 3000,
   "keel-testing": 3700,
+  "keel-proofs": 2250,
   "keel-deploy": 2200,
   "keel-compliance": 1750,
   "keel-escapes": 1700,

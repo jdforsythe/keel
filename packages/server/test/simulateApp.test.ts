@@ -1,5 +1,5 @@
 // k.drive-law: a `simulate` scenario over `createApp` with a POST replays to the same trace, the caller the action
-// stores included (the caller cookie's key and token come from `ctx.random`). The last test is the keel-testing skill's
+// stores included (the caller cookie's key and token come from `ctx.random`). The last test is the keel-proofs skill's
 // worked example, verbatim. Seed 1337.
 import { action, loader, manifest } from "@keel/router";
 import { contract } from "@keel/router/contract";
