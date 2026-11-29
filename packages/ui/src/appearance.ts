@@ -11,7 +11,7 @@ const cookie = (doc: Document, name: string, value: string | undefined): void =>
   const secure = doc.location?.protocol === "https:" ? "; Secure" : "";
   doc.cookie =
     value === undefined
-      ? `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secure}`
+      ? `${name}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
       : `${name}=${value}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`;
 };
 

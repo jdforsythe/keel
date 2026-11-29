@@ -1,5 +1,5 @@
 /** The groups that take no theme (k.themes Themes). */
-const NO_THEME = ["breakpoint", "motion", "base", "look"];
+const NO_THEME = ["breakpoint", "keyframes", "view", "base", "look"];
 /** `not a <group> value`, `an` before a vowel (`not an overlay value`). */
 const notA = (g: string): string => `not ${/^[aeiou]/.test(g) ? "an" : "a"} ${g} value`;
 

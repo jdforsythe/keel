@@ -14,7 +14,7 @@ describe("TokenSchema messages", () => {
     expect(messageOf({ themes: { "1a": {} } })).toBe(
       "themes.1a: a theme name is a letter then up to 23 letters and digits",
     );
-    expect(messageOf({ themes: { a: { motion: {} } } })).toBe("themes.a.motion: motion takes no theme");
+    expect(messageOf({ themes: { a: { keyframes: {} } } })).toBe("themes.a.keyframes: keyframes takes no theme");
     expect(messageOf({ themes: { a: { nope: {} } } })).toBe("themes.a.nope: is no key here");
     expect(messageOf({ color: { a: "hsl(1, 2%, 3%)" } })).toBe("color.a: channels are separated by spaces, not commas");
     expect(messageOf({ color: { a: { light: "#000000", dark: "blue" } } })).toBe(
