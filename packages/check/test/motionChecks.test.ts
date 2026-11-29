@@ -58,6 +58,24 @@ describe("motion checks", () => {
     expect(codes(use("soft"), "E1830")).toEqual([]);
   });
 
+  it("E1830 judges a frame's bg that names an overlay, composited over each of its over colors", () => {
+    const shaded = {
+      ...tokens,
+      color: { ink: "#111111", paper: "#ffffff" },
+      overlay: { scrim: { value: "#000000cc", over: ["paper"] }, mist: { value: "#ffffff1a", over: ["paper"] } },
+      keyframes: {
+        dark: { from: { bg: "paper" }, to: { bg: "scrim" } },
+        pale: { from: { bg: "paper" }, to: { bg: "mist" } },
+      },
+    };
+    const use = (name: string) =>
+      `<Box animate={{ name: '${name}', duration: 'd', ease: 'out', iterations: 20 }}>x</Box>`;
+    expect(codes(use("dark"), "E1830", shaded)).toEqual([
+      'animation "dark" flashes 10 times a second; at most 3: slow "d" to 334ms or more',
+    ]);
+    expect(codes(use("pale"), "E1830", shaded)).toEqual([]);
+  });
+
   it("E1828 and E1829 judge each theme, and E1830 the reduced form at reduced values", () => {
     const themed = {
       ...tokens,

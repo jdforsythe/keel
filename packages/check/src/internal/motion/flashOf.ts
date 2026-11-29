@@ -1,4 +1,4 @@
-import { contrast } from "@keel/ui/css";
+import { composite, contrast } from "@keel/ui/css";
 import type { MotionLiteral } from "../../types/MotionLiteral.ts";
 import { durationMs } from "./durationMs.ts";
 import { tokenVariants } from "./tokenVariants.ts";
@@ -19,15 +19,37 @@ const luminance = (color: string): number | undefined => {
   }
 };
 
-/** The luminances a color token has, one per scheme value. */
-function luminances(tokens: Rec, name: unknown): number[] {
-  const v = typeof name === "string" ? Reflect.get(Object(tokens.color), name) : undefined;
-  const values = typeof v === "string" ? [v] : isRec(v) ? [v.light, v.dark] : [];
-  return values.flatMap((c) => {
-    const l = typeof c === "string" ? luminance(c) : undefined;
-    return l === undefined ? [] : [l];
-  });
+/** A token's value in scheme `i` (0 light, 1 dark): one value, or a `{ light, dark }` pair's. */
+const inScheme = (v: unknown, i: number): unknown => (isRec(v) ? (i === 0 ? v.light : v.dark) : v);
+
+/**
+ * The luminance `bg` token `name` shows in scheme `i` over `backdrop` (a color token's name, or `undefined`): a color's
+ * own, an overlay's composited over the backdrop (k.values Overlays); `undefined` when it has none there.
+ */
+function luminanceOf(tokens: Rec, name: unknown, i: number, backdrop: string | undefined): number | undefined {
+  if (typeof name !== "string") return undefined;
+  const color = Reflect.get(Object(tokens.color), name);
+  if (color !== undefined) {
+    const c = inScheme(color, i);
+    return typeof c === "string" ? luminance(c) : undefined;
+  }
+  const o = Reflect.get(Object(tokens.overlay), name);
+  const top = isRec(o) ? inScheme(o.value, i) : undefined;
+  const under = backdrop === undefined ? undefined : inScheme(Reflect.get(Object(tokens.color), backdrop), i);
+  if (typeof top !== "string" || typeof under !== "string") return undefined;
+  try {
+    return luminance(composite(top, under, "sRGB"));
+  } catch {
+    return undefined;
+  }
 }
+
+/** The `over` colors of `bg` token `name` when it names an overlay, else none. */
+const oversOf = (tokens: Rec, name: unknown): string[] => {
+  const o = typeof name === "string" ? Reflect.get(Object(tokens.overlay), name) : undefined;
+  const over = isRec(o) ? o.over : undefined;
+  return Array.isArray(over) ? over.flatMap((x: unknown) => (typeof x === "string" ? [x] : [])) : [];
+};
 
 /** An opacity token's number, or `undefined`. */
 const opacityOf = (tokens: Rec, name: unknown): number | undefined => {
@@ -35,14 +57,20 @@ const opacityOf = (tokens: Rec, name: unknown): number | undefined => {
   return typeof v === "string" ? Number(v) : undefined;
 };
 
-/** Whether the pair of frames `a`, `b` is a change: `bg` luminances 0.1 apart with the darker below 0.8, or `opacity` 0.5 apart. */
+/**
+ * Whether the pair of frames `a`, `b` is a change: `bg` luminances 0.1 apart with the darker below 0.8, in either
+ * scheme and, where a `bg` names an overlay, over each of its `over` colors; or `opacity` 0.5 apart.
+ */
 function changes(tokens: Rec, a: Rec, b: Rec): boolean {
-  const la = luminances(tokens, a.bg);
-  const lb = luminances(tokens, b.bg);
-  const bg = la.some((x, i) => {
-    const y = lb[i] ?? lb[0];
-    return y !== undefined && Math.abs(x - y) >= 0.1 && Math.min(x, y) < 0.8;
-  });
+  const backdrops: (string | undefined)[] = [...new Set([...oversOf(tokens, a.bg), ...oversOf(tokens, b.bg)])];
+  if (backdrops.length === 0) backdrops.push(undefined);
+  const bg = [0, 1].some((i) =>
+    backdrops.some((under) => {
+      const x = luminanceOf(tokens, a.bg, i, under);
+      const y = luminanceOf(tokens, b.bg, i, under);
+      return x !== undefined && y !== undefined && Math.abs(x - y) >= 0.1 && Math.min(x, y) < 0.8;
+    }),
+  );
   const oa = opacityOf(tokens, a.opacity);
   const ob = opacityOf(tokens, b.opacity);
   return bg || (oa !== undefined && ob !== undefined && Math.abs(oa - ob) >= 0.5);
@@ -67,8 +95,8 @@ function changesOf(tokens: Rec, k: Rec, wraps: boolean): number {
  * E1830's judgement of one `animate` value (k.motion Checks, WCAG 2.3.1): with no `timeline`, playing at least 1 s
  * and flashing over 3 times a second, its `name`, the worst `rate`, its `duration` and the `least` duration in ms
  * that passes; else `undefined`. Over one iteration's frame pairs in offset order, and the last back to the first
- * when it repeats without `alternate`, a change is a pair whose `bg` luminances differ by 0.1 or more with the darker
- * below 0.8, or whose `opacity` differs by 0.5 or more; flashes a second are changes ÷ 2 ÷ duration. The form is
+ * when it repeats without `alternate`, a change is a pair whose `bg` luminances (an overlay's composited over each of
+ * its `over` colors) differ by 0.1 or more with the darker below 0.8, or whose `opacity` differs by 0.5 or more; flashes a second are changes ÷ 2 ÷ duration. The form is
  * judged at full values and its `reduced` form at reduced values, at the base values and under each theme.
  */
 export function flashOf(tokens: Rec, a: MotionLiteral): Readonly<Record<string, string>> | undefined {
