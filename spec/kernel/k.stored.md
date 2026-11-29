@@ -29,7 +29,7 @@ Parentheses, a comma's last operand, an assignment to the place and the branches
 **Refusals.** No fix is offered. Of the places with no read, one that a move leads from is not reported: the diagnostic is where the moves end, at each place of a cycle among them. It is at the place's declared name.
 - A promise: E1456. A `Result`, or a promise of one: E1453.
 - A name or field with uses: `promise stored, never awaited: await it, return it or give it to an owner`; `Result's failure not read: return r, or use r.error`.
-- A name with no use at all: `promise not awaited, returned or passed on`; `Result discarded: narrow on r.ok and handle r.error`. A promise name only tested: k.floating 6's message.
+- A name or field with no use at all: `promise not awaited, returned or passed on`; `Result discarded: narrow on r.ok and handle r.error`. A promise name only tested: k.floating 6's message.
 - An exported name: `promise exported, never awaited here: export a function that returns it`; `Result exported, failure not read here: export a function that returns it`.
 - A parameter: k.given's messages.
 
