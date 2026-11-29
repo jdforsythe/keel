@@ -18,7 +18,7 @@ const FRAME: Readonly<
   shadow: ["box-shadow", ["shadow"]],
 };
 
-/** The name of keyframes `name`'s `@keyframes` rule: `k-rise`, a library's `k-acme-rise` (k.compiler Motion CSS). */
+/** The name of keyframes `name`'s `@keyframes` rule: `k-rise`, a library's `k-acme-rise` (k.motion CSS). */
 const ruleName = (name: string): string => `k-${varName("keyframes", name).slice("--k-keyframes-".length)}`;
 
 /** Frame keys in play order: `from`, the percents ascending, `to`. */
@@ -65,7 +65,7 @@ function viewRules(tokens: Tokens): string[] {
 }
 
 /**
- * The keyframes' part of the CSS file (k.compiler Motion CSS): each `--k-keyframes-<k>` holding its rule's name and,
+ * The keyframes' part of the CSS file (k.motion CSS): each `--k-keyframes-<k>` holding its rule's name and,
  * under reduced motion, its reduced form's or `none`; each `@keyframes k-<k>`; and the page transition's rules.
  */
 export function motionRoot(tokens: Tokens): {

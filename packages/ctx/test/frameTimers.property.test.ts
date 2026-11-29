@@ -1,4 +1,4 @@
-// A sim clock's frame timers (k.ctx Motion): they run inside `advance`, re-arm within it, and cancel. Seed 1337.
+// A sim clock's frame timers (k.motion Choice): they run inside `advance`, re-arm within it, and cancel. Seed 1337.
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { createCtx } from "../src/index.ts";

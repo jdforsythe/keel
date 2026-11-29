@@ -10,7 +10,7 @@ import type { RuleDef } from "../types/RuleDef.ts";
 type Rec = Readonly<Record<string, unknown>>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null;
 
-/** WCAG 2.3.1's general flash: at most 3 a second, judged once the animation plays for 1 s (k.runtime Motion checks). */
+/** WCAG 2.3.1's general flash: at most 3 a second, judged once the animation plays for 1 s (k.motion Checks). */
 const MAX_PER_SECOND = 3;
 const MIN_PLAY_MS = 1000;
 
@@ -55,7 +55,7 @@ function changes(tokens: Rec, a: Rec, b: Rec): boolean {
 const offset = (k: string): number => (k === "from" ? 0 : k === "to" ? 100 : Number.parseInt(k, 10));
 
 /**
- * E1830 (k.runtime Motion checks, WCAG 2.3.1): a literal `animate` whose keyframes flash over 3 times a second while it
+ * E1830 (k.motion Checks, WCAG 2.3.1): a literal `animate` whose keyframes flash over 3 times a second while it
  * plays at least 1 s. Over one iteration's frame pairs in offset order, and the last back to the first when it repeats
  * without `alternate`, a change is a pair whose `bg` luminances differ by 0.1 or more with the darker below 0.8, or
  * whose `opacity` differs by 0.5 or more; flashes a second are changes ÷ 2 ÷ duration. The element is taken as large;

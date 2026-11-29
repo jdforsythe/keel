@@ -20,7 +20,7 @@ function literal(e: Expression): MotionLiteral | undefined {
 }
 
 /**
- * Each JSX element writing `animate` or `transition` as an object literal (k.runtime Motion checks), with whether it
+ * Each JSX element writing `animate` or `transition` as an object literal (k.motion Checks), with whether it
  * binds `paused`, in source order.
  */
 export function motionUses(ast: Program): MotionUse[] {

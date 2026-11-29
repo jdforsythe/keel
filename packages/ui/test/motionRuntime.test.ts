@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Motion at run time (k.ctx Motion, k.aria Motion), beyond conformance. Seed 1337.
+// Motion at run time (k.motion Choice, k.aria Motion), beyond conformance. Seed 1337.
 import { createCtx } from "@keel/ctx";
 import { type Signal, scope, signal } from "@keel/reactive";
 import { mount } from "@keel/runtime-dom";

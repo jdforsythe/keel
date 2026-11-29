@@ -1,4 +1,4 @@
-// The motion checks (k.runtime Motion checks), beyond conformance: delays, scroll timelines, opacity flashes.
+// The motion checks (k.motion Checks), beyond conformance: delays, scroll timelines, opacity flashes.
 import { describe, expect, it } from "vitest";
 import { check } from "../src/index.ts";
 

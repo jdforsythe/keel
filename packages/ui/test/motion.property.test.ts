@@ -1,4 +1,4 @@
-// Motion tokens and props (k.values, k.compiler Motion CSS, k.aria Motion), beyond conformance. Seed 1337.
+// Motion tokens and props (k.values, k.motion CSS, k.aria Motion), beyond conformance. Seed 1337.
 import { compileStyles } from "@keel/ui/css";
 import { TokenSchema } from "@keel/ui/tokens";
 import * as fc from "fast-check";

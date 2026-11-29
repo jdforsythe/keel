@@ -28,7 +28,7 @@ type Scrolled = {
 );
 
 /**
- * `animate={{ name, duration, ease, ... }}` (k.aria Motion): plays the `keyframes` token `name` when its class
+ * `animate={{ name, duration, ease, ... }}` (k.motion Animations): plays the `keyframes` token `name` when its class
  * arrives; with `timeline` it follows scrolling and takes no `duration`, `delay` or `iterations`.
  */
 export type Animate = Timed | Scrolled;

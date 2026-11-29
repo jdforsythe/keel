@@ -3,7 +3,7 @@ import { type Signal, scope, signal } from "@keel/reactive";
 
 /**
  * The per-ctx state behind `appearance(ctx)`: whether the ctx is a sim one, a version each pick bumps, the motion pick
- * where no document holds it, and whether the platform prefers reduced motion (k.ctx Motion), followed as it changes.
+ * where no document holds it, and whether the platform prefers reduced motion (k.motion Choice), followed as it changes.
  */
 type State = {
   readonly sim: boolean;

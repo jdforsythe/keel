@@ -8,7 +8,7 @@ import { stateJson } from "./stateJson.ts";
  * (k.security Policy): on the module script and on `<meta property="csp-nonce">`, which Vite's preload helper reads.
  * `scheme` and `theme`, the person's picks (k.schemes First paint), are written as `data-k-scheme` and `data-k-theme` on
  * `<html>`; a theme is one of the app's `choice` themes (`themeOf`), so it needs no escaping. `motion`, the motion
- * choice (k.ctx Motion), is written as `data-k-motion="reduce"`.
+ * choice (k.motion Choice), is written as `data-k-motion="reduce"`.
  */
 export function documentHtml(
   body: string,

@@ -4,7 +4,7 @@ import type { MotionValue } from "../types/MotionValue.ts";
 const SAFE = /^[0-9.]+m?s$/;
 
 /**
- * A `motion` group's custom properties (k.compiler Motion CSS): each token's value, or a pair's `full`, and under
+ * A `motion` group's custom properties (k.motion CSS): each token's value, or a pair's `full`, and under
  * reduced motion its `reduced`, `0ms` for a single value. `valueForms` admitted each value, so each is a duration.
  */
 export function motionValues(motion: Readonly<Record<string, MotionValue>> | undefined): {

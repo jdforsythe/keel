@@ -2,11 +2,11 @@ import type { Ctx } from "@keel/ctx";
 import { frameTimers } from "@keel/ctx/internal";
 import { owner, task } from "@keel/reactive";
 
-/** A frame's length under a sim ctx: `advance(160)` is 10 frames (k.ctx Motion). */
+/** A frame's length under a sim ctx: `advance(160)` is 10 frames (k.motion Choice). */
 const FRAME_MS = 16;
 
 /**
- * Runs `step(dt)` once per frame, `dt` the milliseconds since the last call (k.ctx Motion): on the platform's
+ * Runs `step(dt)` once per frame, `dt` the milliseconds since the last call (k.motion Choice): on the platform's
  * animation frame in a browser, on each 16 ms of `ctx.clock` under a sim ctx. It is a task (k.task) of the running
  * scope: disposing the scope stops it, as does `step` returning `false`; a throw in `step` goes where the scope's
  * errors go; on a server it is E1209, outside a scope E1203. It runs whatever `reduced()` says: code that animates

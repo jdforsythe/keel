@@ -84,7 +84,7 @@ const endsWith = (p: readonly string[], tail: readonly string[]): boolean =>
  * names bound by lexical scope (`globalRefs`, rfc:0053). An unexported alias is reported at its uses, not at
  * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope; the
  * message names `frames(ctx, step)` for `requestAnimationFrame` (`out.frame(step)` in a host element code file) and
- * `appearance(ctx).reduced()` for `matchMedia` (k.ctx Motion).
+ * `appearance(ctx).reduced()` for `matchMedia` (k.motion Rules).
  */
 export const noAmbientCapability: RuleDef = {
   code: "E1601",

@@ -15,7 +15,7 @@ Personas: A5 the designer first; A2 the product engineer; A1 with a static site;
 - D8: reduced motion is the platform's `prefers-reduced-motion: reduce` or the visitor's own choice in the app, `appearance(ctx).set({ motion: 'reduce' })`, beside RFC 0249's scheme and theme in the same capability, cookie and head script. There is no `full`: no setting in an app turns on motion the platform turned off.
 - D9: `keel check` refuses an animation over 5 s with no `paused` control (E1828, WCAG 2.2.2), a transition that moves under reduced motion (E1829, 2.3.3), and a flash over 3 a second (E1830, 2.3.1, judged on what tokens say); a reduced form that moves is a token format error.
 - D10: motion from code: `appearance(ctx).reduced()` is a reactive read; `frames(ctx, step)` is a frame loop that runs as a RFC 0245 `task` of the running scope, driven by `ctx.clock` under a sim ctx; host code gets `out.frame(step)`. `requestAnimationFrame` and `matchMedia` are E1601 with the sanctioned call named. A drag, a spring, canvas, video and 3D are host code. No spring helper in the kernel or the stdlib yet.
-- D11: no new section. `spec.map` is at 1,642 of 1,660 tokens and the `keel docs` map at 1,689 of 1,690, and every section file adds a line to the `keel docs` map whether or not the spec map lists it. The text sits in the sections with room that own each part.
+- D11: no new section at first; the motion text that took the sections past their budget is gathered into k.motion (Spec diff). `spec.map` is at 1,642 of 1,660 tokens and the `keel docs` map at 1,689 of 1,690, and every section file adds a line to the `keel docs` map whether or not the spec map lists it. The text sits in the sections with room that own each part.
 - Codes E1827 to E1831. ADR-0288.
 
 ## Problem
@@ -561,6 +561,7 @@ Applied in commit 1 (`rfc:0252 spec text`), status `proposed` text inside the se
 - k.ctx: Motion (`appearance(ctx)`'s `motion()`, `reduced()` and `set({ motion })`, `data-k-motion`, `keel-motion`, the head script; `frames(ctx, step)`); E1601 adds `matchMedia` and names the motion replacements. Conformance #25 to #28 new.
 - k.host-code: `out.frame`; Motion (host code animates its own nodes; what is host code). Conformance #7 new.
 - k.ui: the groups list, the style props sentence and the motion token sentence; conformance #3 re-worded (the behaviour changed: a `{ full, reduced }` value resolves to its `reduced`). `packages/ui/conformance/` re-quotes it.
+- k.motion, gathered from the sections above when they passed the section budget, each clause whole: k.values' motion group rows and conformance #13 to #15, k.ui conformance #3, k.compiler Motion CSS and its clause, k.aria's `animate` and its timeline clause, k.runtime Motion checks and their three clauses, k.ctx Motion, `frames`, E1601's motion messages and their four clauses. Each old section keeps a one-line pointer; k.motion sits in the ui area.
 - Glossary: **reduced motion**, **exiting element**, **page transition**, **shared element**.
 - Map: unchanged. Not applied, for the builder: k.a11y Claims' map of codes to criteria gains `E1828 2.2.2 · E1829 2.3.3 · E1830 2.3.1` in code; k.a11y is at 3,095 of 3,100 tokens, so its text says it in k.runtime Motion checks.
 

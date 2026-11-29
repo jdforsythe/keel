@@ -1,4 +1,4 @@
-// The keel-motion cookie (k.ctx Motion): `reduce` alone turns on reduced motion. Seed 1337.
+// The keel-motion cookie (k.motion Choice): `reduce` alone turns on reduced motion. Seed 1337.
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { motionOf } from "../src/internal/motionOf.ts";

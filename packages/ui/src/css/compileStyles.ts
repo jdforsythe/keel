@@ -128,12 +128,12 @@ const GROUPS: readonly TokenGroup[] = [
   ...tokenGroups.filter((g) => g !== "color" && g !== "breakpoint" && g !== "motion"),
 ];
 
-/** Reduced motion (k.compiler Motion CSS): the platform's preference, or `data-k-motion="reduce"` on `<html>`. */
+/** Reduced motion (k.motion CSS): the platform's preference, or `data-k-motion="reduce"` on `<html>`. */
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
 /**
  * The reduced-motion blocks of a layer whose rule is `selector` under `media`: the platform's preference, and the
- * visitor's `data-k-motion` choice on `<html>` (k.ctx Motion), each declaring `decls`.
+ * visitor's `data-k-motion` choice on `<html>` (k.motion Choice), each declaring `decls`.
  */
 function reducedBlocks(selector: string, media: string | undefined, decls: readonly [string, string][]): string[] {
   if (decls.length === 0) return [];

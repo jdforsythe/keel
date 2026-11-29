@@ -6,13 +6,13 @@ import { str } from "../internal/str.ts";
 import type { Finding } from "../types/Finding.ts";
 import type { RuleDef } from "../types/RuleDef.ts";
 
-/** The props that move an element (k.runtime Motion checks). */
+/** The props that move an element (k.motion Checks). */
 const MOVES = ["shift", "scale", "rotate"];
 
 const isRec = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null;
 
 /**
- * E1829 (k.runtime Motion checks, WCAG 2.3.3): a literal `transition` listing `shift`, `scale` or `rotate` whose
+ * E1829 (k.motion Checks, WCAG 2.3.3): a literal `transition` listing `shift`, `scale` or `rotate` whose
  * `duration` token has a `reduced` above `0ms`, so it still moves under reduced motion; one finding per transition,
  * naming its first such prop. No fix: the duration's `reduced` is the designer's to set.
  */

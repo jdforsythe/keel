@@ -26,7 +26,7 @@ const cookie = (doc: Document, name: string, value: string | undefined): void =>
  * `motion()` is `reduce` while `<html>` has `data-k-motion="reduce"`, else `system`; `reduced()` is also true while
  * the platform prefers reduced motion, and is false under a sim ctx until `set`. `set({ motion })` writes
  * `data-k-motion` and the `keel-motion` cookie (`system` removes both); a motion pick alone under a sim ctx with no
- * harness render acts on the realm's document, or with none is held by the ctx (k.ctx Motion).
+ * harness render acts on the realm's document, or with none is held by the ctx (k.motion Choice).
  */
 export function appearance(ctx: Ctx): Appearance {
   const scheme = (): "system" | "light" | "dark" => {

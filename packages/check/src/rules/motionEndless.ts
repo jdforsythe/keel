@@ -6,13 +6,13 @@ import { str } from "../internal/str.ts";
 import type { Finding } from "../types/Finding.ts";
 import type { RuleDef } from "../types/RuleDef.ts";
 
-/** WCAG 2.2.2's bound: motion that plays longer needs a pause (k.runtime Motion checks). */
+/** WCAG 2.2.2's bound: motion that plays longer needs a pause (k.motion Checks). */
 const LIMIT_MS = 5000;
 
 const isRec = (v: unknown): v is Readonly<Record<string, unknown>> => typeof v === "object" && v !== null;
 
 /**
- * E1828 (k.runtime Motion checks, WCAG 2.2.2): a literal `animate` with no `timeline` that plays over 5 s (`'infinite'`,
+ * E1828 (k.motion Checks, WCAG 2.2.2): a literal `animate` with no `timeline` that plays over 5 s (`'infinite'`,
  * or `delay + iterations × duration` over 5,000 ms at full values) on an element whose `paused` is not bound to a
  * signal or computed, at the `animate` attribute. No fix: bind `paused` to a control.
  */

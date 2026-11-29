@@ -48,7 +48,7 @@ function transitionProps(v: unknown): string[] {
   return props;
 }
 
-/** The longhands of an animation of keyframes `name` for `duration`, `ease` and `delay` (k.aria Motion). */
+/** The longhands of an animation of keyframes `name` for `duration`, `ease` and `delay` (k.motion Animations). */
 function playing(tokens: Tokens, kind: string, v: Readonly<Record<string, unknown>>, timed: boolean): string[] {
   const out = [
     `animation-name:${ref(tokens, "keyframes", kind, "name", v.name)}`,
