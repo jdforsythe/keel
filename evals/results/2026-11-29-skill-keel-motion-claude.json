@@ -8,10 +8,10 @@
   "frontmatterOk": true,
   "missing": [],
   "tokens": {
-    "input": 41916,
-    "output": 2325
+    "input": 129286,
+    "output": 2593
   },
-  "costUsd": 0.2677528,
-  "durationMs": 28117,
-  "startedAt": "2026-11-29T07:57:04.136Z"
+  "costUsd": 0.3267004,
+  "durationMs": 35525,
+  "startedAt": "2026-11-29T09:41:57.896Z"
 }
