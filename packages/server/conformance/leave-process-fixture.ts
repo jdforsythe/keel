@@ -204,11 +204,10 @@ export const quiet = loader(app, "app.home", { output: Data }, () => Promise.res
 import { app } from "./app.contract.ts";
 import { defect, ok } from "@keel/schema";
 import { Data } from "./Data.schema.ts";
-function drop(_x: unknown): void {}
 const save = async (): Promise<void> => defect(${JSON.stringify(THROWN)});
 export const laundered = loader(app, "app.laundered", { output: Data }, () => {
-  drop(save());
-  return Promise.resolve(ok({ title: "laundered" }));
+  const jobs = [1].map((n) => ({ n, done: save() }));
+  return Promise.resolve(ok({ title: jobs.length === 1 ? "laundered" : "none" }));
 });
 `,
   "app.contract.ts": `import { contract } from "@keel/router/contract";
