@@ -307,11 +307,28 @@ const returnsThis = (e: ts.CallExpression, checker: ts.TypeChecker): boolean => 
   return decl !== undefined && decl.type !== undefined && decl.type.kind === ts.SyntaxKind.ThisType;
 };
 
+const LIB = /[\\/]typescript[\\/]lib[\\/]/;
+/** The default library's generic types whose type arguments are what a value of them holds (k.floating 1). */
+const READ_ARGUMENTS = new Set(["Map", "Set"]);
+
+/**
+ * Whether the type arguments of `t` are read as what it holds: an array, a tuple, or the default library's `Map` or
+ * `Set`. Any other generic type holds what its properties and index signatures hold, and its type arguments only
+ * through them; `Record` is a mapped type, read by its properties.
+ */
+function readsArguments(t: ts.Type, lib: boolean, checker: ts.TypeChecker): boolean {
+  if (checker.isArrayType(t) || checker.isTupleType(t)) return true;
+  const name = t.getSymbol()?.getName();
+  return lib && name !== undefined && READ_ARGUMENTS.has(name);
+}
+
 /**
  * Whether a call's result holds a promise anywhere reading it reaches (k.floating 1): a property, an element, a
- * tuple member, an index signature, a union or intersection member, or a type argument of a generic instance
- * (`Map`, `Set`, `Record`, `Array`, `ReadonlyArray`), each type visited once, five levels of one declaration deep
- * at most (`levels`). A function type holds none, since nothing ran. A default library's non-generic object type (the DOM's) is not looked into.
+ * tuple member, an index signature, a union or intersection member, or a type argument of `Map`, `Set`, `Array` or
+ * `ReadonlyArray` (`Record` is read by its properties), each type visited once, five levels of one declaration deep
+ * at most (`levels`). A type argument of any other generic type holds nothing by itself. A function type holds none,
+ * since nothing ran. A default library's object type is not looked into but for those type arguments and its index
+ * signatures.
  */
 function holds(start: ts.Type, checker: ts.TypeChecker): boolean {
   const seen = new Set<ts.Type>();
@@ -333,12 +350,10 @@ function holds(start: ts.Type, checker: ts.TypeChecker): boolean {
     return found;
   };
   const parts = (t: ts.Type): boolean => {
-    if (typeArgumentsOf(t, checker).some(walk)) return true;
+    const lib = t.getSymbol()?.declarations?.some((d) => LIB.test(d.getSourceFile().fileName)) === true;
+    if (readsArguments(t, lib, checker) && typeArgumentsOf(t, checker).some(walk)) return true;
     if (checker.getIndexInfosOfType(t).some((info) => walk(info.type))) return true;
-    const lib = t
-      .getSymbol()
-      ?.declarations?.some((d) => /[\\/]typescript[\\/]lib[\\/]/.test(d.getSourceFile().fileName));
-    if (lib === true) return false;
+    if (lib) return false;
     return checker.getPropertiesOfType(t).some((p) => {
       const pt = checker.getTypeOfSymbol(p);
       return pt.getCallSignatures().length === 0 && walk(pt);
