@@ -3,15 +3,15 @@
   "runner": "claude",
   "model": "default",
   "passed": true,
-  "tokenEstimate": 1499,
+  "tokenEstimate": 1468,
   "maxTokens": 1500,
   "frontmatterOk": true,
   "missing": [],
   "tokens": {
-    "input": 42186,
-    "output": 2002
+    "input": 41916,
+    "output": 2325
   },
-  "costUsd": 0.2785614,
-  "durationMs": 24744,
-  "startedAt": "2026-11-29T07:16:10.227Z"
+  "costUsd": 0.2677528,
+  "durationMs": 28117,
+  "startedAt": "2026-11-29T07:57:04.136Z"
 }
