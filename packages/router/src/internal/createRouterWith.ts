@@ -2,6 +2,7 @@ import type { Ctx } from "@keel/ctx";
 import { report } from "@keel/ctx/internal";
 import { batch, computed, owner, scope, signal } from "@keel/reactive";
 import type { CaughtError } from "@keel/runtime-dom";
+import { leave as noExits } from "@keel/runtime-dom/motion";
 import { boundary, list } from "@keel/runtime-dom/ops";
 import { type KeelError, type Result, attempt, err, ok } from "@keel/schema";
 import type { ServerState } from "@keel/store/internal";
@@ -33,6 +34,7 @@ import { formHandle } from "./formHandle.ts";
 import { guardLoop } from "./guardLoop.ts";
 import { guardNext } from "./guardNext.ts";
 import { matchUrl } from "./matchUrl.ts";
+import { movesPage } from "./movesPage.ts";
 import { mounted } from "./mounted.ts";
 import { needsBare } from "./needsBare.ts";
 import { notFound } from "./notFound.ts";
@@ -150,6 +152,8 @@ export function createRouterWith<T extends RouteTable>(
   let disposed = false;
   let entry: string | null = null;
   let popped: string | null = null;
+  // `navigate`'s `transition`, for the navigation whose token it names.
+  let wish: { readonly t: number; readonly v: boolean | undefined } | null = null;
   let keys = 0;
   let anchor: Node | null = null;
   let resetRoot: (() => void) | null = null;
@@ -190,7 +194,34 @@ export function createRouterWith<T extends RouteTable>(
     return makeView(m, [], { level: at, bare: needsBare(m.route?.chain ?? [], at), error });
   };
 
+  // The page transition's code loads with the first navigation that runs one (k.head Page transitions).
+  let viewCode: Promise<typeof import("./viewTransition.ts")> | null = null;
+  const keyNum = (k: string | null): number => (k === null ? 0 : Number(k.slice(1)));
+  /** A navigation's commit, in a page transition where one runs; no `exit` plays in the page it leaves. */
   const commit = (t: number, next: View, at: Place, mode: Nav): void => {
+    const want = wish?.t === t ? wish.v : undefined;
+    const swap = (): void => noExits(() => swapView(t, next, at, mode));
+    const prev = view.get();
+    const doc = typeof document === "undefined" ? null : document;
+    if (
+      t !== token ||
+      disposed ||
+      mode === "initial" ||
+      mode === "stay" ||
+      prev === null ||
+      !movesPage(doc, prev.chain !== next.chain, want)
+    ) {
+      swap();
+      return;
+    }
+    const back = mode === "pop" && keyNum(popped) < keyNum(entry);
+    viewCode ??= import("./viewTransition.ts");
+    void viewCode.then(
+      (m) => (doc === null ? swap() : m.viewTransition(doc, swap, back)),
+      () => swap(),
+    );
+  };
+  const swapView = (t: number, next: View, at: Place, mode: Nav): void => {
     if (t !== token || disposed) {
       next.scope.dispose();
       return;
@@ -338,10 +369,12 @@ export function createRouterWith<T extends RouteTable>(
   // An `Href` is a type; a value that slipped past it at run time is E1501 and goes nowhere unless it is an `Href` once
   // each `\` reads as `/` (as a URL parser reads it) and any hash is dropped: such a path stays on the origin, and one
   // no page matches (a raw `\`, k.mount-scope) is a document navigation there.
-  const navigate = (to: Href, o?: NavigateOptions): Promise<void> =>
-    typeof to === "string" && isHref(to.replaceAll("\\", "/").replace(/#.*$/s, ""))
-      ? go(to, o?.replace === true ? "replace" : "push", [])
-      : Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
+  const navigate = (to: Href, o?: NavigateOptions): Promise<void> => {
+    if (typeof to !== "string" || !isHref(to.replaceAll("\\", "/").replace(/#.*$/s, "")))
+      return Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
+    wish = { t: token + 1, v: o?.transition };
+    return go(to, o?.replace === true ? "replace" : "push", []);
+  };
   const core: RouterCore = {
     ctx,
     navigate,

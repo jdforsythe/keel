@@ -49,6 +49,8 @@ function viewRules(tokens: Tokens): string[] {
     k === undefined ? [] : [`animation-name:var(${varName("keyframes", k)})`];
   const page = view.page;
   if (page !== undefined) {
+    // The router reads it to know the tokens hold `view.page`.
+    out.push(":root{--k-view-page:1}");
     out.push(`::view-transition-old(root){${[...timing(page), ...named(page.out)].join(";")}}`);
     out.push(`::view-transition-new(root){${[...timing(page), ...named(page.in)].join(";")}}`);
     if (page.back !== undefined) {
