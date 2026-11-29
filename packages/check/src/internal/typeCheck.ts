@@ -38,6 +38,7 @@ import { probeRecorder } from "./probeRecorder.ts";
 import { probesHold } from "./probesHold.ts";
 import { referenceDirectives } from "./referenceDirectives.ts";
 import { resultDiscards } from "./resultDiscards.ts";
+import { storedCarriers } from "./storedCarriers.ts";
 import { tasksOnServer } from "./tasksOnServer.ts";
 import { textNodes } from "./textNodes.ts";
 import { topologyFor } from "./topologyFor.ts";
@@ -369,13 +370,16 @@ function pass(
     for (const at of discarded) push("E1453", at, RESULT_DISCARDED, "k.errors");
     // E1453 for a `Result` whose failure nothing reads, and E1456, in app code and a library's files; a library's
     // diagnostic carries no fix (`check`).
-    if (isAppPath(file.path) || library.has(file.path))
-      for (const at of failuresNotRead(sf, checker)) push("E1453", at, FAILURE_NOT_READ, "k.failures");
-    if (isAppPath(file.path) || library.has(file.path))
-      for (const f of floatingPromises(sf, checker, new Set(discarded), (name) => {
-        const own = byName.get(norm(name));
-        return own !== undefined && (isAppPath(own.path) || library.has(own.path));
-      })) {
+    const judged = isAppPath(file.path) || library.has(file.path);
+    const ownFile = (name: string): boolean => {
+      const own = byName.get(norm(name));
+      return own !== undefined && (isAppPath(own.path) || library.has(own.path));
+    };
+    const stored = judged ? storedCarriers(sf, checker, ownFile) : undefined;
+    if (stored !== undefined)
+      for (const at of failuresNotRead(sf, checker, stored.uses)) push("E1453", at, FAILURE_NOT_READ, "k.failures");
+    if (stored !== undefined)
+      for (const f of floatingPromises(sf, checker, new Set(discarded), ownFile, stored)) {
         const pos = view.original(f.at);
         if (pos < 0) continue;
         const edits = (f.fix ?? []).map((e) => ({
@@ -394,7 +398,7 @@ function pass(
           ...lineCol(file.source, pos),
           message: f.message,
           // A reader that does not read is k.failures Taking a failure; a dropped carrier is a k.floating form.
-          see: f.code === "E1456" && !/does not read/.test(f.message) ? "k.floating" : "k.failures",
+          see: f.see ?? (f.code === "E1456" && !/does not read/.test(f.message) ? "k.floating" : "k.failures"),
           ...(fix === "" ? {} : { fix }),
         });
       }
