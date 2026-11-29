@@ -9,7 +9,7 @@
 | k.errors | `Result` values, throws, catches, the three layers |
 | k.fallbacks | `Boundary`, its fallback and `data.at`, `Handler` |
 | k.failures | each failure read or reported: layers, sinks, reading, E1453 |
-| k.floating | the forms `keel check` reports, E1456 |
+| k.floating | forms `keel check` reports, E1456 |
 | k.stored | places, reads, used functions |
 | k.given | lost types, parameters, containers |
 | k.attempt | `attempt(fn, expect)`, `err`, causes, throwing built-ins, E1457, E1458 |
