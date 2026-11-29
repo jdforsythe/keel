@@ -1,13 +1,16 @@
 // Seed 1337 (no generated input: one fixture, one spawned build). An app pays only for what it uses (k.schemes,
-// k.themes, k.aria Print and Scheme): a one-scheme app with no `themes`, no break prop, no `media`, no `Box scheme`,
-// no `SchemeSelect` or `ThemeSelect` builds to client assets no larger than the figure below, and its bundle holds no
-// part of the token grammar, the colour maths, which run at check and build time only (k.values Stylesheet), or the
-// unused props' code. brandTokens holds motion tokens, so the build also writes the scheme script k.schemes First
-// paint names, which sets `data-k-theme` from its cookie in any app: that script is the clause's, not the bundle's.
+// k.themes, k.aria Print, Scheme and Motion, k.runtime Motion, k.head Page transitions): a one-scheme app with no
+// `themes`, no break prop, no `media`, no `Box scheme`, no `SchemeSelect` or `ThemeSelect`, no motion prop and no `view`
+// token builds to client assets no larger than the figure below, and its bundle holds no part of the token grammar, the
+// colour maths, which run at check and build time only (k.values Stylesheet), the unused props' code, or the motion
+// runtime (enter and exit, `paused`, `share`, the page transition). brandTokens holds a motion token (`motion.fast`), so
+// the build also writes the scheme script k.schemes First paint and k.motion Choice name, which sets `data-k-theme` and
+// `data-k-motion` from their cookies in any app, and the stylesheet holds that token's reduced value: both are the
+// clauses', not the bundle's.
 //
-// FIGURE: the raw bytes of every file in `dist/web/assets` of this fixture as `keel build` builds it: the script
-// 92,883, the stylesheet 3,136 and the scheme script 299. Of the script, 5,595 bytes are the motion runtime that the
-// structural ops and the router carry for every app (k.runtime Motion, k.head): see BYTES.
+// FIGURE: the raw bytes of every file in `dist/web/assets` of this fixture as `keel build` builds it: the script 87,928,
+// the stylesheet 3,136 and the scheme script 299. Of the script, about 260 bytes are the structural ops' hooks for enter
+// and exit (k.runtime Motion), which every `If`, `For` and `Match` carries.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fixedTime } from "@keel/tooling/test-time";
@@ -16,7 +19,7 @@ import { type Tree, cleanup, keel, materialize } from "../conformance/compat-sup
 
 const SLOW = fixedTime(300_000);
 /** The figure for this fixture (see FIGURE above). */
-const BYTES = 96_318;
+const BYTES = 91_363;
 
 const tree: Tree = {
   "package.json": `${JSON.stringify({ name: "fx", private: true, type: "module", version: "1.0.0" })}\n`,
@@ -73,6 +76,10 @@ test(
     const absent = ["safe-area-inset", "cqmin", "revert-layer", "fails TokenSchema", "display-p3", "oklch"];
     // Constants without their leading `0`: a minifier prints `0.04045` as `.04045`.
     absent.push(".03928", ".04045", ".0031308", ".4122214694707629", "breakInside", "k-media-", "data-k-theme");
+    // The motion runtime: enter and exit (k.runtime Motion), `paused` (k.aria Motion), `share` and the page transition
+    // (k.head Page transitions).
+    absent.push("data-k-entering", "data-k-exiting", "data-k-stagger", "getAnimations", "k-paused", "keel.pausable");
+    absent.push("data-k-share", "data-k-page-transition", "startViewTransition");
     for (const text of absent) expect(code.includes(text), text).toBe(false);
   },
   SLOW,

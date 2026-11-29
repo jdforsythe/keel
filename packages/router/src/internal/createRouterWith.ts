@@ -21,6 +21,8 @@ import { PAGE_TRANSITION_ATTR } from "./PAGE_TRANSITION_ATTR.ts";
 import type { Place } from "./Place.ts";
 import type { RouterCore } from "./RouterCore.ts";
 import { STORES_SERVER_ONLY } from "./STORES_SERVER_ONLY.ts";
+import { USES_ENTER_EXIT } from "./USES_ENTER_EXIT.ts";
+import { USES_VIEW } from "./USES_VIEW.ts";
 import type { View } from "./View.ts";
 import { absoluteUrl } from "./absoluteUrl.ts";
 import { afterNavigate } from "./afterNavigate.ts";
@@ -199,8 +201,13 @@ export function createRouterWith<T extends RouteTable>(
   const keyNum = (k: string | null): number => (k === null ? 0 : Number(k.slice(1)));
   /** A navigation's commit, in a page transition where one runs; no `exit` plays in the page it leaves. */
   const commit = (t: number, next: View, at: Place, mode: Nav): void => {
+    const swap = (): void =>
+      USES_ENTER_EXIT ? noExits(() => swapView(t, next, at, mode)) : swapView(t, next, at, mode);
+    if (!USES_VIEW) {
+      swap();
+      return;
+    }
     const want = wish?.t === t ? wish.v : undefined;
-    const swap = (): void => noExits(() => swapView(t, next, at, mode));
     const prev = view.get();
     const doc = typeof document === "undefined" ? null : document;
     if (
@@ -288,7 +295,7 @@ export function createRouterWith<T extends RouteTable>(
       const to = redirectTo(g.redirect ?? "", m.url, m.params, [...visited, m.url]);
       if (!to.ok) return commit(t, failedAt(m, i, to.error), placeOf(m), mode);
       // The redirect is the same navigation: it carries `pageTransition` (k.head Page transitions).
-      if (wish?.t === t) wish = { t: t + 1, v: wish.v };
+      if (USES_VIEW && wish?.t === t) wish = { t: t + 1, v: wish.v };
       return go(to.value, mode === "push" ? "push" : "replace", [...visited, m.url]);
     }
     const results = await runLoaders(
@@ -371,7 +378,7 @@ export function createRouterWith<T extends RouteTable>(
   const navigate = (to: Href, o?: NavigateOptions): Promise<void> => {
     if (typeof to !== "string" || !isHref(to.replaceAll("\\", "/").replace(/#.*$/s, "")))
       return Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
-    wish = { t: token + 1, v: o?.pageTransition };
+    if (USES_VIEW) wish = { t: token + 1, v: o?.pageTransition };
     return go(to, o?.replace === true ? "replace" : "push", []);
   };
   const core: RouterCore = {
@@ -460,8 +467,10 @@ export function createRouterWith<T extends RouteTable>(
             if (u.origin !== new URL(document.baseURI).origin || match(u.pathname).route === null) return;
             e.preventDefault();
             // A `Link`'s `pageTransition` (k.router Links) is the navigation's, as `navigate`'s option is.
-            const pt = a.getAttribute(PAGE_TRANSITION_ATTR);
-            wish = { t: token + 1, v: pt === "true" ? true : pt === "false" ? false : undefined };
+            if (USES_VIEW) {
+              const pt = a.getAttribute(PAGE_TRANSITION_ATTR);
+              wish = { t: token + 1, v: pt === "true" ? true : pt === "false" ? false : undefined };
+            }
             reportRejection(ctx, go(`${u.pathname}${u.search}${u.hash}`, "push", []));
           };
           document.addEventListener("click", onClick);

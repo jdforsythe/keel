@@ -1,6 +1,9 @@
 import { pausable } from "@keel/runtime-dom/internal";
 import { motionOn } from "@keel/runtime-dom/motion";
 import { attr } from "@keel/runtime-dom/ops";
+import { USES_ENTER_EXIT } from "./USES_ENTER_EXIT.ts";
+import { USES_MOTION } from "./USES_MOTION.ts";
+import { USES_VIEW } from "./USES_VIEW.ts";
 import { bound } from "./bound.ts";
 import { classesOf } from "./classesOf.ts";
 import { holdsReadable } from "./holdsReadable.ts";
@@ -18,7 +21,7 @@ const shareOf = (v: unknown): string | null => {
 /** An `enter` or `exit` class turns on the runtime's enter and exit (k.runtime Motion). */
 const MOVES = /(^| )k-(enter|exit)-/;
 const classes = (c: string): string => {
-  if (MOVES.test(c)) motionOn();
+  if (USES_ENTER_EXIT && MOVES.test(c)) motionOn();
   return c;
 };
 
@@ -31,13 +34,15 @@ const classes = (c: string): string => {
 export function applyStyle(el: Element, props: Readonly<Record<string, unknown>>, role?: string): void {
   const lead = role === undefined ? [] : [role];
   // A `paused` that can change is the pause control E1828 asks for (k.motion-rules Checks); the render check reads the mark.
-  if (isReadable(props.paused) || Object.getOwnPropertyDescriptor(props, "paused")?.get !== undefined)
+  if (USES_MOTION && (isReadable(props.paused) || Object.getOwnPropertyDescriptor(props, "paused")?.get !== undefined))
     pausable().add(el);
-  const share = props.share;
-  if (isReadable(share)) attr(el, "data-k-share", () => shareOf(share));
-  else if (share !== undefined) {
-    const v = shareOf(share);
-    if (v !== null) el.setAttribute("data-k-share", v);
+  if (USES_VIEW) {
+    const share = props.share;
+    if (isReadable(share)) attr(el, "data-k-share", () => shareOf(share));
+    else if (share !== undefined) {
+      const v = shareOf(share);
+      if (v !== null) el.setAttribute("data-k-share", v);
+    }
   }
   if (isDynamic(props)) {
     attr(el, "class", () => {

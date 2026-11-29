@@ -1,5 +1,6 @@
 import type { PartState } from "../aria/PartState.ts";
 import { USES_MEDIA } from "./USES_MEDIA.ts";
+import { USES_MOTION } from "./USES_MOTION.ts";
 import { className } from "./className.ts";
 import { isReadable } from "./isReadable.ts";
 import { isRecord } from "./isRecord.ts";
@@ -47,12 +48,14 @@ export function classesOf(props: Readonly<Record<string, unknown>>): string[] {
       const nested = st[s.key];
       if (isRecord(nested) && !isReadable(nested)) collect(nested, s.key, out);
     }
-  for (const kind of motionKinds) {
-    const v = props[kind];
-    if (isRecord(v) && !isReadable(v)) out.push(motionClass(kind, v));
+  if (USES_MOTION) {
+    for (const kind of motionKinds) {
+      const v = props[kind];
+      if (isRecord(v) && !isReadable(v)) out.push(motionClass(kind, v));
+    }
+    const paused = props.paused;
+    if ((isReadable(paused) ? paused.get() : paused) === true) out.push("k-paused");
   }
-  const paused = props.paused;
-  if ((isReadable(paused) ? paused.get() : paused) === true) out.push("k-paused");
   if (USES_MEDIA) {
     const media = props.media;
     if (media === "screen" || media === "print") out.push(`k-media-${media}`);

@@ -1,5 +1,6 @@
 import type { Href } from "@keel/router";
 import { PAGE_TRANSITION_ATTR, isHref } from "@keel/router/internal";
+import { USES_VIEW } from "../internal/USES_VIEW.ts";
 import { appendChildren } from "../internal/appendChildren.ts";
 import { applyIdLang } from "../internal/applyIdLang.ts";
 import { applyStyle } from "../internal/applyStyle.ts";
@@ -30,9 +31,10 @@ export function Link(
     attrOf(el, "href", isGetter(props, "to"), () =>
       typeof props.to === "string" && isHref(props.to) ? props.to : "about:blank",
     );
-    attrOf(el, PAGE_TRANSITION_ATTR, isGetter(props, "pageTransition"), () =>
-      typeof props.pageTransition === "boolean" ? String(props.pageTransition) : null,
-    );
+    if (USES_VIEW)
+      attrOf(el, PAGE_TRANSITION_ATTR, isGetter(props, "pageTransition"), () =>
+        typeof props.pageTransition === "boolean" ? String(props.pageTransition) : null,
+      );
     applyIdLang(el, props);
     applyStyle(el, props, "k-link");
     appendChildren(el, renderChildren(props.children));

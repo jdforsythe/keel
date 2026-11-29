@@ -159,6 +159,8 @@ function entrySource(
     "let schemes = ['light'];",
     "let themes = [];",
     "let moves = false;",
+    "let view = false;",
+    "let baseMotion = false;",
     "const message = (e) => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e));",
     "const coded = (e) => e && typeof e === 'object' && 'code' in e && /^E[0-9]{4}$/.test(String(e.code));",
     // A refusal is a record of its own (k.evaluator Placing); a diagnostic-shaped error keeps its code and its frames
@@ -185,6 +187,9 @@ function entrySource(
       // Tokens the visitor's motion choice changes: a duration, keyframes or a page transition (k.motion Choice, the
       // head script).
       "  moves = tokens.keyframes !== undefined || tokens.view !== undefined || Object.keys(tokens.motion ?? {}).length > 0;",
+      // What the build's `USES_*` flags read of the tokens (k.compiler Build): a `view` token, a `base` set's motion prop.
+      "  view = tokens.view !== null && typeof tokens.view === 'object' && (tokens.view.page !== undefined || tokens.view.share !== undefined);",
+      "  baseMotion = Object.values(tokens.base ?? {}).some((b) => b !== null && typeof b === 'object' && (b.transition !== undefined || b.animate !== undefined));",
       "  try { css = compileStyles({ tokens, usages }).css; }",
       "  catch { try { css = compileStyles({ tokens, usages: usages.filter(fits) }).css; } catch (e) { report(e); } }",
       "}",
@@ -233,7 +238,7 @@ function entrySource(
     );
   lines.push(
     `const routes = Object.assign({}, ${routesFiles.map(([f, c]) => `await manifest(${q(f)}, () => import(${spec(f)}), ${c === undefined ? "undefined, undefined" : `${q(c)}, () => import(${spec(c)})`})`).join(", ")});`,
-    `export default JSON.stringify({ css, looks, schemes, themes, moves, problems, internal: [...new Set(internal)], routes${surface === undefined ? "" : ", surface"} });`,
+    `export default JSON.stringify({ css, looks, schemes, themes, moves, view, baseMotion, problems, internal: [...new Set(internal)], routes${surface === undefined ? "" : ", surface"} });`,
   );
   return lines.join("\n");
 }
@@ -267,6 +272,10 @@ export async function evaluateProject(input: {
   themes: readonly string[];
   /** `true` when the tokens hold a `motion`, `keyframes` or `view` token; absent otherwise. */
   moves?: boolean;
+  /** `true` when the tokens hold `view.page` or `view.share`; absent otherwise. */
+  view?: boolean;
+  /** `true` when a `base` set of the tokens writes `transition` or `animate`; absent otherwise. */
+  baseMotion?: boolean;
   routes: Record<string, RouteEntry>;
   problems: string[];
   /** The absolute path of every file the bundle loaded (esbuild's inputs), sorted; none when nothing was bundled. */
@@ -484,6 +493,8 @@ export async function evaluateProject(input: {
     schemes,
     themes,
     ...(json.moves === true ? { moves: true } : {}),
+    ...(json.view === true ? { view: true } : {}),
+    ...(json.baseMotion === true ? { baseMotion: true } : {}),
     routes,
     problems,
     inputs,
