@@ -68,4 +68,19 @@ describe("the page transition's length", () => {
     );
     expect(messageOf(view("1.5s"))).toContain("view.page.duration");
   });
+  it("is judged under every theme too", () => {
+    expect(messageOf({ ...view("300ms"), themes: { calm: { motion: { base: "5s" } } } })).toBe(
+      "themes.calm.motion.base: is over 1000ms, and the page takes no pointer input for it: view.page's duration under this theme",
+    );
+    expect(
+      messageOf({ ...view("300ms"), themes: { calm: { motion: { base: { full: "800ms", reduced: "0ms" } } } } }),
+    ).toBe("");
+    expect(
+      messageOf({
+        ...view("300ms"),
+        motion: { base: "300ms", other: "5s" },
+        themes: { calm: { motion: { other: "5s" } } },
+      }),
+    ).toBe("");
+  });
 });

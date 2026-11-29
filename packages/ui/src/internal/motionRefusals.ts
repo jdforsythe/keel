@@ -1,3 +1,4 @@
+import type { MotionValue } from "../types/MotionValue.ts";
 import type { TokenRefusal } from "../types/TokenRefusal.ts";
 import type { Tokens } from "../types/Tokens.ts";
 import { isRecord } from "./isRecord.ts";
@@ -83,7 +84,7 @@ const PAGE_MS = 1000;
 
 /**
  * The refusals of the `view` tokens (k.motion Groups): each name a token of its group the tokens hold, and the page
- * transition's duration at most `PAGE_MS`.
+ * transition's duration at most `PAGE_MS` at the base values and under any theme.
  */
 function viewRefusals(tokens: Tokens): TokenRefusal[] {
   const view = tokens.view;
@@ -98,14 +99,17 @@ function viewRefusals(tokens: Tokens): TokenRefusal[] {
   };
   if (view.page !== undefined) {
     timing(["view", "page"], view.page);
-    const d = tokens.motion?.[view.page.duration];
-    const m = /^([0-9.]+)(m?s)$/.exec(typeof d === "string" ? d : (d?.full ?? ""));
-    const ms = m === null ? 0 : Number(m[1]) * (m[2] === "s" ? 1000 : 1);
-    if (ms > PAGE_MS)
-      out.push({
-        path: ["view", "page", "duration"],
-        what: `is over ${PAGE_MS}ms, and the page takes no pointer input for it`,
-      });
+    const name = view.page.duration;
+    // At the base values and under each theme that gives the duration its own value, as E1828 and E1829 judge.
+    const over = (d: MotionValue | undefined): boolean => {
+      const m = /^([0-9.]+)(m?s)$/.exec(typeof d === "string" ? d : (d?.full ?? ""));
+      return (m === null ? 0 : Number(m[1]) * (m[2] === "s" ? 1000 : 1)) > PAGE_MS;
+    };
+    const what = `is over ${PAGE_MS}ms, and the page takes no pointer input for it`;
+    if (over(tokens.motion?.[name])) out.push({ path: ["view", "page", "duration"], what });
+    for (const [theme, t] of Object.entries(tokens.themes ?? {}))
+      if (t.motion !== undefined && Object.hasOwn(t.motion, name) && over(t.motion[name]))
+        out.push({ path: ["themes", theme, "motion", name], what: `${what}: view.page's duration under this theme` });
     need(["view", "page", "out"], "keyframes", view.page.out);
     need(["view", "page", "in"], "keyframes", view.page.in);
     need(["view", "page", "back", "out"], "keyframes", view.page.back?.out);
