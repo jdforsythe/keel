@@ -39,7 +39,8 @@ const failed = (d: OutDiag): Out[] => [d, { kind: "summary", name: "create", ok:
  * and print in docs/OUTPUT.md's format (compact when standard output is no terminal, `KEEL_AGENT=1` or `CI` is set).
  * It reads no standard input and starts no process. Exit 0 written (or planned, `--dry-run`), 1 refused, 2 E1052, 130
  * or 143 when `p.interrupted` or `p.stopped` reports SIGINT or SIGTERM during the writes (E1367). Right after its claim of
- * `.keel-create` the run judges the folder again as it did at the start, on a new listing without its own marker: a
+ * `.keel-create` the run judges the folder again as it did at the start, on a new listing without its own marker (nor
+ * the `._.keel-create` macOS keeps beside it on FAT): a
  * refusal there (another run wrote the folder and finished) is that judgement's code, E1360, or E1361 with `--existing`.
  * `seams` stand in for the file system's case (`caseless`) and its `link`, and observe each write (`written`), so tests
  * reach both cases, a signal mid-write and a run that finishes before the claim on any machine.
@@ -100,7 +101,9 @@ export async function run(
       written: seams.written,
       link: seams.link,
       judge: () => {
-        const again = createPlan({ ...input, listing: listFolder(disk.abs).filter((p) => p !== MARKER) });
+        // Its own marker aside, and the `._` file macOS keeps beside it on a volume without extended attributes (FAT).
+        const own = new Set([MARKER, `._${MARKER}`]);
+        const again = createPlan({ ...input, listing: listFolder(disk.abs).filter((p) => !own.has(p)) });
         return again.ok ? undefined : again.error.data;
       },
     });
