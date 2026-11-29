@@ -29,7 +29,7 @@ const GRACE_S = 120;
  * watchdog only ends a runner Stryker has lost.
  */
 const WATCHDOG_GRACE_MS = 10 * 60000;
-/** Milliseconds with no mutant finished before a run is stalled (E0011); `KEEL_MUTATE_STALL_MS` shortens it for tests. */
+/** Milliseconds with no mutant finished, after the dry run, before a run is stalled (E0011); `KEEL_MUTATE_STALL_MS` shortens it for tests. */
 const stallMs = () => Number(process.env.KEEL_MUTATE_STALL_MS) || 10 * 60000;
 /** Milliseconds between the runner's looks at its run (stop requests, stall); `KEEL_MUTATE_POLL_MS` shortens it for tests. */
 const pollMs = () => Number(process.env.KEEL_MUTATE_POLL_MS) || 5000;
@@ -63,12 +63,14 @@ export function statusLine(pkg, p, now) {
 }
 
 /**
- * The stall clock: `state` is `{ tested, since }`, `p` the run's progress file (undefined before its first write).
- * Returns the next state and whether the run has gone `limitMs` without a finished mutant. Before the first
- * progress the clock runs from `state.since`, so a hung dry run is cut off too.
+ * The stall clock: `state` is `{ tested, since }`, `p` the run's progress file (undefined before its first write, which
+ * the reporter makes once the dry run has ended and the mutants are planned). Returns the next state and whether the
+ * run has gone `limitMs` without a finished mutant since its dry run ended. The clock starts at the first progress: the
+ * dry run is bounded by Stryker's own `dryRunTimeoutMinutes`, and the whole run by its budget.
  */
 export function stallCheck(state, p, now, limitMs) {
-  const tested = p?.tested ?? -1;
+  if (p === undefined) return { state: { tested: -1, since: now }, stalled: false };
+  const tested = p.tested ?? -1;
   const next = tested === state.tested ? state : { tested, since: now };
   return { state: next, stalled: now - next.since >= limitMs };
 }
