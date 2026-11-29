@@ -1,11 +1,22 @@
-// k.create-folder Folder: `.keel-create` exists whole or not at all. Its text is written to
-// `.keel-create.part`, which then gets the marker's name as a second link (refused where a marker exists) and is
-// unlinked; a `.keel-create.part` with no marker is removed by the next run. Law, checked at every boundary between two
+// k.create-folder Folder: `.keel-create` exists whole or not at all. Its text is written to the run's own
+// `.keel-create.<token>.part`, which then gets the marker's name as a second link (refused where a marker exists) and is
+// unlinked; every part file is removed by the next run. Law, checked at every boundary between two
 // calls into the file system, in a new folder and an existing one: a SIGKILL there leaves the folder in one of three states (nothing of the run, the `.part` alone, a whole marker
 // listing every entry the run made), and from each, the spec's way back (none, none, the sweep) then a second run
 // writes the project and leaves no `.part`.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  rmdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MARKER, MARKER_PART } from "@keel/scaffold/create";
@@ -19,6 +30,10 @@ import { writePlan } from "../src/writePlan.ts";
 const BIN = fileURLToPath(new URL("../src/bin.ts", import.meta.url));
 const CHILD = fileURLToPath(new URL("./killAt.ts", import.meta.url));
 const ENV = { PATH: process.env.PATH ?? "", npm_config_user_agent: "pnpm/9.12.0 node/v24.0.0" };
+/** Whether `name` is a part file's name, `.keel-create.<token>.part`. */
+const isPart = (name: string): boolean => MARKER_PART.test(name);
+/** A part name another run (or a killed one) could have left. */
+const OTHER = ".keel-create.00000000000000ff.part";
 const FILES: readonly (readonly [string, string])[] = [
   ["a/b/c.txt", "c\n"],
   ["a/d.txt", "d\n"],
@@ -86,7 +101,6 @@ describe("writePlan's marker is whole or absent", () => {
     expect(r.status, r.stdout + r.stderr).toBe(1);
     expect(r.stdout + r.stderr).toContain("E1365");
     expect(existsSync(join(cwd, "shop", MARKER))).toBe(false);
-    expect(existsSync(join(cwd, "shop", MARKER_PART))).toBe(false);
     expect(existsSync(join(cwd, "shop"))).toBe(false);
   });
 
@@ -99,13 +113,14 @@ describe("writePlan's marker is whole or absent", () => {
     expect(tree(shop)).toEqual(before);
   });
 
-  it("removes a `.keel-create.part` it finds with no marker, writes the plan and leaves neither", async () => {
+  it("removes every part file it finds with no marker, whoever made it, writes the plan and leaves none", async () => {
     const shop = prepare(true);
-    writeFileSync(join(shop, MARKER_PART), "a/");
+    writeFileSync(join(shop, OTHER), "a/");
+    writeFileSync(join(shop, ".keel-create.0123456789abcdef.part"), "");
     const r = await writePlan(shop, new Map(FILES));
     expect(r).toEqual({ ok: true });
     const after = tree(shop);
-    expect(after.has(MARKER_PART)).toBe(false);
+    expect([...after.keys()].filter(isPart)).toEqual([]);
     expect(after.has(MARKER)).toBe(false);
     for (const [p, text] of FILES) expect(after.get(p)).toBe(text);
   });
@@ -141,15 +156,15 @@ describe("writePlan's marker is whole or absent", () => {
                 expect(made, where).toEqual([MARKER]);
               } else {
                 seen.add("marker");
-                expect(listed[0], where).toBe(MARKER_PART);
+                expect(isPart(listed[0] ?? ""), where).toBe(true);
                 for (const [p] of FILES) expect(listed, where).toContain(p);
                 for (const p of made) if (p !== MARKER) expect(listed, where).toContain(p);
               }
               sweep(shop);
               expect(tree(shop), where).toEqual(before);
-            } else if (made.includes(MARKER_PART)) {
+            } else if (made.some(isPart)) {
               seen.add("part");
-              expect(made, where).toEqual([MARKER_PART]);
+              expect(made, where).toHaveLength(1);
             } else {
               seen.add("nothing");
               expect(made, where).toEqual([]);
@@ -157,7 +172,10 @@ describe("writePlan's marker is whole or absent", () => {
             const again = await writePlan(shop, new Map(FILES));
             expect(again, where).toEqual({ ok: true });
             const after = tree(shop);
-            expect(after.has(MARKER_PART) || after.has(MARKER), where).toBe(false);
+            expect(
+              [...after.keys()].filter((p) => isPart(p) || p === MARKER),
+              where,
+            ).toEqual([]);
             for (const [p, text] of FILES) expect(after.get(p), where).toBe(text);
           }
         expect([...seen].sort()).toEqual(
@@ -178,10 +196,10 @@ describe("writePlan's marker is whole or absent", () => {
       });
       expect(r).toEqual({ ok: true });
       const [first] = markers;
-      expect(first?.split("\n")[0]).toBe(MARKER_PART);
+      expect(isPart(first?.split("\n")[0] ?? "")).toBe(true);
       for (const [p] of FILES) expect(first?.split("\n")).toContain(p);
       const after = tree(shop);
-      expect(after.has(MARKER_PART) || after.has(MARKER)).toBe(false);
+      expect([...after.keys()].filter((p) => isPart(p) || p === MARKER)).toEqual([]);
       for (const [p, text] of FILES) expect(after.get(p)).toBe(text);
       for (const [p, text] of before) expect(after.get(p)).toBe(text);
     });
@@ -193,42 +211,104 @@ describe("writePlan's marker is whole or absent", () => {
     expect(tree(shop)).toEqual(before);
   });
 
-  it("with --existing, removes a user's own `.keel-create.part` (the name is the tool's) and writes the project", async () => {
+  it("with --existing, removes a user's own file of a part name (the names are the tool's) and writes the project", async () => {
     const cwd = tempDir("keel-whole-");
     writeFileSync(join(cwd, "notes.txt"), "keep\n");
-    writeFileSync(join(cwd, MARKER_PART), "my own notes\n");
+    writeFileSync(join(cwd, OTHER), "my own notes\n");
     const r = await run(proc(cwd, [".", "--name", "shop", "--existing", "--format=json"]));
     expect(r.code, r.stdout).toBe(0);
-    expect(existsSync(join(cwd, MARKER_PART))).toBe(false);
+    expect(readdirSync(cwd).filter(isPart)).toEqual([]);
     expect(readFileSync(join(cwd, "notes.txt"), "utf8")).toBe("keep\n");
   });
 
-  it("refuses a `.keel-create.part` that is a folder before any write: E1360, and with --existing E1361 naming it", async () => {
+  it("refuses a part name that is a folder before any write: E1360, and with --existing E1361 naming it", async () => {
     for (const existing of [false, true]) {
       const cwd = tempDir("keel-whole-");
-      mkdirSync(join(cwd, MARKER_PART));
-      writeFileSync(join(cwd, MARKER_PART, "x.txt"), "x\n");
+      mkdirSync(join(cwd, OTHER));
+      writeFileSync(join(cwd, OTHER, "x.txt"), "x\n");
       const before = tree(cwd);
       const r = await run(proc(cwd, [".", "--name", "shop", ...(existing ? ["--existing"] : []), "--format=json"]));
       expect(r.code, r.stdout).toBe(1);
       expect(r.stdout).toContain(existing ? "E1361" : "E1360");
-      expect(r.stdout).toContain(`${MARKER_PART}/`);
+      expect(r.stdout).toContain(`${OTHER}/`);
       expect(tree(cwd)).toEqual(before);
     }
   });
 
-  it("an undo after a signal removes the marker it made and leaves a `.keel-create.part` another run made", async () => {
+  it("refuses a part name that is a symbolic link, to a file or to nothing, before any write: E1360, and with --existing E1361 naming it", async () => {
+    for (const existing of [false, true])
+      for (const to of ["target.txt", "missing.txt"]) {
+        const base = tempDir("keel-whole-");
+        const cwd = join(base, "shop");
+        mkdirSync(cwd);
+        if (existing) writeFileSync(join(cwd, "notes.txt"), "keep\n");
+        writeFileSync(join(base, "target.txt"), "outside the folder\n");
+        symlinkSync(join(base, to), join(cwd, OTHER));
+        const before = readdirSync(cwd).sort();
+        const r = await run(proc(cwd, [".", "--name", "shop", ...(existing ? ["--existing"] : []), "--format=json"]));
+        const where = `existing ${existing}, a link to ${to}`;
+        expect(r.code, `${where}: ${r.stdout}`).toBe(1);
+        expect(r.stdout, where).toContain(existing ? "E1361" : "E1360");
+        expect(r.stdout, where).toContain(OTHER);
+        expect(r.stdout, where).not.toContain("E1357");
+        expect(readdirSync(cwd).sort(), where).toEqual(before);
+        expect(readFileSync(join(base, "target.txt"), "utf8"), where).toBe("outside the folder\n");
+      }
+  });
+
+  it("another run's marker mid-claim (a `.keel-create` with a second link, its part) met at the judgement is E1365 at the marker, not E1357; its marker is kept", async () => {
+    const shop = prepare(true);
+    writeFileSync(join(shop, OTHER), "another run's listing\n");
+    linkSync(join(shop, OTHER), join(shop, MARKER));
+    const r = await writePlan(shop, new Map(FILES));
+    expect(r).toEqual({ failed: MARKER, reason: "EEXIST" });
+    expect(readFileSync(join(shop, MARKER), "utf8")).toBe("another run's listing\n");
+    // The sweep removed the other's part, a second name of its marker; this run left nothing of its own.
+    expect(readdirSync(shop).sort()).toEqual([MARKER, "notes.txt", "public"]);
+  });
+
+  it("`.keel-create.part` is no name of the tool's: E1360 without --existing, and with it left as it is", async () => {
+    const cwd = tempDir("keel-whole-");
+    writeFileSync(join(cwd, ".keel-create.part"), "mine\n");
+    const r = await run(proc(cwd, [".", "--name", "shop", "--format=json"]));
+    expect(r.code, r.stdout).toBe(1);
+    expect(r.stdout).toContain("E1360");
+    const e = await run(proc(cwd, [".", "--name", "shop", "--existing", "--format=json"]));
+    expect(e.code, e.stdout).toBe(0);
+    expect(readFileSync(join(cwd, ".keel-create.part"), "utf8")).toBe("mine\n");
+  });
+
+  it("the marker's first line is the run's own part name, `.keel-create.<token>.part`, its token drawn per run", async () => {
+    const firsts: string[] = [];
+    for (const seams of [{}, {}, { token: () => "00000000000000aa" }]) {
+      const shop = prepare(false);
+      let first = "";
+      const r = await writePlan(shop, new Map(FILES), {
+        ...seams,
+        written: () => {
+          if (first === "") first = readFileSync(join(shop, MARKER), "utf8").split("\n")[0] ?? "";
+        },
+      });
+      expect(r).toEqual({ ok: true });
+      expect(first).toMatch(/^\.keel-create\.[0-9a-f]{16}\.part$/);
+      firsts.push(first);
+    }
+    expect(firsts[0]).not.toBe(firsts[1]);
+    expect(firsts[2]).toBe(".keel-create.00000000000000aa.part");
+  });
+
+  it("an undo after a signal removes the marker it made and leaves a part file another run made", async () => {
     const shop = prepare(true);
     let signal: "SIGTERM" | undefined;
     const r = await writePlan(shop, new Map(FILES), {
       written: () => {
-        writeFileSync(join(shop, MARKER_PART), "another run\n");
+        writeFileSync(join(shop, OTHER), "another run\n");
         signal = "SIGTERM";
       },
       stopped: () => signal,
     });
     expect(r).toEqual({ stopped: "SIGTERM" });
     expect(existsSync(join(shop, MARKER))).toBe(false);
-    expect(readFileSync(join(shop, MARKER_PART), "utf8")).toBe("another run\n");
+    expect(readFileSync(join(shop, OTHER), "utf8")).toBe("another run\n");
   });
 });

@@ -20,7 +20,8 @@ import { suggestName } from "./suggestName.ts";
 const SEE = "k.create";
 const AT = { line: 1, col: 1 };
 /** Entries a folder may hold and still be empty (k.create-folder Folder). */
-const QUIET = new Set([".git", ".DS_Store", "Thumbs.db", MARKER_PART]);
+const QUIET = new Set([".git", ".DS_Store", "Thumbs.db"]);
+const quiet = (name: string): boolean => QUIET.has(name) || MARKER_PART.test(name);
 const NAME = /^[a-z][a-z0-9-]*$/;
 const refuse = (
   code: string,
@@ -86,10 +87,10 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
     return refuse(
       "E1366",
       at(MARKER),
-      "a stopped create-app run left this; remove what it lists, in order, then it; or the folder",
+      "a create-app run's, stopped or running; once none runs, remove what it lists, then it",
     );
-  // `.keel-create.part` is quiet only as a file: a run removes the file it finds there, and a folder is no file.
-  const partFolder = listing.find((p) => p === `${MARKER_PART}/`);
+  // A part name is quiet only as a file: a run removes the file it finds there, and a folder is no file.
+  const partFolder = listing.find((p) => p.endsWith("/") && MARKER_PART.test(p.slice(0, -1)));
   if (partFolder !== undefined && input.existing === true)
     return refuse(
       "E1361",
@@ -98,7 +99,7 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
       "k.create-folder",
     );
   if (input.existing !== true) {
-    const busy = listing.find((p) => p === `${MARKER_PART}/` || !QUIET.has(p.split("/")[0] ?? ""));
+    const busy = listing.find((p) => p === partFolder || !quiet(p.split("/")[0] ?? ""));
     if (busy !== undefined)
       return refuse("E1360", at(busy), `${cut(folder)}/ holds ${cut(busy)}; name a new folder, or add --existing`);
   }

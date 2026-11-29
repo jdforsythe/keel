@@ -1,49 +1,49 @@
-import { closeSync, fstatSync, linkSync, lstatSync, openSync, rmSync, writeFileSync } from "node:fs";
-import type { Stats } from "node:fs";
+import { closeSync, linkSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { MARKER, MARKER_PART } from "@keel/scaffold/create";
 
 /** The file-system call a run of `markerSteps` makes next; a test drives two runs' steps in any order. */
-type MarkerStep = "remove" | "create" | "write" | "link" | "compare" | "own" | "unlink" | "marker" | "fill";
+type MarkerStep = "list" | "sweep" | "create" | "write" | "link" | "unlink" | "drop" | "marker" | "fill";
 
 /** Link errors of a volume without hard links (FAT, exFAT, some network shares): the marker is written in place. */
 const NO_LINKS = new Set(["ENOTSUP", "EPERM", "EXDEV", "EOPNOTSUPP"]);
 const codeOf = (e: unknown): string =>
   e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : "an error";
-const same = (a: Stats | undefined, b: Stats): boolean => a !== undefined && a.ino === b.ino && a.dev === b.dev;
-/** A refusal: another run holds the marker's name (E1365, k.create-folder Folder). */
-const taken = (): Error => Object.assign(new Error("another run holds .keel-create"), { code: "EEXIST" });
 
 /**
- * Makes `marker` whole from `part` (k.create-folder Folder), yielding the name of each file-system call before it is
- * made; driven to its end it returns, or throws the error that refuses the run. It removes any `part`, creates its own
- * (`wx`) and keeps it open, writes `text`, and gives it the name `marker` as a second link. The run owns the marker
- * only when the marker is its own file (same inode and device as the descriptor), whether the link succeeded or failed
- * with EEXIST because another run linked this run's file; another file there refuses the run (EEXIST). Then it removes
- * `part` if that name still holds its own file. Where the volume has no hard links (`NO_LINKS`), it removes its own
- * `part` and creates `marker` with `wx` in place, then writes it. `made` is given `marker` once the run owns it; `part`
- * is never put there, so an undo removes no `part` another run made. `link` stands in for `linkSync` (a test seam).
+ * Makes `.keel-create` (`MARKER`) in folder `dir` whole from this run's own part file `.keel-create.<token>.part`
+ * (k.create-folder Folder), yielding the name of each file-system call before it is made; driven to its end it returns,
+ * or throws the error that refuses the run. It lists `dir` and removes every part file it found (`MARKER_PART`, whoever
+ * made it), creates its own (`wx`), writes `text` to it, and gives it the name `MARKER` as a second link: the link is
+ * the claim, refused (EEXIST) where a marker exists, and the run owns the marker exactly when its link succeeds. It then
+ * removes its own part name. A link that fails otherwise refuses the run (ENOENT: another run's sweep removed its part
+ * first), and a refused run removes its own part, so it leaves nothing. Where the volume has no hard links (`NO_LINKS`),
+ * it removes its own part and creates `MARKER` with `wx` in place, then writes it. `made` is given the marker once the
+ * run owns it; no part name is put there. `link` stands in for `linkSync` (a test seam).
  */
 export function* markerSteps(
-  part: string,
-  marker: string,
+  dir: string,
+  token: string,
   text: string,
   made: string[],
   link: (from: string, to: string) => void = linkSync,
 ): Generator<MarkerStep, void, void> {
-  yield "remove";
-  rmSync(part, { force: true });
+  const marker = join(dir, MARKER);
+  const part = join(dir, `.keel-create.${token}.part`);
+  yield "list";
+  for (const name of readdirSync(dir).filter((n) => MARKER_PART.test(n))) {
+    yield "sweep";
+    // gone already when its own run removed it in between: what is wanted
+    rmSync(join(dir, name), { force: true });
+  }
   yield "create";
   const fd = openSync(part, "wx");
-  // Read at each check, not once: FAT numbers a file by its first cluster, so an empty file's number changes when written.
-  const mine = (): Stats => fstatSync(fd);
   let kept = true;
-  /** Removes `part` when it still names this run's file; another run's `part` is left. */
-  function* drop(): Generator<MarkerStep, void, void> {
+  /** Removes this run's own part name; no other run makes that name, so nothing else is removed. */
+  function* drop(step: MarkerStep): Generator<MarkerStep, void, void> {
     if (!kept) return;
     kept = false;
-    yield "own";
-    if (!same(lstatSync(part, { throwIfNoEntry: false }), mine())) return;
-    yield "unlink";
-    // gone already when another run removed it in between: what is wanted
+    yield step;
     rmSync(part, { force: true });
   }
   try {
@@ -53,27 +53,23 @@ export function* markerSteps(
     try {
       link(part, marker);
     } catch (e) {
-      if (NO_LINKS.has(codeOf(e))) {
-        yield* drop();
-        yield "marker";
-        const m = openSync(marker, "wx");
-        made.push(marker);
-        try {
-          yield "fill";
-          writeFileSync(m, text);
-        } finally {
-          closeSync(m);
-        }
-        return;
+      if (!NO_LINKS.has(codeOf(e))) throw e;
+      yield* drop("drop");
+      yield "marker";
+      const m = openSync(marker, "wx");
+      made.push(marker);
+      try {
+        yield "fill";
+        writeFileSync(m, text);
+      } finally {
+        closeSync(m);
       }
-      if (codeOf(e) !== "EEXIST") throw e;
+      return;
     }
-    yield "compare";
-    if (!same(lstatSync(marker, { throwIfNoEntry: false }), mine())) throw taken();
     made.push(marker);
-    yield* drop();
+    yield* drop("unlink");
   } catch (e) {
-    yield* drop();
+    yield* drop("drop");
     throw e;
   } finally {
     closeSync(fd);

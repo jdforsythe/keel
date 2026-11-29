@@ -1,4 +1,4 @@
-// Seed 1337. k.create-folder Folder: `.keel-create` lists `.keel-create.part`, then every file, then every folder the run makes inside the
+// Seed 1337. k.create-folder Folder: `.keel-create` lists the run's own `.keel-create.<token>.part`, then every file, then every folder the run makes inside the
 // folder, `/`-ended, deepest first; removing what it lists, in order, then it, leaves the folder as it was (property:
 // the marker read at any write of a plan, followed from there, restores the folder that existed before the run).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ const copy = (from: string, to: string): void => {
 };
 
 describe("writePlan's marker", () => {
-  it("lists `.keel-create.part`, the files, then the folders the run makes, deepest first, and not a folder that was there", async () => {
+  it("lists its own part name, the files, then the folders the run makes, deepest first, and not a folder that was there", async () => {
     const root = tempDir("keel-marker-");
     const files = new Map([
       ["a/b/c.txt", "c"],
@@ -48,21 +48,23 @@ describe("writePlan's marker", () => {
     mkdirSync(join(root, "shop", "k"), { recursive: true });
     let listing = "";
     const r = await writePlan(join(root, "shop"), files, {
+      token: () => "0123456789abcdef",
       written: () => {
         if (listing === "") listing = readFileSync(join(root, "shop", MARKER), "utf8");
       },
     });
     expect(r).toEqual({ ok: true });
-    expect(listing).toBe(".keel-create.part\na/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n");
+    expect(listing).toBe(".keel-create.0123456789abcdef.part\na/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n");
   });
 
-  it("followed from the write it was read at, restores the folder as it was before the run", async () => {
+  it("followed from the write it was read at, with or without the run's part beside it, restores the folder as it was before the run", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.uniqueArray(fc.stringMatching(/^[a-c](\/[a-c]){0,2}\.t$/), { minLength: 1, maxLength: 8 }),
         fc.boolean(),
         fc.nat(),
-        async (paths, existing, at) => {
+        fc.boolean(),
+        async (paths, existing, at, withPart) => {
           const root = tempDir("keel-marker-");
           const shop = join(root, "shop");
           if (existing) {
@@ -80,7 +82,10 @@ describe("writePlan's marker", () => {
             },
           });
           if (!existsSync(frozen)) return;
-          follow(frozen, readFileSync(join(frozen, MARKER), "utf8"));
+          const listing = readFileSync(join(frozen, MARKER), "utf8");
+          // A kill between the link and the unlink also leaves the run's part beside the marker: the listing names it.
+          if (withPart) writeFileSync(join(frozen, listing.split("\n")[0] ?? ""), listing);
+          follow(frozen, listing);
           rmSync(join(frozen, MARKER));
           expect(walk(frozen)).toEqual(before);
         },

@@ -99,6 +99,17 @@ export async function run(
         failed(diag("E1357", "a symlink leads this write out of the folder; nothing written", at(wrote.linked))),
         1,
       );
+    if ("notFile" in wrote)
+      return print(
+        failed(
+          diag(
+            flags.existing ? "E1361" : "E1360",
+            `${wrote.notFile} is no file; move it aside, or use a new folder`,
+            at(wrote.notFile),
+          ),
+        ),
+        1,
+      );
     if ("failed" in wrote)
       return print(
         failed(

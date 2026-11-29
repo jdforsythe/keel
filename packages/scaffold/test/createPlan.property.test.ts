@@ -210,10 +210,16 @@ describe("createPlan: Node, folder and workspace", () => {
     expect(plan({ listing: ["notes.txt"] }).text).toContain("E1360");
     expect(plan({ listing: [".git/", ".git/HEAD", ".DS_Store"] }).ok).toBe(true);
     expect(plan({ existing: true, listing: ["modules"] }).text).toContain("E1361");
-    // A `.keel-create.part` with no `.keel-create` is a run killed before its marker: the folder is still empty.
-    expect(plan({ listing: [".keel-create.part"] }).ok).toBe(true);
-    expect(plan({ existing: true, listing: [".keel-create.part"] }).ok).toBe(true);
-    expect(plan({ listing: [".keel-create.part", ".keel-create"] }).text).toContain("E1366");
+    // A part file with no `.keel-create` is a run killed before its marker: the folder is still empty.
+    const part = ".keel-create.0123456789abcdef.part";
+    expect(plan({ listing: [part, ".keel-create.fedcba9876543210.part"] }).ok).toBe(true);
+    expect(plan({ existing: true, listing: [part] }).ok).toBe(true);
+    expect(plan({ listing: [part, ".keel-create"] }).text).toContain("E1366");
+    // Only the token's form is the tool's; a part name that is a folder is no file.
+    for (const other of [".keel-create.part", ".keel-create.0123456789ABCDEF.part", ".keel-create.abc.part"])
+      expect(plan({ listing: [other] }).text, other).toContain("E1360");
+    expect(plan({ listing: [`${part}/`] }).text).toContain("E1360");
+    expect(plan({ existing: true, listing: [`${part}/`] }).text).toContain("E1361");
   });
 
   it("a workspace member drops turbo, CI, packageManager and .yarnrc.yml; out of the globs is W1364; another @keel/cli is E1363", () => {
