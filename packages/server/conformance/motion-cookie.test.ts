@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.ctx, clause "A `createApp` document request with `Cookie: keel-motion=reduce` answers `<html` carrying `data-k-motion=\"reduce\"`; with `keel-motion=full`, or none, without it."
+// Spec: k.motion, clause "A `createApp` document request with `Cookie: keel-motion=reduce` answers `<html` carrying `data-k-motion=\"reduce\"`; with `keel-motion=full`, or none, without it."
 // Seed: 1337 (property over cookie values other than `reduce`).
 // Assumed: the app is built as scheme-cookie.test.ts builds one (a one-route contract, `createApp` in `dev` mode over a sim ctx); the artifacts folder holds no `schemes.json`, so the attribute is the motion cookie's alone.
 import { mkdtempSync, rmSync } from "node:fs";

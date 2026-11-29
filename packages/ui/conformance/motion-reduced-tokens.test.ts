@@ -1,4 +1,4 @@
-// Spec: k.ui, clause "Under `prefers-reduced-motion: reduce` every motion token given as one value resolves to `0ms`, and one given as `{ full, reduced }` to its `reduced`."
+// Spec: k.motion, clause "Under `prefers-reduced-motion: reduce` every motion token given as one value resolves to `0ms`, and one given as `{ full, reduced }` to its `reduced`."
 // Seed: 1337 (property over motion tokens, single and pair).
 // Assumed (as the neighbouring reduced-motion case): a motion token is the custom property `--k-motion-<name>`, and the reduced block is `@media (prefers-reduced-motion: reduce)`.
 import fc from "fast-check";

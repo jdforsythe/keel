@@ -1,0 +1,56 @@
+// Spec: k.motion, clause "`view` | `{ page?, share? }`: `page` is `{ duration, ease, out?, in?, back? }`, `back` is `{ out, in }`, `share` is `{ duration, ease }`; `duration` names a `motion` token (`page`'s at most 1000 ms, as the page takes no pointer input for its length), `ease` an `ease` token, `out` and `in` `keyframes`."
+// Seed: 1337 (property over the page duration in ms).
+// A refusal's rule and path are read from `error.data.issues`; "a format error" is read as rule `format` at a path that begins `view.page` (the spec fixes the rule and the group, not the remainder of the path).
+import fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { SEED, accepted, issuesOf, withBrand } from "./motion-support.ts";
+
+const KF = {
+  opacity: { 0: "0", 1: "1" },
+  keyframes: { fade: { from: { opacity: "0" } }, rise: { from: { opacity: "0" }, to: { opacity: "1" } } },
+  ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+};
+const tokens = (motion: Record<string, unknown>, view: unknown) => withBrand({ ...KF, motion, view });
+const refusedUnderPage = (t: unknown): boolean =>
+  (issuesOf(t) ?? []).some((i) => i.rule === "format" && i.path.join(".").startsWith("view.page"));
+
+describe("k.motion Groups: the `view` group", () => {
+  test("`page` with `duration`, `ease`, `out`, `in` and `back: { out, in }`, and `share` with `duration` and `ease`, is accepted", () => {
+    const t = tokens(
+      { fast: "120ms" },
+      {
+        page: { duration: "fast", ease: "out", out: "fade", in: "rise", back: { out: "rise", in: "fade" } },
+        share: { duration: "fast", ease: "out" },
+      },
+    );
+    expect(accepted(t)).toBe(true);
+  });
+
+  test("a `page` duration of 1000 ms or less is accepted and one above it is refused with rule `format` under `view.page` (property over ms)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 3000 }), (ms) => {
+        const t = tokens({ long: `${ms}ms` }, { page: { duration: "long", ease: "out" } });
+        if (ms <= 1000) expect(accepted(t)).toBe(true);
+        else expect(refusedUnderPage(t)).toBe(true);
+      }),
+      { seed: SEED, numRuns: 100 },
+    );
+  });
+
+  test("`1s` is accepted and `1.001s` refused as a `page` duration", () => {
+    expect(accepted(tokens({ long: "1s" }, { page: { duration: "long", ease: "out" } }))).toBe(true);
+    expect(refusedUnderPage(tokens({ long: "1.001s" }, { page: { duration: "long", ease: "out" } }))).toBe(true);
+  });
+
+  test("a `share` duration is not held to 1000 ms", () => {
+    expect(accepted(tokens({ long: "3000ms" }, { share: { duration: "long", ease: "out" } }))).toBe(true);
+  });
+
+  test("a `duration` that names no `motion` token, an `ease` that names no `ease` token and an `out` that names no keyframes are each refused", () => {
+    const ok = { duration: "fast", ease: "out" };
+    const m = { fast: "120ms" };
+    expect(accepted(tokens(m, { page: { ...ok, duration: "nope" } }))).toBe(false);
+    expect(accepted(tokens(m, { page: { ...ok, ease: "nope" } }))).toBe(false);
+    expect(accepted(tokens(m, { page: { ...ok, out: "nope" } }))).toBe(false);
+  });
+});

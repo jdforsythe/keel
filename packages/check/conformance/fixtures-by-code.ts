@@ -2122,5 +2122,29 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       ),
     ],
   },
-  // E1831 has no entry: k.aria reports it "in dev and in the harness", not from `check()`; packages/testing/conformance/motion-exit-harness.test.ts asserts it.
+  // E1831 (rfc:0252, k.head Page transitions): one `share` value on two literal elements of one file; the clean counterpart gives each its own value.
+  E1831: {
+    opts: {
+      types: false,
+      artifacts: {
+        tokens: tokensWith({
+          ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+          motion: { d: "200ms" },
+          view: { share: { duration: "d", ease: "out" } },
+        }),
+      },
+    },
+    bad: [
+      f(
+        "C.tsx",
+        motionPage('<Box id="root"><Box id="first" share="hero">a</Box><Box id="second" share="hero">b</Box></Box>'),
+      ),
+    ],
+    clean: [
+      f(
+        "C.tsx",
+        motionPage('<Box id="root"><Box id="first" share="hero">a</Box><Box id="second" share="other">b</Box></Box>'),
+      ),
+    ],
+  },
 };

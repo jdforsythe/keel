@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Spec: k.runtime, clause "In the harness, an `If` whose branch is a `Box id=\"note\"` with `exit` gives, once `fire` that sets `when` false resolves, `find('note')` throwing E1705, with no clock moved; with `enter`, the inserted `Box` has no `data-k-entering`."
-// Spec: k.head, clause "Two elements rendered with `share=\"hero\"` in one `render` give one E1831 with message `share \"hero\" on two elements: <first id>, <second id>`; one gives none."
+// Spec: k.head, clause "Two elements rendered with `share=\"hero\"` in one `render` give one E1831 with message `share \"hero\" on two elements: <first id>, <second id>; give each its own value`; one gives none."
 // Seed: 1337 (property over the share value's form).
 // "With `enter`, the inserted `Box` has no `data-k-entering`" is untestable through the harness: `find(id)` returns no attributes and E1701 refuses a DOM query in a test, so no case is written for it.
 // Assumed: a component takes `exit` and `share` as props of `Box`; the toggling is a `Button` whose click sets a signal.
@@ -68,10 +68,10 @@ describe("k.runtime Motion: exit in the harness", () => {
 });
 
 describe("k.head Page transitions: E1831", () => {
-  it('two elements rendered with `share="hero"` give one E1831 `share "hero" on two elements: first, second`', async () => {
+  it('two elements rendered with `share="hero"` give one E1831 `share "hero" on two elements: first, second; give each its own value`', async () => {
     const e = await thrown(() => render(twoShares("hero", "hero"), { props: {}, ctx: simCtx() }));
     expect(codeOf(e)).toBe("E1831");
-    expect(messageOf(e)).toContain('share "hero" on two elements: first, second');
+    expect(messageOf(e)).toContain('share "hero" on two elements: first, second; give each its own value');
   });
 
   it('one element with `share="hero"` gives none', async () => {

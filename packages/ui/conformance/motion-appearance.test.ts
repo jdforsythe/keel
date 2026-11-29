@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.ctx, clause "Under a sim ctx, `appearance(ctx).reduced()` is `false`; after `appearance(ctx).set({ motion: 'reduce' })`, which returns `true`, it is `true`, `<html>` has `data-k-motion=\"reduce\"` and `document.cookie` holds `keel-motion=reduce`; after `set({ motion: 'system' })` it is `false` and neither is present."
+// Spec: k.motion, clause "Under a sim ctx, `appearance(ctx).reduced()` is `false`; after `appearance(ctx).set({ motion: 'reduce' })`, which returns `true`, it is `true`, `<html>` has `data-k-motion=\"reduce\"` and `document.cookie` holds `keel-motion=reduce`; after `set({ motion: 'system' })` it is `false` and neither is present."
 // Seed: 1337 (the property alternates the two values).
 // Assumed: the sim ctx is `createCtx({ mode: 'sim', seed })` and the document is happy-dom's, as the neighbouring `appearance` cases (prove-e1716's scheme and theme cases) run it; `appearance(ctx)` is read inside a detached scope that is disposed.
 import { createCtx } from "@keel/ctx";

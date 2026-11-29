@@ -1,4 +1,4 @@
-// Spec: k.values, clause "With tokens `opacity: { 0: '0', 1: '1' }` and `shift: { down: '0 8px' }`, `keyframes: { fade: { from: { opacity: '0' } }, rise: { from: { opacity: '0', shift: 'down' }, to: { opacity: '1' }, reduced: 'fade' } }` is accepted, and `TokenSchema` refuses with rule `format` under `keyframes.rise` a `reduced` of `'rise'`, `'nope'` or keyframes holding `scale`, and a frame holding `p: '2'` or `shift: 'nope'` or keyed `'100%'`."
+// Spec: k.motion, clause "With tokens `opacity: { 0: '0', 1: '1' }` and `shift: { down: '0 8px' }`, `keyframes: { fade: { from: { opacity: '0' } }, rise: { from: { opacity: '0', shift: 'down' }, to: { opacity: '1' }, reduced: 'fade' } }` is accepted, and `TokenSchema` refuses with rule `format` under `keyframes.rise` a `reduced` of `'rise'`, `'nope'` or keyframes holding `scale`, and a frame holding `p: '2'` or `shift: 'nope'` or keyed `'100%'`."
 // Seed: 1337 (the property draws integer percent keys).
 // A refusal's rule and path are read from `error.data.issues`; "under `keyframes.rise`" is read as a path that begins `keyframes.rise` (the spec fixes the prefix, not the remainder).
 import fc from "fast-check";

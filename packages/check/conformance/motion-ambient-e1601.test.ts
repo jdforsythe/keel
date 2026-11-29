@@ -1,4 +1,4 @@
-// Spec: k.ctx, clause "`requestAnimationFrame(f)` in a component file is one E1601 whose message names `frames(ctx, step)`, and in a host element code file one naming `out.frame(step)`; `matchMedia('(prefers-reduced-motion: reduce)')` is one E1601 naming `appearance(ctx).reduced()`."
+// Spec: k.motion, clause "`requestAnimationFrame(f)` in a component file is one E1601 whose message names `frames(ctx, step)`, and in a host element code file one naming `out.frame(step)`; `matchMedia('(prefers-reduced-motion: reduce)')` is one E1601 naming `appearance(ctx).reduced()`."
 // Seed: 1337 (a property over the callee's argument).
 // Assumed: "a host element code file" is a file a `code` prop's `import()` names (as host-element-e1825.test.ts writes it); each message is read as holding the named replacement.
 import { check } from "@keel/check";

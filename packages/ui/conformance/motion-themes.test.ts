@@ -1,4 +1,4 @@
-// Spec: k.values, clause "`themes: { calm: { motion: { b: '400ms' }, shift: { down: '0 2px' } } }` over the tokens above is accepted and the `keel.theme` layer's `:root[data-k-theme=\"calm\"]` rule declares `--k-motion-b:400ms` and `--k-shift-down:0 2px`; `themes: { a: { keyframes: {} } }` and `themes: { a: { view: {} } }` each fail `TokenSchema`, one E1807 in `tokens.ts`."
+// Spec: k.motion, clause "`themes: { calm: { motion: { b: '400ms' }, shift: { down: '0 2px' } } }` over the tokens above is accepted and the `keel.theme` layer's `:root[data-k-theme=\"calm\"]` rule declares `--k-motion-b:400ms` and `--k-shift-down:0 2px`; `themes: { a: { keyframes: {} } }` and `themes: { a: { view: {} } }` each fail `TokenSchema`, one E1807 in `tokens.ts`."
 // Seed: 1337 (one property over theme names).
 // Assumed: "the `keel.theme` layer" is read from the compiled CSS file as `@layer keel.theme{...}` holding the rule `:root[data-k-theme="calm"]`; "one E1807 in `tokens.ts`" is asserted as the `TokenSchema` failure the library gives (the CLI half, the code E1807 itself, is the neighbouring token-values case's).
 import fc from "fast-check";
