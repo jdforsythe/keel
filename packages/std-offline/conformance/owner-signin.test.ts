@@ -6,7 +6,18 @@
 import { send, writeFor } from "@keel/std-offline";
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { TODOS, copyStorage, createServer, edit, makeClient, settle, simCtx, startDrain, stored } from "./fixtures.ts";
+import {
+  TODOS,
+  copyStorage,
+  createServer,
+  edit,
+  inRun,
+  makeClient,
+  settle,
+  simCtx,
+  startDrain,
+  stored,
+} from "./fixtures.ts";
 
 const signin = { code: "offline.signin", message: "signin", data: {} };
 const owners = fc.string({ minLength: 1, maxLength: 8 });
@@ -37,48 +48,49 @@ test("`writeFor({ key, base, owner: 'a' }, \"\")` is `err` with `{ code: 'offlin
 
 test('entries of owner `a` refused with `offline.signin` stay `queued` and flushing stops, a `drain` with `""` posts none and fails none, and a later `drain` with `a` posts each once with its key', async () => {
   await fc.assert(
-    fc.asyncProperty(writesArb, async (writes) => {
-      const ctx = simCtx();
-      const server = createServer();
-      server.attach(ctx);
-      const c = makeClient();
-      ctx.net.setOnline(false);
-      for (const [i, [todoId, title]] of writes.entries())
-        expect(await send(ctx, c.o, "editTodo", edit(todoId, title), { base: i, owner: "a" })).toEqual({
-          state: "queued",
-        });
-      const queuedKeys = (await stored(ctx, c.storageKey)).map((e) => e.key);
-      expect(queuedKeys).toHaveLength(writes.length);
+    fc.asyncProperty(writesArb, (writes) =>
+      inRun(async ({ ctx, idle }) => {
+        const server = createServer();
+        server.attach(ctx);
+        const c = makeClient();
+        ctx.net.setOnline(false);
+        for (const [i, [todoId, title]] of writes.entries())
+          expect(await send(ctx, c.o, "editTodo", edit(todoId, title), { base: i, owner: "a" })).toEqual({
+            state: "queued",
+          });
+        const queuedKeys = (await stored(ctx, c.storageKey)).map((e) => e.key);
+        expect(queuedKeys).toHaveLength(writes.length);
 
-      ctx.net.setOnline(true);
-      server.takesCallerAs("");
-      const stopSignedOut = startDrain(ctx, c.o, "a");
-      await settle();
-      expect(server.posts).toHaveLength(1);
-      expect(server.entries()).toEqual([]);
-      expect((await stored(ctx, c.storageKey)).map((e) => e.state)).toEqual(writes.map(() => "queued"));
-      stopSignedOut();
+        ctx.net.setOnline(true);
+        server.takesCallerAs("");
+        const stopSignedOut = startDrain(ctx, c.o, "a");
+        await idle();
+        expect(server.posts).toHaveLength(1);
+        expect(server.entries()).toEqual([]);
+        expect((await stored(ctx, c.storageKey)).map((e) => e.state)).toEqual(writes.map(() => "queued"));
+        stopSignedOut();
 
-      const before = server.posts.length;
-      const stopNone = startDrain(ctx, c.o, "");
-      await settle();
-      expect(server.posts).toHaveLength(before);
-      expect((await stored(ctx, c.storageKey)).map((e) => ({ key: e.key, state: e.state }))).toEqual(
-        queuedKeys.map((key) => ({ key, state: "queued" })),
-      );
-      stopNone();
+        const before = server.posts.length;
+        const stopNone = startDrain(ctx, c.o, "");
+        await idle();
+        expect(server.posts).toHaveLength(before);
+        expect((await stored(ctx, c.storageKey)).map((e) => ({ key: e.key, state: e.state }))).toEqual(
+          queuedKeys.map((key) => ({ key, state: "queued" })),
+        );
+        stopNone();
 
-      server.takesCallerAs("a");
-      const mark = server.posts.length;
-      const stopBack = startDrain(ctx, c.o, "a");
-      await settle();
-      const later = server.posts.slice(mark);
-      expect(later.map((p) => p.key)).toEqual(queuedKeys);
-      expect(later.map((p) => p.owner)).toEqual(writes.map(() => "a"));
-      expect(server.entries().map((e) => e.title)).toEqual(writes.map(([, title]) => title));
-      stopBack();
-      c.dispose();
-    }),
+        server.takesCallerAs("a");
+        const mark = server.posts.length;
+        const stopBack = startDrain(ctx, c.o, "a");
+        await idle();
+        const later = server.posts.slice(mark);
+        expect(later.map((p) => p.key)).toEqual(queuedKeys);
+        expect(later.map((p) => p.owner)).toEqual(writes.map(() => "a"));
+        expect(server.entries().map((e) => e.title)).toEqual(writes.map(([, title]) => title));
+        stopBack();
+        c.dispose();
+      }),
+    ),
     { seed: 1337, numRuns: 8, examples: [[counterexample]] },
   );
 });
@@ -121,26 +133,27 @@ test('a drain with `""` holds the entries of every other owner `queued` online, 
 
 test("only another named owner fails the entries: a drain with `b` marks the entries of `a` `failed` with `offline.owner` and posts none", async () => {
   await fc.assert(
-    fc.asyncProperty(writesArb, async (writes) => {
-      const ctx = simCtx();
-      const server = createServer();
-      server.attach(ctx);
-      const c = makeClient();
-      ctx.net.setOnline(false);
-      for (const [todoId, title] of writes)
-        await send(ctx, c.o, "editTodo", edit(todoId, title), { base: 0, owner: "a" });
-      ctx.net.setOnline(true);
-      const stop = startDrain(ctx, c.o, "b");
-      await settle();
-      expect(server.posts).toHaveLength(0);
-      const kept = c.o.get("entries");
-      expect(kept.map((e) => stateOf(e))).toEqual(writes.map(() => "failed"));
-      expect(kept.map((e) => errorOf(e))).toEqual(
-        writes.map(() => ({ code: "offline.owner", message: c.id, data: {} })),
-      );
-      stop();
-      c.dispose();
-    }),
+    fc.asyncProperty(writesArb, (writes) =>
+      inRun(async ({ ctx, idle }) => {
+        const server = createServer();
+        server.attach(ctx);
+        const c = makeClient();
+        ctx.net.setOnline(false);
+        for (const [todoId, title] of writes)
+          await send(ctx, c.o, "editTodo", edit(todoId, title), { base: 0, owner: "a" });
+        ctx.net.setOnline(true);
+        const stop = startDrain(ctx, c.o, "b");
+        await idle();
+        expect(server.posts).toHaveLength(0);
+        const kept = c.o.get("entries");
+        expect(kept.map((e) => stateOf(e))).toEqual(writes.map(() => "failed"));
+        expect(kept.map((e) => errorOf(e))).toEqual(
+          writes.map(() => ({ code: "offline.owner", message: c.id, data: {} })),
+        );
+        stop();
+        c.dispose();
+      }),
+    ),
     { seed: 1337, numRuns: 8 },
   );
 });
