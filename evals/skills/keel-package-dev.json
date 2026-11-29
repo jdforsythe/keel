@@ -1,6 +1,5 @@
 {
   "skill": "keel-package-dev",
-  "maxTokens": 600,
-  "prompt": "What must a kernel package change include before it is done?",
-  "expect": ["changeset"]
+  "prompt": "I changed `parse` in `packages/schema`. List the exact commands I run and the files I add or update before the change is done. Reply with every command and file name in the answer itself; do not write files or run tools.",
+  "expect": ["pnpm mutate --filter", "changeset"]
 }

@@ -1,0 +1,17 @@
+{
+  "skill": "keel-deploy",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 2200,
+  "maxTokens": 2200,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 43315,
+    "output": 2219
+  },
+  "costUsd": 0.2768248,
+  "durationMs": 24746,
+  "startedAt": "2026-11-29T04:29:45.300Z"
+}

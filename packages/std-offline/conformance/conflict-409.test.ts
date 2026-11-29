@@ -5,32 +5,33 @@
 import { send } from "@keel/std-offline";
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { OWNER, createServer, edit, entriesOf, makeClient, settle, simCtx, startDrain } from "./fixtures.ts";
+import { OWNER, createServer, edit, entriesOf, inRun, makeClient, simCtx, startDrain } from "./fixtures.ts";
 
 test("A 409 with `data.transaction` leaves the entry `conflict` with that `head`, and the next entry is posted.", async () => {
   await fc.assert(
-    fc.asyncProperty(fc.integer({ min: 1, max: 4 }), async (others) => {
-      const ctx = simCtx();
-      const server = createServer();
-      server.attach(ctx);
-      for (let i = 0; i < others; i++) server.other("t1", `other${i}`);
-      const c = makeClient();
-      const stop = startDrain(ctx, c.o);
-      await settle();
-      ctx.net.setOnline(false);
-      await send(ctx, c.o, "editTodo", edit("t1", "stale"), { base: 0, owner: OWNER });
-      await send(ctx, c.o, "editTodo", edit("t2", "fresh"), { base: others, owner: OWNER });
-      ctx.net.setOnline(true);
-      await settle();
-      expect(server.posts.map((p) => p.title)).toEqual(["stale", "fresh"]);
-      const left = entriesOf(c.o);
-      expect(left).toHaveLength(1);
-      expect(left[0]?.title).toBe("stale");
-      expect(left[0]?.state).toBe("conflict");
-      expect(left[0]?.head).toBe(others);
-      stop();
-      c.dispose();
-    }),
+    fc.asyncProperty(fc.integer({ min: 1, max: 4 }), (others) =>
+      inRun(async ({ ctx, idle }) => {
+        const server = createServer();
+        server.attach(ctx);
+        for (let i = 0; i < others; i++) server.other("t1", `other${i}`);
+        const c = makeClient();
+        const stop = startDrain(ctx, c.o);
+        await idle();
+        ctx.net.setOnline(false);
+        await send(ctx, c.o, "editTodo", edit("t1", "stale"), { base: 0, owner: OWNER });
+        await send(ctx, c.o, "editTodo", edit("t2", "fresh"), { base: others, owner: OWNER });
+        ctx.net.setOnline(true);
+        await idle();
+        expect(server.posts.map((p) => p.title)).toEqual(["stale", "fresh"]);
+        const left = entriesOf(c.o);
+        expect(left).toHaveLength(1);
+        expect(left[0]?.title).toBe("stale");
+        expect(left[0]?.state).toBe("conflict");
+        expect(left[0]?.head).toBe(others);
+        stop();
+        c.dispose();
+      }),
+    ),
     { seed: 1337, numRuns: 10 },
   );
 });

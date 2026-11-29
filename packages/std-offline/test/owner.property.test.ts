@@ -5,6 +5,7 @@ import { type SimCtx, createCtx } from "@keel/ctx";
 import { scope } from "@keel/reactive";
 import { contract } from "@keel/router/contract";
 import { s } from "@keel/schema";
+import { simulate } from "@keel/testing";
 import fc from "fast-check";
 import { expect, test } from "vitest";
 import { Write, drain, outbox, resolve, send, writeFor } from "../src/index.ts";
@@ -16,7 +17,9 @@ import { outcomeOf } from "../src/internal/outcomeOf.ts";
 const Api = contract("app", {
   "app.add": { method: "POST", path: "/add", body: s.object({ t: s.string(), write: Write }), output: s.object({}) },
 });
-// Microtask turns enough for every entry's post, storage write and the outbox's task around each to finish.
+// A replayed run under no faults: its `run(0)` returns once the run holds no work, however many turns that takes.
+const calm = { seed: 1337, schedule: { net: [], storage: [], offline: [], plans: {} } };
+// Microtask turns for work that waits on a gate the test holds, which `run(0)` would wait on without end.
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 4000; i++) await Promise.resolve();
 };
@@ -70,39 +73,45 @@ test("a drain for owner x posts exactly x's well-formed entries in order and fai
       ),
       fc.constantFrom("a", "b", ""),
       async (kinds, who) => {
-        const ctx = createCtx({ mode: "sim", seed: 1337 });
-        const { posts, evil } = setup(ctx);
-        const { o, sc, id } = declare();
-        const entries = kinds.map(([k, state], i) => ({
-          key: ctx.random.id("Write"),
-          endpoint: "add",
-          ...extra(k),
-          input: { body: { t: `e${i}` } },
-          base: 0,
-          at: 0,
-          state,
-        }));
-        await ctx.storage.set(`keel.outbox.${id}`, JSON.stringify({ entries }));
-        const stop = scope(
-          () => {
-            void drain(ctx, o, { owner: who });
+        await simulate(
+          async ({ ctx, run }) => {
+            const { posts, evil } = setup(ctx);
+            const { o, sc, id } = declare();
+            const entries = kinds.map(([k, state], i) => ({
+              key: ctx.random.id("Write"),
+              endpoint: "add",
+              ...extra(k),
+              input: { body: { t: `e${i}` } },
+              base: 0,
+              at: 0,
+              state,
+            }));
+            await ctx.storage.set(`keel.outbox.${id}`, JSON.stringify({ entries }));
+            const stop = scope(
+              () => {
+                void drain(ctx, o, { owner: who });
+              },
+              { detached: true },
+            );
+            await run(0);
+            const mine = entries.filter((_, i) => kinds[i]?.[0] === who).map((e) => e.key);
+            expect(posts).toEqual(mine);
+            expect(evil).toEqual([]);
+            const named = (i: number): boolean => kinds[i]?.[0] === "a" || kinds[i]?.[0] === "b";
+            expect(codes(o)).toEqual(
+              entries.flatMap((e, i) =>
+                mine.includes(e.key)
+                  ? []
+                  : [who === "" && named(i) ? ["queued", undefined] : ["failed", "offline.owner"]],
+              ),
+            );
+            const raw = await ctx.storage.get(`keel.outbox.${id}`);
+            expect(raw === null ? "" : raw).not.toContain("evil.example");
+            stop.dispose();
+            sc.dispose();
           },
-          { detached: true },
+          { replay: calm, law: false },
         );
-        await settle();
-        const mine = entries.filter((_, i) => kinds[i]?.[0] === who).map((e) => e.key);
-        expect(posts).toEqual(mine);
-        expect(evil).toEqual([]);
-        const named = (i: number): boolean => kinds[i]?.[0] === "a" || kinds[i]?.[0] === "b";
-        expect(codes(o)).toEqual(
-          entries.flatMap((e, i) =>
-            mine.includes(e.key) ? [] : [who === "" && named(i) ? ["queued", undefined] : ["failed", "offline.owner"]],
-          ),
-        );
-        const raw = await ctx.storage.get(`keel.outbox.${id}`);
-        expect(raw === null ? "" : raw).not.toContain("evil.example");
-        stop.dispose();
-        sc.dispose();
       },
     ),
     { seed: 1337, numRuns: 60 },

@@ -4,8 +4,6 @@ description: Read first in any Keel task. Package map, naming, boundaries, where
 ---
 # Keel architecture skill
 
-Load when starting any task. Keep under 600 tokens in context.
-
 **Map.** Kernel packages in dependency order: schema, reactive, store, runtime-dom, compiler, router, forms, ui, check, scaffold, testing, server, services, cli, ctx. Imports point downward only (`tooling/deps.json`).
 
 **Reach.** `ctx.storage` has `read` and `commit`; drivers go in `createCtx({ drivers })`. `@keel/std-db` (sqlite, postgres), `std-workflows`, `std-capacitor`, `std-tauri` are generated or server-side: app code never imports the drivers. `@keel/std-tokens` is server-side: opaque tokens (API keys, invite links); passwords are the identity source's. App data is the app's (k.data): `@keel/std-postgres` (`database`, `sql`, `changed` for a channel that follows it) in `*.server.ts`, or a capability the app registers. `@keel/testing/prove` proves invariants with Z3.

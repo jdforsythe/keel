@@ -1,0 +1,17 @@
+{
+  "skill": "keel-architecture",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 596,
+  "maxTokens": 600,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 39506,
+    "output": 195
+  },
+  "costUsd": 0.2134076,
+  "durationMs": 10123,
+  "startedAt": "2026-11-29T04:32:00.209Z"
+}
