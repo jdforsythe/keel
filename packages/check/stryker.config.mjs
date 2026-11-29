@@ -11,6 +11,8 @@ export default {
   // The mutated sources only (no type checker runs): by default Stryker puts `// @ts-nocheck` atop every `.ts` file of
   // the sandbox, and the fixture modules under `conformance/` are app code `check` reads, where that comment is E1757.
   disableTypeChecks: "src/**/*.ts",
+  // The dry run runs every test file in one runner, past Stryker's default of 5 minutes for this suite.
+  dryRunTimeoutMinutes: 20,
   vitest: { configFile: "vitest.mutate.config.ts" },
   mutate: [
     ...base.mutate,
