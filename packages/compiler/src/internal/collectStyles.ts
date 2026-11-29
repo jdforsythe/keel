@@ -9,6 +9,7 @@ import type {
 
 type Pat = ParamPattern | BindingPattern | BindingRestElement;
 import type { Diagnostic } from "../types/Diagnostic.ts";
+import type { MotionUsage } from "../types/MotionUsage.ts";
 import type { StyleUsage } from "../types/StyleUsage.ts";
 import type { Analysis } from "./Analysis.ts";
 import type { Edit } from "./Edit.ts";
@@ -50,6 +51,10 @@ const STYLE_PROPS: readonly string[] = [
   "justify",
   "wrap",
   "textAlign",
+  "opacity",
+  "shift",
+  "scale",
+  "rotate",
   "breakBefore",
   "breakAfter",
   "breakInside",
@@ -311,7 +316,55 @@ export function collectStyles(
   });
   for (const look of [...named].sort()) usages.push({ props: {}, look });
   usages.push(...ownUsages(a, base, ui));
+  usages.push(...motionUsages(a, base));
   return { usages, rewrites, edits, diagnostics };
+}
+
+/** The motion props a base element may write as an object literal (k.aria Motion, k.runtime Motion). */
+const MOTION_PROPS = ["transition", "animate", "enter", "exit"];
+
+/** A motion prop's literal fields (strings, numbers, lists of strings), or undefined when one is not a literal. */
+function motionLiteral(e: Expression): MotionUsage | undefined {
+  const x = unparen(e);
+  if (x.type !== "ObjectExpression") return undefined;
+  const out: Record<string, string | number | readonly string[]> = {};
+  for (const p of x.properties) {
+    const k = keyOf(p);
+    if (k === undefined || p.type !== "Property") return undefined;
+    const v = unparen(p.value);
+    if (v.type === "Literal" && (typeof v.value === "string" || typeof v.value === "number")) out[k] = v.value;
+    else if (v.type === "ArrayExpression") {
+      const items = v.elements.flatMap((el) =>
+        el !== null && el.type === "Literal" && typeof el.value === "string" ? [el.value] : [],
+      );
+      if (items.length !== v.elements.length) return undefined;
+      out[k] = items;
+    } else return undefined;
+  }
+  return out;
+}
+
+/** One usage per distinct literal motion prop on a base element or `Part`, in key order (k.aria Motion). */
+function motionUsages(a: Analysis, base: ReadonlySet<string>): StyleUsage[] {
+  const seen = new Map<string, StyleUsage>();
+  for (const j of a.jsx) {
+    if (j.type !== "JSXElement") continue;
+    const n = j.openingElement.name;
+    if (n.type !== "JSXIdentifier" || !base.has(n.name)) continue;
+    for (const at of j.openingElement.attributes) {
+      if (at.type === "JSXSpreadAttribute") continue;
+      const name = attrNameOf(at.name);
+      const v = at.value;
+      if (!MOTION_PROPS.includes(name) || v === null || v.type !== "JSXExpressionContainer") continue;
+      if (v.expression.type === "JSXEmptyExpression") continue;
+      const lit = motionLiteral(v.expression);
+      if (lit !== undefined) seen.set(JSON.stringify([name, lit]), { props: { [name]: lit } });
+    }
+  }
+  return [...seen.keys()].sort().flatMap((k) => {
+    const u = seen.get(k);
+    return u === undefined ? [] : [u];
+  });
 }
 
 /** One usage per distinct literal `media` (a literal leaf of a dynamic one too) on a base element and `scheme` on a `Box`, in that order (k.aria Scheme and Print). */

@@ -1,0 +1,82 @@
+// @vitest-environment happy-dom
+// Motion at run time (k.ctx Motion, k.aria Motion), beyond conformance. Seed 1337.
+import { createCtx } from "@keel/ctx";
+import { type Signal, scope, signal } from "@keel/reactive";
+import { mount } from "@keel/runtime-dom";
+import { Box, appearance, frames } from "@keel/ui";
+import { describe, expect, it } from "vitest";
+import { testCtx } from "./testCtx.ts";
+
+const SEED = 1337;
+
+describe("appearance motion", () => {
+  it("a pick with an unknown motion is refused with no change", () => {
+    const a = appearance(createCtx({ mode: "sim", seed: SEED }));
+    expect(Reflect.apply(a.set, undefined, [{ motion: "full" }])).toBe(false);
+    expect(a.motion()).toBe("system");
+  });
+});
+
+describe("frames", () => {
+  it("a throw in step goes to the scope's onError and ends the loop", async () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    const errors: unknown[] = [];
+    let calls = 0;
+    const s = scope(
+      () => {
+        frames(ctx, () => {
+          calls++;
+          throw new Error("boom");
+        });
+      },
+      { detached: true, onError: (e) => errors.push(e) },
+    );
+    ctx.clock.advance(64);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toBe(1);
+    expect(String(errors[0])).toContain("boom");
+    s.dispose();
+  });
+
+  it("outside a scope is E1203", () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    expect(() => frames(ctx, () => false)).toThrow(expect.objectContaining({ code: "E1203" }));
+  });
+});
+
+describe("motion props on an element", () => {
+  it("share writes data-k-share for a value of its form only, and paused adds k-paused while true", () => {
+    const held: Signal<boolean>[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispose = mount(
+      () => {
+        const stopped = signal(true);
+        held.push(stopped);
+        return Box({
+          id: "root",
+          children: [
+            Box({
+              id: "a",
+              share: "recipe.7",
+              paused: stopped,
+              animate: { name: "spin", duration: "fast", ease: "out" },
+            }),
+            Box({ id: "b", share: "Bad value" }),
+          ],
+        });
+      },
+      host,
+      { ctx: testCtx },
+    );
+    const a = host.querySelector("#a");
+    const b = host.querySelector("#b");
+    expect(a?.getAttribute("data-k-share")).toBe("recipe.7");
+    expect(b?.hasAttribute("data-k-share")).toBe(false);
+    expect(a?.className.split(" ")).toContain("k-paused");
+    held[0]?.set(false);
+    expect(a?.className.split(" ")).not.toContain("k-paused");
+    dispose();
+    host.remove();
+  });
+});
