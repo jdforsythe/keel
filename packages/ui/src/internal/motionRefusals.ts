@@ -78,7 +78,13 @@ function keyframesRefusals(
   return out;
 }
 
-/** The refusals of the `view` tokens (k.values `view`): each name a token of its group the tokens hold. */
+/** The longest page transition: the platform takes no pointer input for its length (k.motion Groups). */
+const PAGE_MS = 1000;
+
+/**
+ * The refusals of the `view` tokens (k.motion Groups): each name a token of its group the tokens hold, and the page
+ * transition's duration at most `PAGE_MS`.
+ */
 function viewRefusals(tokens: Tokens): TokenRefusal[] {
   const view = tokens.view;
   if (view === undefined) return [];
@@ -92,6 +98,14 @@ function viewRefusals(tokens: Tokens): TokenRefusal[] {
   };
   if (view.page !== undefined) {
     timing(["view", "page"], view.page);
+    const d = tokens.motion?.[view.page.duration];
+    const m = /^([0-9.]+)(m?s)$/.exec(typeof d === "string" ? d : (d?.full ?? ""));
+    const ms = m === null ? 0 : Number(m[1]) * (m[2] === "s" ? 1000 : 1);
+    if (ms > PAGE_MS)
+      out.push({
+        path: ["view", "page", "duration"],
+        what: `is over ${PAGE_MS}ms, and the page takes no pointer input for it`,
+      });
     need(["view", "page", "out"], "keyframes", view.page.out);
     need(["view", "page", "in"], "keyframes", view.page.in);
     need(["view", "page", "back", "out"], "keyframes", view.page.back?.out);

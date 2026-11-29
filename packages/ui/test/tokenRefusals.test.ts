@@ -53,3 +53,19 @@ describe("TokenSchema messages", () => {
     );
   });
 });
+
+describe("the page transition's length", () => {
+  const view = (base: string) => ({
+    motion: { base },
+    ease: { out: "linear" },
+    view: { page: { duration: "base", ease: "out" } },
+  });
+  it("is at most 1000 ms, as the page takes no pointer input for it", () => {
+    expect(messageOf(view("1000ms"))).toBe("");
+    expect(messageOf(view("1s"))).toBe("");
+    expect(messageOf(view("1001ms"))).toBe(
+      "view.page.duration: is over 1000ms, and the page takes no pointer input for it",
+    );
+    expect(messageOf(view("1.5s"))).toContain("view.page.duration");
+  });
+});

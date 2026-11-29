@@ -53,6 +53,25 @@ describe("frames", () => {
     s.dispose();
   });
 
+  it("passes reduced to each step, as appearance(ctx).reduced() says", () => {
+    const ctx = createCtx({ mode: "sim", seed: SEED });
+    const seen: boolean[] = [];
+    const s = scope(
+      () => {
+        frames(ctx, (_dt, reduced) => {
+          seen.push(reduced);
+        });
+      },
+      { detached: true },
+    );
+    ctx.clock.advance(16);
+    expect(appearance(ctx).set({ motion: "reduce" })).toBe(true);
+    ctx.clock.advance(16);
+    s.dispose();
+    appearance(ctx).set({ motion: "system" });
+    expect(seen).toEqual([false, true]);
+  });
+
   it("outside a scope is E1203", () => {
     const ctx = createCtx({ mode: "sim", seed: SEED });
     expect(() => frames(ctx, () => false)).toThrow(expect.objectContaining({ code: "E1203" }));

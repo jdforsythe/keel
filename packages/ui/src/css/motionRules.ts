@@ -19,7 +19,7 @@ const TRANSITIONS: Readonly<Record<string, string>> = {
   radius: "border-radius",
   border: "border-color",
 };
-const RANGES: Readonly<Record<string, string>> = { enter: "entry", exit: "exit", cover: "cover", contain: "contain" };
+const RANGES: Readonly<Record<string, string>> = { entry: "entry", exit: "exit", cover: "cover", contain: "contain" };
 const DIRECTIONS = ["normal", "reverse", "alternate"];
 const FILLS = ["none", "forwards", "backwards", "both"];
 /** The rows one commit's stagger reaches: the n-th row from 0 starts `n × stagger` after its delay, n at most 11. */
@@ -71,7 +71,7 @@ function animate(tokens: Tokens, v: Readonly<Record<string, unknown>>): { body: 
     if (range === undefined)
       throw fail(
         "E1801",
-        `animate range=${JSON.stringify(v.range).slice(0, 40)} is not one of enter exit cover contain`,
+        `animate range=${JSON.stringify(v.range).slice(0, 40)} is not one of entry exit cover contain`,
       );
     const body = [...playing(tokens, "animate", v, false), `animation-fill-mode:${fill}`, "animation-duration:auto"];
     body.push(v.timeline === "scroll" ? "animation-timeline:scroll(root block)" : "animation-timeline:view()");

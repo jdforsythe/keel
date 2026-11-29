@@ -24,7 +24,7 @@ type Scrolled = {
   readonly direction?: never;
 } & (
   | { readonly timeline: "scroll"; readonly range?: never }
-  | { readonly timeline: "view"; readonly range?: "enter" | "exit" | "cover" | "contain" }
+  | { readonly timeline: "view"; readonly range?: "entry" | "exit" | "cover" | "contain" }
 );
 
 /**
