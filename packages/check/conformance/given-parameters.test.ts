@@ -54,7 +54,7 @@ describe("k.given Parameters: where check reads the code that took a carrier, th
       const source = top(
         "function add(ps: Promise<void>[], p: Promise<void>): void { ps.push(p) }\nconst qs: Promise<void>[] = []\nadd(qs, save())\nawait Promise.all(qs)",
       );
-      expectDiags(proj(source), [want("E1456", "ps: Promise<void>[], p")]);
+      expectDiags(proj(source), [want("E1456", "ps: Promise<void>[], p", PARAMETER)]);
     },
     CHECK_CASE_BOUND,
   );
@@ -84,7 +84,7 @@ describe("k.given Parameters: where check reads the code that took a carrier, th
   test(
     'in `modules/m/Child.tsx`, `function Child(props: { p: Promise<void>; label: string }) { return <Text>{props.label}</Text> }` is one E1456 at `props`, and `<Child p={save()} label="a" />` in `modules/m/Page.tsx` is none at the attribute',
     () => {
-      expectDiags(component(UNREAD_CHILD), [want("E1456", "props: {")]);
+      expectDiags(component(UNREAD_CHILD), [want("E1456", "props: {", PARAMETER)]);
     },
     CHECK_CASE_BOUND,
   );
@@ -101,7 +101,7 @@ describe("k.given Parameters: where check reads the code that took a carrier, th
     "`function unwrapOr(r: Result<number, KeelError<'m.t', null>>, d: number) { return r.ok ? r.value : d }` is one E1453 at `r`",
     () => {
       expectDiags(proj(top(`function unwrapOr(r: ${R}, d: number) { return r.ok ? r.value : d }`)), [
-        want("E1453", `r: ${R}, d`),
+        want("E1453", `r: ${R}, d`, RESULT_PARAMETER),
       ]);
     },
     CHECK_CASE_BOUND,

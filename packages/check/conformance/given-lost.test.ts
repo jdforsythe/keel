@@ -13,6 +13,9 @@ import {
   A,
   LOST,
   RESULT_LOST,
+  RESULT_STORED_LOST,
+  RETURNED_LOST,
+  STORED_LOST,
   SEED,
   SIGNAL,
   STATEMENT,
@@ -68,12 +71,26 @@ describe("k.given Lost: a promise or a `Result` given where the type it meets ke
   );
 
   test(
-    "`function f(): unknown { return save() }` is one E1456 at `save`",
+    `\`function f(): unknown { return save() }\` is one E1456 at \`save\`, message \`${RETURNED_LOST}\``,
     () => {
-      expectDiags(proj(top("function f(): unknown { return save() }")), [want("E1456", "save() }")]);
+      expectDiags(proj(top("function f(): unknown { return save() }")), [want("E1456", "save() }", RETURNED_LOST)]);
     },
     CHECK_CASE_BOUND,
   );
+
+  for (const [stmt, code, arg, message] of [
+    ["let p: unknown = save()\nawait p", "E1456", "save()", STORED_LOST],
+    ["let r: unknown = rr()\nuse(r)", "E1453", "rr()", RESULT_STORED_LOST],
+    ["const o: { x: unknown } = { x: 1 }\no.x = save()\nuse(o)", "E1456", "save()", STORED_LOST],
+  ] as const) {
+    test(
+      `k.given Lost, a value that initializes or is assigned to a name or property whose written type keeps none: \`${stmt.split("\n").join("`, `")}\` is one ${code} at the value, message \`${message}\``,
+      () => {
+        expectDiags(proj(inFn(stmt)), [want(code, arg, message)]);
+      },
+      CHECK_CASE_BOUND,
+    );
+  }
 
   test(
     "`function keep(p: Promise<void>) { return p }` with `await keep(save())` is none",

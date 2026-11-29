@@ -1,12 +1,16 @@
 // Spec: k.floating, clause "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`; `el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456; `run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456, and with `run` from a plain npm package's `.d.ts`, none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text; `run` and the npm package's types are declared as the clause gives them.
+// The npm package is installed on disk (check's `root`), so its `.d.ts` resolves: an in-memory `node_modules` file does not, and a case on one would pass on an unresolved import.
 // ASSUMPTION (spec silent on the position): each E1456 is at the line and column of `async`.
 // The message is the one k.floating 3 gives the place the function is given: an array literal's element meets a function type (`async function given where its promise is dropped: await the calls, or take a Handler`), an `on…` property is a listener (`async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode`).
 import { check } from "@keel/check";
 import fc from "fast-check";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { DROPPED, type Files, LISTENER, SEED, at, file, manifest, of } from "./failures-support.ts";
+import { onDisk, removeOnDisk } from "./stored-support.ts";
+
+afterAll(removeOnDisk);
 
 const e1456 = (files: Files) => of(check(files, {}).diagnostics, "E1456");
 const one = (path: string, source: string): Files => [manifest(), file(path, source)];
@@ -70,16 +74,30 @@ describe("k.failures Floating promises, rule 3: a function returning a promise w
   test(
     "`run(async () => {})` with `run` from a plain npm package's `.d.ts` is none",
     () => {
-      const files: Files = [
-        manifest(),
+      // The project on disk holds no kernel package, so the fixture imports none and has no module manifest.
+      const installed: Files = [
         file(
           "node_modules/plainrun/package.json",
           '{"name":"plainrun","version":"1.0.0","types":"index.d.ts","exports":{".":{"types":"./index.d.ts"}}}\n',
         ),
         file("node_modules/plainrun/index.d.ts", "export declare function run<T>(f: () => T): void\n"),
+      ];
+      const fromNpm: Files = [
         file("modules/m/use.ts", "import { run } from 'plainrun'\nexport function f() {\n  run(async () => {})\n}\n"),
       ];
-      expect(e1456(files)).toEqual([]);
+      const npm = check(fromNpm, { root: onDisk(fromNpm, installed) }).diagnostics;
+      expect(
+        npm.filter((d) => d.code === "E1751").map((d) => d.message),
+        "the package resolves",
+      ).toEqual([]);
+      expect(of(npm, "E1456"), "run from the npm package").toEqual([]);
+      // The same project with `run` declared in a project file: the rule runs on this disk project.
+      const fromProject: Files = [
+        file("modules/m/run.ts", "export function run<T>(f: () => T): void { f() }\n"),
+        file("modules/m/use.ts", "import { run } from './run.ts'\nexport function f() {\n  run(async () => {})\n}\n"),
+      ];
+      const own = check(fromProject, { root: onDisk(fromProject, installed) }).diagnostics;
+      expect(of(own, "E1456"), "run from a project file").toHaveLength(1);
     },
     CHECK_CASE_BOUND,
   );

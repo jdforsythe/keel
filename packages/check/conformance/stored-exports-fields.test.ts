@@ -8,6 +8,7 @@ import { describe, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import {
   EXPORTED,
+  STORED,
   type Files,
   RESULT_EXPORTED,
   SEED,
@@ -84,10 +85,10 @@ describe("k.stored Exports: an exported place is judged in its own file", () => 
 
 describe("k.stored Places: a class field of direct type", () => {
   test(
-    "`class Q { private items: Promise<void>[] = []; add() { this.items.push(save()) } }` is one E1456 at `items`",
+    `\`class Q { private items: Promise<void>[] = []; add() { this.items.push(save()) } }\` is one E1456 at \`items\`, message \`${STORED}\``,
     () => {
       expectDiags(proj(top("class Q { private items: Promise<void>[] = []; add() { this.items.push(save()) } }")), [
-        want("E1456", "items: Promise<void>[]"),
+        want("E1456", "items: Promise<void>[]", STORED),
       ]);
     },
     CHECK_CASE_BOUND,

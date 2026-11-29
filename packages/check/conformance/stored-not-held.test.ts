@@ -8,7 +8,7 @@
 // k.given Not held "a carrier given to code check does not read (a kernel package, a plain npm package) whose parameter is typed to keep it: that code holds it;"
 // k.given Not held "a parameter a function hands only to itself, or two functions only to each other."
 // Each case here is a failure check does not see. It is asserted as no E1456 and no E1453 so the edge of the rule is pinned: a change that starts to refuse one of these changes this file.
-// Untestable here: k.given Not held "a store's state (k.store) that holds a `Result`": k.given names no store shape that holds one, and a fixture would invent it.
+// k.given Not held "a store's state (k.store) that holds a `Result`, `last: s.result(s.number(), Locked)` written by a transaction's `st.last = r` and read by no selector".
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text after the declarations of stored-support.ts.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,20 @@ import { afterAll, describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { A, type Files, R, SEED, expectNone, file, inFn, manifest, proj, top } from "./stored-support.ts";
 
+const LOCKED = file(
+  "modules/m/Locked.schema.ts",
+  "import { s } from '@keel/schema'\nexport const Locked = s.error('m.locked', s.object({}))\n",
+);
+const LOCK = `import { ok, s } from '@keel/schema'
+import { store, transaction } from '@keel/store'
+import { Locked } from './Locked.schema.ts'
+const State = s.object({ last: s.result(s.number(), Locked) })
+export const lock = store(State, { last: ok(0) })
+export const setLast = transaction(lock, 'm.setLast', s.object({ r: s.result(s.number(), Locked) }), (st, { r }) => {
+  st.last = r
+  return st
+})
+`;
 const BAG = file("modules/m/bag.ts", "export class Bag {\n  ps: Promise<void>[] = []\n}\n");
 /** A project on disk whose `node_modules` holds the plain npm package `plainhold`: the type pass reads an installed package from `root`. */
 const roots: string[] = [];
@@ -96,6 +110,11 @@ const CASES: readonly (readonly [string, string, Files])[] = [
         "declare const later: (f: () => Promise<void>) => void\n",
       ),
     ),
+  ],
+  [
+    "k.given Not held, a store's state that holds a `Result`",
+    "`last: s.result(s.number(), Locked)` written by a transaction's `st.last = r` and read by no selector",
+    proj(LOCK, "modules/m/lock.ts", [LOCKED]),
   ],
   [
     "k.given Not held, a property typed as a collection of carriers in an object-typed parameter",

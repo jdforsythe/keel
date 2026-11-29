@@ -30,9 +30,9 @@ describe("k.stored: a `Result` stored where nothing reads its failure", () => {
 
   for (const reader of ["use(rs.every((r) => r.ok))", "use(rs.every((r) => r))"]) {
     test(
-      `\`${BATCH}\` followed by \`${reader}\` is one E1453 at \`rs\``,
+      `\`${BATCH}\` followed by \`${reader}\` is one E1453 at \`rs\`, message \`${NOT_READ}\``,
       () => {
-        expectDiags(proj(inFn(`${BATCH}\n${reader}`)), [want("E1453", AT_RS)]);
+        expectDiags(proj(inFn(`${BATCH}\n${reader}`)), [want("E1453", AT_RS, NOT_READ)]);
       },
       CHECK_CASE_BOUND,
     );
@@ -53,7 +53,7 @@ describe("k.stored: a `Result` stored where nothing reads its failure", () => {
   }
 
   test(
-    "for any generated batch size and any generated callback that reads only `ok` or `value`, the batch is one E1453 at `rs`, and a callback that reads `error` makes it none",
+    "for any generated batch size and any generated callback that reads only `ok` or `value`, the batch is one E1453 at `rs`, message `Result's failure not read: return r, or use r.error`, and a callback that reads `error` makes it none",
     () => {
       fc.assert(
         fc.property(
@@ -66,7 +66,7 @@ describe("k.stored: a `Result` stored where nothing reads its failure", () => {
           ),
           (n, blind) => {
             const batch = `const rs = await Promise.all([${Array.from({ length: n }, () => "prr()").join(", ")}])`;
-            expectDiags(proj(inFn(`${batch}\n${blind}`)), [want("E1453", AT_RS)], blind);
+            expectDiags(proj(inFn(`${batch}\n${blind}`)), [want("E1453", AT_RS, NOT_READ)], blind);
             expectNone(proj(inFn(`${batch}\n${blind}\nrs.forEach((r) => { if (!r.ok) use(r.error) })`)), blind);
           },
         ),

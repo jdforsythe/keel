@@ -1,5 +1,8 @@
 // Fixture helpers for the k.stored and k.given check suites (not a test file). Public API only. Seed 1337 for every property.
 // Built on failures-support.ts: the same `check` call, module manifest and position reader.
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { expect } from "vitest";
 import { type Files, at, diagsOf, file, manifest } from "./failures-support.ts";
 
@@ -17,6 +20,12 @@ export const EXPORTED = "promise exported, never awaited here: export a function
 export const RESULT_EXPORTED = "Result exported, failure not read here: export a function that returns it";
 export const LOST = "promise given where its type is lost: await it, or type the parameter as a promise";
 export const RESULT_LOST = "Result given where its type is lost: read its error, or type the parameter as a Result";
+/** k.given Lost: a value returned, or stored in a name or property, whose written type keeps none. */
+export const RETURNED_LOST = "promise returned where its type is lost: await it, or type the return as a promise";
+export const RESULT_RETURNED_LOST =
+  "Result returned where its type is lost: read its error, or type the return as a Result";
+export const STORED_LOST = "promise stored where its type is lost: await it, or type the name as a promise";
+export const RESULT_STORED_LOST = "Result stored where its type is lost: read its error, or type the name as a Result";
 export const PARAMETER = "promise parameter never awaited: await it or return it, or take only what is read";
 export const RESULT_PARAMETER = "Result parameter not read: read its error or return it, or take only what is read";
 /** k.floating 3: the three messages of a dropped `async` function, by where it is given. */
@@ -215,3 +224,28 @@ export const TAKEN: readonly string[] = [
   "namespace",
   "constructor",
 ];
+
+/**
+ * A project on disk, so the type pass resolves what `node_modules` holds: `files` and `installed` (an npm package's
+ * `package.json` and `.d.ts` among them) are written under a fresh folder, and each kernel package in `kernel`
+ * (`reactive` for `@keel/reactive`) is linked to its folder in this repository. Returns the folder, for `check`'s `root`.
+ * Each folder is removed by `removeOnDisk`, which a suite calls in `afterAll`.
+ */
+const disks: string[] = [];
+export const onDisk = (files: Files, installed: Files = [], kernel: readonly string[] = []): string => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "keel-conformance-disk-")));
+  disks.push(root);
+  const put = (path: string, text: string): void => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  put("package.json", '{"name":"p","private":true,"type":"module"}\n');
+  for (const f of [...installed, ...files]) put(f.path, f.source);
+  if (kernel.length > 0) mkdirSync(join(root, "node_modules/@keel"), { recursive: true });
+  for (const k of kernel)
+    symlinkSync(realpathSync(new URL(`../../${k}`, import.meta.url)), join(root, "node_modules/@keel", k));
+  return root;
+};
+export const removeOnDisk = (): void => {
+  for (const root of disks.splice(0)) rmSync(root, { recursive: true, force: true });
+};

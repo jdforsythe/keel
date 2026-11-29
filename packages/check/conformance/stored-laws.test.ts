@@ -4,11 +4,12 @@
 // - a refused store with one read added in any one reading position is accepted;
 // - a verdict does not depend on what a place is called;
 // - a verdict does not depend on the order of the statements after the declaration.
+// Each refusal is a name with uses: k.stored Refusals' `promise stored, never awaited: await it, return it or give it to an owner` and `Result's failure not read: return r, or use r.error`.
 // Seed 1337. The type pass is on. Fixtures are statements in an exported `async function f()` of `modules/m/a.ts`. `keep` is declared with a parameter typed as the collection, so the type the argument meets keeps it.
 import fc from "fast-check";
 import { describe, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
-import { R, SEED, TAKEN, expectDiags, expectNone, inFn, proj, want } from "./stored-support.ts";
+import { NOT_READ, R, SEED, STORED, TAKEN, expectDiags, expectNone, inFn, proj, want } from "./stored-support.ts";
 
 const KEEP = `declare const keep: (xs: Iterable<Promise<void>>) => Promise<void>\ndeclare const keepR: (xs: readonly ${R}[]) => void\n`;
 
@@ -55,7 +56,7 @@ describe("k.stored Reads: the laws of a place and its reads", () => {
           fc.constantFrom(...PROMISE_READS),
           ([store, at, it], [pos, read]) => {
             const refused = named(store, "ps");
-            expectDiags(proj(inFn(refused, KEEP)), [want("E1456", named(at, "ps"))], refused);
+            expectDiags(proj(inFn(refused, KEEP)), [want("E1456", named(at, "ps"), STORED)], refused);
             const accepted = `${refused}\n${read.split("IT").join(named(it, "ps"))}`;
             expectNone(proj(inFn(accepted, KEEP)), `position ${pos}: ${accepted}`);
           },
@@ -72,7 +73,7 @@ describe("k.stored Reads: the laws of a place and its reads", () => {
       fc.assert(
         fc.property(fc.constantFrom(...RESULT_READS), ([pos, read]) => {
           const refused = named(RESULT_STORE, "rs");
-          expectDiags(proj(inFn(refused, KEEP)), [want("E1453", `rs: ${R}[]`)], refused);
+          expectDiags(proj(inFn(refused, KEEP)), [want("E1453", `rs: ${R}[]`, NOT_READ)], refused);
           expectNone(proj(inFn(`${refused}\n${named(read, "rs")}`, KEEP)), `position ${pos}`);
         }),
         { seed: SEED, numRuns: 5 },
@@ -91,7 +92,7 @@ describe("k.stored Reads: the laws of a place and its reads", () => {
           fc.constantFrom(...PROMISE_READS),
           (n, [store, at, it], [, read]) => {
             const refused = named(store, n);
-            expectDiags(proj(inFn(refused, KEEP)), [want("E1456", named(at, n))], refused);
+            expectDiags(proj(inFn(refused, KEEP)), [want("E1456", named(at, n), STORED)], refused);
             expectNone(proj(inFn(`${refused}\n${read.split("IT").join(named(it, n))}`, KEEP)), `${n}: ${read}`);
           },
         ),
@@ -113,7 +114,7 @@ describe("k.stored Reads: the laws of a place and its reads", () => {
             const decl = "const ps: Promise<void>[] = []";
             expectDiags(
               proj(inFn([decl, ...order].join("\n"))),
-              [want("E1456", "ps: Promise<void>[]")],
+              [want("E1456", "ps: Promise<void>[]", STORED)],
               order.join("; "),
             );
             const withRead = [...order.slice(0, slot), "await Promise.all(ps)", ...order.slice(slot)];

@@ -871,14 +871,14 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
       mod("m", [], []),
       f(
         "modules/m/a.ts",
-        "import { supervise } from '@keel/ctx'\nimport type { Ctx } from '@keel/ctx'\nimport type { KeelError } from '@keel/schema'\ndeclare const ctx: Ctx\ndeclare const f: () => number\ndeclare const T: KeelError<'m.t', null>\nexport const a = supervise(ctx, 'm.run', f, T)\n",
+        "import { supervise } from '@keel/ctx'\nimport type { Ctx } from '@keel/ctx'\nimport type { KeelError } from '@keel/schema'\ndeclare const ctx: Ctx\ndeclare const f: () => number\ndeclare const T: KeelError<'m.t', null>\nexport const a = () => supervise(ctx, 'm.run', f, T)\n",
       ),
     ],
     clean: [
       mod("m", [], []),
       f(
         "modules/m/a.ts",
-        "import { attempt } from '@keel/schema'\nimport type { KeelError } from '@keel/schema'\ndeclare const f: () => number\ndeclare const T: KeelError<'m.t', null>\nexport const a = attempt(f, (x) => (x instanceof RangeError ? T : undefined))\n",
+        "import { attempt } from '@keel/schema'\nimport type { KeelError } from '@keel/schema'\ndeclare const f: () => number\ndeclare const T: KeelError<'m.t', null>\nexport const a = () => attempt(f, (x) => (x instanceof RangeError ? T : undefined))\n",
       ),
     ],
   },

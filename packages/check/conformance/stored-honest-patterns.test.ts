@@ -2,11 +2,26 @@
 // Spec: k.stored, clause "In `modules/m/once.ts`, `const inflight = new Map<string, Promise<number>>()` and an exported `once(key)` that runs `const hit = inflight.get(key)`, `if (hit !== undefined) return hit`, `const p = load(key)`, `inflight.set(key, p)` and `return p`, with `load` typed `(key: string) => Promise<number>`, is no E1456."
 // k.stored Reads, positions 1 to 7; k.floating 5 for the race; k.failures Sinks 2 for a returned `Result`; k.floating Owners for the debounced save.
 // Seed 1337 (the property below). The type pass is on. The clause's patterns are asserted as it writes them; the others are the honest patterns a rule on stored carriers must keep, each written in full: a batch of `Result`s, a queue drained by `shift` behind an exported object, a busy guard cleared in `finally`, a pool, a retry, a function returning a `Result`, a promise a module starts once, a race with a timer, and a debounced save in its two task forms.
+// Work serialised in order: k.stored Least set "A move in a cycle reads nothing" refuses a promise chain only moved into itself (`chain = chain.then(f)`), and an awaited chain is read (Reads 1); a queue of steps keeps functions, and "A function type … keep[s] none", so it is no place.
+// Background work on a server parked in a field: k.given Lost "A value that initializes or is assigned to a name or property whose written type keeps none … is refused at the value", and "`Promise<unknown>` for a promise of a `Result`" keeps none of the `Result`; the holder is `declare`d, so it is no place (k.stored Places).
 // The debounced save in host element code calls `out.task` (k.host-work); the app form awaits `ctx.clock.after(300, signal)` in a task's work (k.floating Owners).
 import fc from "fast-check";
 import { describe, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
-import { A, HEAD, R, SEED, expectNone, inFn, proj, top } from "./stored-support.ts";
+import {
+  A,
+  HEAD,
+  R,
+  RESULT_STORED_LOST,
+  SEED,
+  STORED,
+  expectDiags,
+  expectNone,
+  inFn,
+  proj,
+  top,
+  want,
+} from "./stored-support.ts";
 
 const CLAUSE: readonly (readonly [string, string])[] = [
   [
@@ -165,6 +180,83 @@ describe("k.stored: the honest patterns keep a form", () => {
           },
         ),
         { seed: SEED, numRuns: 8 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+});
+
+const CHAIN =
+  "let chain: Promise<void> = Promise.resolve()\nchain = chain.then(() => save())\nchain = chain.then(() => save())";
+const STEPS = `const steps: (() => Promise<void>)[] = []
+export const work = {
+  add(step: () => Promise<void>) {
+    steps.push(step)
+  },
+  async drain() {
+    while (steps.length > 0) {
+      const step = steps.shift()
+      if (step !== undefined) await step()
+    }
+  },
+}`;
+const hub = (type: string): string =>
+  inFn("hub.delivering = prr()", `declare const hub: { delivering: ${type} | undefined }\n`);
+
+describe("k.stored: work serialised in order, and background work parked on a server", () => {
+  test(
+    `\`chain = chain.then(() => save())\` written twice after \`let chain: Promise<void> = Promise.resolve()\` is one E1456 at \`chain\`, message \`${STORED}\``,
+    () => {
+      expectDiags(proj(inFn(CHAIN)), [want("E1456", "chain: Promise<void>", STORED)]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "that chain followed by `await chain` is no E1456 and no E1453",
+    () => {
+      expectNone(proj(inFn(`${CHAIN}\nawait chain`)));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "an exported queue of steps, `add` pushing a `() => Promise<void>` and `drain` awaiting each step it shifts in order, is no E1456 and no E1453",
+    () => {
+      expectNone(proj(top(STEPS), "modules/m/work.ts"));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    `\`hub.delivering = prr()\` into a field typed \`Promise<unknown> | undefined\` is one E1453 at \`prr\`, message \`${RESULT_STORED_LOST}\`, and no E1456`,
+    () => {
+      expectDiags(proj(hub("Promise<unknown>")), [want("E1453", "prr()", RESULT_STORED_LOST)]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`hub.delivering = prr()` into a field typed as a promise of the `Result` is no E1456 and no E1453",
+    () => {
+      expectNone(proj(hub(`Promise<${R}>`)));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated number of links, a chain only moved into itself is one E1456 at its name and the same chain awaited once at the end is none",
+    () => {
+      fc.assert(
+        fc.property(fc.integer({ min: 1, max: 5 }), (n) => {
+          const body = [
+            "let chain: Promise<void> = Promise.resolve()",
+            ...Array.from({ length: n }, () => "chain = chain.then(() => save())"),
+          ].join("\n");
+          expectDiags(proj(inFn(body)), [want("E1456", "chain: Promise<void>", STORED)], body);
+          expectNone(proj(inFn(`${body}\nawait chain`)), body);
+        }),
+        { seed: SEED, numRuns: 5 },
       );
     },
     CHECK_CASE_BOUND,

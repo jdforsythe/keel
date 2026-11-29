@@ -1,6 +1,7 @@
 // Spec: k.stored, clause "In `modules/m/a.ts`, with `save` typed `() => Promise<void>`, `use` typed `(n: unknown) => void` and `el` an `HTMLElement`, each of these is one E1456 at the named name, message `promise stored, never awaited: await it, return it or give it to an owner`, when followed by nothing but the statements shown: `const ps: Promise<void>[] = []` with `ps.push(save())` and `use(ps.length)`, at `ps`; `const s = new Set<Promise<void>>()` with `s.add(save())` and `use(s.size)`, at `s`; `const m = new Map<string, Promise<void>>()` with `m.set('a', save())` and `use(m.size)`, at `m`; `const o: { p?: Promise<void> } = {}` with `o.p = save()` and `use(o)`, at `o`; `const k = new Map<Promise<void>, true>()` with `k.set(save(), true)`, at `k`; `const g = signal<Promise<void> | null>(null)` with `g.set(save())`, at `g`."
 // Spec: k.stored, clause "There, `let last: Promise<void> | undefined` with `last = save()` and `use(typeof last)` is one E1456 at `last`, message `promise tested, not awaited: const p = f(); if (p) await p`; with no use of `last` after the assignment, one E1456 at `last`, message `promise not awaited, returned or passed on`."
-// Spec: k.stored, clause "`const p = save() as unknown` followed by `use(p)` is one E1456 at `p`; `const cfg = { writes: new Map<string, Promise<void>>() }` followed by `return cfg` is none, and followed by `use(cfg.writes.size)` one at `cfg`."
+// Spec: k.stored, clause "`const p = save() as unknown` followed by `use(p)` is one E1456 at `p`; `const cfg = { writes: new Map<string, Promise<void>>() }` followed by `return cfg` is none, and followed by `cfg.writes.set('a', save())` and `use(cfg.writes.size)` one at `cfg`."
+// k.stored Places "a place this code never stores into is not reported: nothing can be dropped"; Refusals "A name or field with uses: `promise stored, never awaited: await it, return it or give it to an owner`".
 // k.stored Reads "Every other position reads nothing: `.length`, `.size`, `typeof`, `!`, a comparison, a condition, a template, a statement, the receiver of `push`, `set` or `add`, an argument whose parameter is `unknown` or `any`".
 // Seed 1337 (the property below). The type pass is on. Each fixture is the clause's statements in an exported `async function f()` of `modules/m/a.ts`, after the declarations of stored-support.ts; `signal` is `@keel/reactive`'s.
 // A position is the first character of the name where it is declared (k.stored Refusals); the whole list of E1456 and E1453 is asserted, so "one" is one and no other.
@@ -60,9 +61,9 @@ describe("k.stored: a promise stored where nothing reads its outcome", () => {
   );
 
   test(
-    "`const p = save() as unknown` followed by `use(p)` is one E1456 at `p`",
+    `\`const p = save() as unknown\` followed by \`use(p)\` is one E1456 at \`p\`, message \`${STORED}\``,
     () => {
-      expectDiags(proj(inFn("const p = save() as unknown\nuse(p)")), [want("E1456", "p = save()")]);
+      expectDiags(proj(inFn("const p = save() as unknown\nuse(p)")), [want("E1456", "p = save()", STORED)]);
     },
     CHECK_CASE_BOUND,
   );
@@ -76,16 +77,25 @@ describe("k.stored: a promise stored where nothing reads its outcome", () => {
   );
 
   test(
-    "`const cfg = { writes: new Map<string, Promise<void>>() }` followed by `use(cfg.writes.size)` is one E1456 at `cfg`",
+    `\`const cfg = { writes: new Map<string, Promise<void>>() }\` followed by \`cfg.writes.set('a', save())\` and \`use(cfg.writes.size)\` is one E1456 at \`cfg\`, message \`${STORED}\``,
     () => {
-      const body = "const cfg = { writes: new Map<string, Promise<void>>() }\nuse(cfg.writes.size)";
-      expectDiags(proj(inFn(body)), [want("E1456", "cfg = {")]);
+      const body =
+        "const cfg = { writes: new Map<string, Promise<void>>() }\ncfg.writes.set('a', save())\nuse(cfg.writes.size)";
+      expectDiags(proj(inFn(body)), [want("E1456", "cfg = {", STORED)]);
     },
     CHECK_CASE_BOUND,
   );
 
   test(
-    "for any generated number of stores and any generated set of uses that read nothing (`.length`, `typeof`, `!`, a comparison, a condition, a template, an argument typed `unknown`), the array is one E1456 at its declared name, and one `await Promise.all(ps)` after them makes it none",
+    "k.stored Places, a place this code never stores into is not reported: `const cfg = { writes: new Map<string, Promise<void>>() }` followed by `use(cfg.writes.size)` alone is none",
+    () => {
+      expectNone(proj(inFn("const cfg = { writes: new Map<string, Promise<void>>() }\nuse(cfg.writes.size)")));
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "for any generated number of stores and any generated set of uses that read nothing (`.length`, `typeof`, `!`, a comparison, a condition, a template, an argument typed `unknown`), the array is one E1456 at its declared name, message `promise stored, never awaited: await it, return it or give it to an owner`, and one `await Promise.all(ps)` after them makes it none",
     () => {
       const NON_READS = [
         "use(ps.length)",
@@ -103,7 +113,7 @@ describe("k.stored: a promise stored where nothing reads its outcome", () => {
             ...Array.from({ length: stores }, () => "ps.push(save())"),
             ...uses,
           ].join("\n");
-          expectDiags(proj(inFn(body)), [want("E1456", "ps: Promise<void>[]")], body);
+          expectDiags(proj(inFn(body)), [want("E1456", "ps: Promise<void>[]", STORED)], body);
           expectNone(proj(inFn(`${body}\nawait Promise.all(ps)`)), body);
         }),
         { seed: SEED, numRuns: 8 },

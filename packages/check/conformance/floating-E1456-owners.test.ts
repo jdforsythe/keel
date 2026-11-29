@@ -18,6 +18,7 @@ import {
   LISTENER,
   SEED,
   STATEMENT,
+  STORED,
   TIMER,
   expectDiags,
   expectNone,
@@ -63,6 +64,15 @@ describe("k.floating 3: an `async` function at a listener, at a timer and at a n
       CHECK_CASE_BOUND,
     );
   }
+
+  test(
+    `a timer is \`setTimeout\` or \`setInterval\`: \`delay(async () => { await save() }, 0)\` with \`delay\` declared \`(f: () => void, ms: number) => void\` is one E1456 at \`async\`, message \`${DROPPED_FN}\``,
+    () => {
+      const head = "declare const delay: (f: () => void, ms: number) => void\n";
+      expectDiags(proj(top("delay(async () => { await save() }, 0)", head)), [want("E1456", "async", DROPPED_FN)]);
+    },
+    CHECK_CASE_BOUND,
+  );
 
   test(
     "`el.addEventListener('click', () => (save(), undefined))` is one E1456 at `save`, message `promise not awaited, returned or passed on`, with no fix",
@@ -205,7 +215,7 @@ export const offsiteMark = hostCode<{ n: number }, never, undefined>({
   },
 })
 `;
-      expectDiags(proj(source, "modules/m/offsiteMark.ts"), [want("E1456", "pending: Promise<unknown>[]")]);
+      expectDiags(proj(source, "modules/m/offsiteMark.ts"), [want("E1456", "pending: Promise<unknown>[]", STORED)]);
     },
     CHECK_CASE_BOUND,
   );
