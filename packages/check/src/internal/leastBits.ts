@@ -42,7 +42,11 @@ type Table = {
 export function leastBits(): (step: (t: ts.Type) => number) => (t: ts.Type) => number {
   const stack: Frame[] = [];
   const tables: Table[] = [];
-  /** The types of a cycle read since a frame began: the frame settles them when it ends as the cycle's lowest. */
+  /**
+   * The types of a cycle read since a frame began, each once: the frame settles each of them once, with its last value,
+   * when it ends as the cycle's lowest. A type read again in the same round (after the frame it leaned on has ended) is
+   * the same member, its value in `known` replaced.
+   */
   const members: { readonly table: Table; readonly t: ts.Type }[] = [];
   const lean = (low: number, cut: boolean, changed: boolean): void => {
     const top = stack.at(-1);
@@ -115,7 +119,7 @@ export function leastBits(): (step: (t: ts.Type) => number) => (t: ts.Type) => n
       const joined = seed | bits;
       table.seeds.set(t, joined);
       if (owner !== undefined) table.known.set(t, { bits: joined, owner, round: owner.round });
-      members.push({ table, t });
+      if (!members.some((m) => m.table === table && m.t === t)) members.push({ table, t });
       lean(frame.low, frame.cut, frame.changed || joined !== seed);
       return joined;
     }
