@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// Spec: k.runtime, clause "A `dialog` or `alertdialog` `Part`: with `enter`, `open` true sets `data-k-entering` after `showModal()`; with `exit`, `open` false calls `close()` in the commit, moves focus as k.aria Behavior says, and plays the exit, bounded as above, on the closed dialog, which a `dialog[data-k-exiting]` rule keeps shown outside the top layer, `inert`."
+// k.runtime, clause "A `dialog` or `alertdialog` `Part`: with `enter`, `open` true sets `data-k-entering` after `showModal()`; with `exit`, `open` false calls `close()` in the commit, moves focus as k.aria Behavior says, and plays the exit, bounded as above, on the closed dialog, which a `dialog[data-k-exiting]` rule keeps shown outside the top layer, `inert`."
 // Seed: 1337.
-// Only the half a DOM without animations can show is asserted: with `exit`, `open` false calls `close()` once in the commit and focus goes to the element focused at open. That the closed dialog stays displayed, `inert` and `data-k-exiting` until the exit ends, and the bound of delay plus duration plus one frame, need a real browser (owed e2e: see the Chromium clause of k.runtime Motion).
+// Only the half a DOM without animations can show is asserted: with `exit`, `open` false calls `close()` once in the commit and focus goes to the element focused at open. That the closed dialog stays displayed, `inert` and `data-k-exiting` until the exit ends, and the bound of delay plus duration plus one frame, need a real browser: packages/runtime-dom/conformance/motion-browser-dialog.test.ts.
 // Assumed: `exit` is passed to `Part` as a prop, as k.aria Motion says it is for a `Part`.
 import { createCtx } from "@keel/ctx";
 import { scope, signal as newSignal } from "@keel/reactive";
