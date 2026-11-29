@@ -1,0 +1,17 @@
+{
+  "skill": "keel-testing",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 1989,
+  "maxTokens": 2000,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 42684,
+    "output": 1072
+  },
+  "costUsd": 0.2488368,
+  "durationMs": 16241,
+  "startedAt": "2026-11-29T04:10:05.820Z"
+}
