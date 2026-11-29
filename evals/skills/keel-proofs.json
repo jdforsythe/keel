@@ -1,0 +1,18 @@
+{
+  "skill": "keel-proofs",
+  "maxTokens": 2250,
+  "prompt": "In Keel, a store holds a list of string ids that must stay unique. Check it over every reachable state from a small set of payloads, prove it for every list and id the schemas allow, show what a failed proof reports, run a fetch under network faults, and say which ledger rung each test earns and when to use a property instead.",
+  "expect": [
+    "explore(",
+    "payloads",
+    "depth",
+    "prove(",
+    "@keel/testing/prove",
+    "E1716",
+    "simulate(",
+    "properties(",
+    "proven",
+    "exhaustive",
+    "probabilistic"
+  ]
+}

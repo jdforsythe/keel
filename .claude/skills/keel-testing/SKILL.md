@@ -1,6 +1,6 @@
 ---
 name: keel-testing
-description: "Test and check Keel code: @keel/testing render, renderRoute (stores pages too), fire, settle, find, a11y, focusOrder, sim ctx and net routes, properties, explore, simulate, prove, std-statecharts chart, ledger rungs; E170x, E1706, E1708-E1710, E1715-E1719, E1722, E1726, E1727, E1728, E1729, E1730, E1732, E1733, W1733, W1608, W1723, E1108"
+description: "Test and check Keel code: @keel/testing render, renderRoute (stores pages too), fire, settle, find, a11y, focusOrder, sim ctx and net routes, properties, std-statecharts chart, ledger rungs; E170x, E1706, E1719, E1722, E1726, E1730, E1732, E1733, W1733, W1723, E1108"
 ---
 
 # Testing and correctness
@@ -39,69 +39,29 @@ test("adds a todo", async () => {
 - `h.requests()` lists what the page sent, `{ method, url, headers }` (header names only), in order: with `app` or `shell` that browser's own, else every fetch on `ctx` while the handle is open. An unrouted, dropped or offline request fails nothing: assert the whole log with `toEqual`. With `identity.ts` a route test passes it, as the built entry does: `import mount from '../identity.ts'`, `renderRoute(id, { routes, mount })`; the router then reads `/__keel/user` (not with `user`) and matches no page under the mount. Without `mount` no read is sent and the test is E1730; `mount` with `app` is E1722.
 - A passing `renderRoute` per page runs axe-core, token contrast and reversed focus order and makes `a11y:` claims; E1703, E1804, E1820, E1821 fail it. E1702: role or name differs from the tree's `a11y.json`. Without `artifacts` a render takes it and `tokens.ts`; given, those alone (`{}`: none).
 
-## Properties, exploration, simulation, proof
+## Properties
 
 ```ts
-import { createCtx } from "@keel/ctx";
-import { action, manifest } from "@keel/router";
-import { contract } from "@keel/router/contract";
-import { ok, s } from "@keel/schema";
-import { createApp, topology } from "@keel/server";
+import { s } from "@keel/schema";
 import { invariant, store, transaction } from "@keel/store";
-import { explore, properties, simulate } from "@keel/testing";
-import { prove } from "@keel/testing/prove";
-import { expect, test } from "vitest";
 
-const Count = s.object({ n: s.int({ min: 0, max: 9 }) });
-const count = store(Count, { n: 0 }, { id: "demo.count" });
+export const count = store(s.object({ n: s.int({ min: 0, max: 9 }) }), { n: 0 }, { id: "demo.count" });
 invariant(count, (v) => v.n >= 0);
-const inc = transaction(count, "demo.inc", s.object({}), (v) => (v.n < 9 ? { n: v.n + 1 } : v));
-const dec = transaction(count, "demo.dec", s.object({}), (v) => (v.n > 0 ? { n: v.n - 1 } : v));
+export const inc = transaction(count, "demo.inc", s.object({}), (v) => (v.n < 9 ? { n: v.n + 1 } : v));
+```
 
-test("every reachable state keeps the invariant", () => {
-  expect(explore([inc, dec]).complete).toBe(true);
-});
+```ts
+import { properties } from "@keel/testing";
+import { test } from "vitest";
+import { inc } from "../modules/demo/inc.ts";
+
 test("a transaction is deterministic and undoable", async () => {
   await properties(inc, { runs: 100, seed: 7 });
 });
-test("it holds for every state the schemas allow", async () => {
-  expect((await prove([inc, dec])).proven).toHaveLength(2);
-});
-test("a fetch survives drops, delays and 503s", async () => {
-  await simulate(
-    async ({ ctx, run }) => {
-      ctx.net.route("https://api.test/*", () => new Response("ok"));
-      const res = await ctx.net.fetch(new Request("https://api.test/n")).catch(() => null);
-      await run();
-      expect(res === null || res.status === 200 || res.status === 503).toBe(true);
-    },
-    { runs: 100, seed: 7 },
-  );
-});
-
-// A server app under `simulate` takes the run's `ctx`; faults make some requests 500.
-const c = contract("notes", { "notes.page": { path: "/notes" } });
-const post = action(c, "notes.page", { input: s.object({}) }, async () => ok(null));
-const routes = manifest(c, { "notes.page": { component: () => document.createElement("main"), POST: post } });
-
-test("a POST to the app replays to the same trace", async () => {
-  await simulate(
-    async ({ ctx, run }) => {
-      const app = await createApp({ topology: topology({ web: { modules: ["notes"], adapter: "node" } }), routes, ctx });
-      const headers = { origin: "http://localhost", "sec-fetch-site": "same-origin" };
-      await app.fetch(new Request("http://localhost/notes", { method: "POST", body: new URLSearchParams(), headers }));
-      await run();
-      await app.close();
-    },
-    { runs: 100, seed: 7 },
-  );
-});
 ```
 - `properties(Comp | tx, { runs: 100, seed })`: a component renders without throwing, matches `a11y.json`, has no axe violations and renders equally under one seed. A transaction's output parses, every `invariant(store, fn)` (from `@keel/store`, beside the store) holds, and `undo` restores. A plain-string `id` prop is generated id-shaped. E1704 carries the seed, run and shrunk case (`props`, `payload`, `state` in its `fix`); replay with `KEEL_SEED=<n>`.
-- `explore(txs, { from, payloads, depth, maxStates })` synchronously visits every state of one store, checking its invariants. Give `payloads: { 'demo.add': [...] }` where a payload schema is not finite (E1710). E1708 (thrown) an invariant broke (`data.snapshot` replays the shortest path); E1709 `maxStates` reached or a closed form that did not close. With a `depth` bound `complete` is `false` when states lie past it: assert `states.length` and `depth`, or `complete` only for the closed form.
 - A store factory, `savedStores()`, makes reactive state: run it in `scope(() => undefined, { detached: true }).run` (else E1203, E1208); test defects with `isDefect(v, code)`.
-- `simulate(scenario, { runs, seed, horizon, replay, law, budget })` runs the scenario, in the run's async context, under generated delays, drops, `lost` responses, 503s, storage failures and offline windows. When no work of the run is pending, `simulate` moves the clock to the next deadline or offline window edge, up to the horizon, so a scenario awaits a job's effect, a statement or a delayed request directly; a harness call resolves on a turn where nothing else of the run is pending. Pending work is every asynchronous resource but a promise made outside held work (a real timer, a hash, a file read) until Node closes it; held work until delivered, in start order once no thread-pool request is pending; and a harness call not stalled on `ctx.net`; work waiting on `ctx.clock` is parked. `run()` waits to the horizon, `run(ms)` exactly `ms` (integer 0 to 600,000, else `schema.invalid`), `run(0)` drains work now, `horizon: 0` leaves the clock to `ctx.clock.advance`. A capability's sim factory gets `hold(label, start)` only for work that answers through something made outside the run, never around a clock wait. A sim ctx outside `simulate` is not driven. E1727: the scenario waits on nothing the run can move (raise `horizon` or `run(ms)`); E1728: held work waits on the sim clock, the run's real-time budget is spent with work in flight (`the budget ran out with work in flight: <labels>`; `budget` ms, else the test's timeout less a tenth, else 300,000 ms; never shrunk or replayed; mid-shrink the failure so far, `shrunk until the budget ran out`), or work outlives the scenario past the budget (`work outlived the scenario`: `app.close()`, `clearInterval`); E1729: two replays of one `SimRun` differ in trace, final storage and store values included (unseen work, or state kept across runs): the law check (on in `keel test`, `law` overrides; passing runs replayed after the last within the budget, `checked` counting them; `law: false` only for a scenario that counts its calls) or a failing run's two replays; `fix` shows `recorded:` and `replayed:`, entries' values reduced to type and size. An `import()` in app code is I/O the run neither waits for nor orders by seed (W1608): import statically. E1727 and E1728 reach the operator as E1704 with the shrunk `SimRun`; `{ replay: simRun }` reruns it; an empty `SimRun` makes any sim ctx driven.
-- `prove(txs)` from `@keel/testing/prove` (Node, optional peer `z3-solver`) proves the invariants by induction for every state and payload, for functions in the fragment (no function calls, loops or reassignment). E1715 outside the fragment (use `explore`; a format field such as `line` has no sort: store `s.string()`, keep the format in the form's schema); E1716 counterexample (strengthen the invariant), E1717 no verdict within `rlimit`, E1718 `z3-solver` missing.
+- Every reachable state (`explore`), every state the schemas allow (`prove`), async code under faults (`simulate`): keel-proofs.
 
 ## State charts
 
