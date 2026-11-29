@@ -25,7 +25,7 @@ type Frame = {
   readonly media: "screen" | "print" | undefined;
   /** What a `bg` overlay of the chain sits on: the `bg` the chain found under it, or undefined (each of its `over`). */
   readonly under: Value;
-  /** The opacity at rest, the product of the chain's (k.values Contrast); `null` when one is unread. */
+  /** The opacity at rest, the product of the chain's literal opacities (k.values Contrast); `null` for a name the tokens lack. */
   readonly opacity: number | null;
   /** The `bg` the chain finds above the nearest element setting an opacity, or undefined (white). */
   readonly above: Value;
@@ -218,7 +218,8 @@ export function judgeElements(
         const own = written(n.attributes, "opacity");
         const op =
           own === "absent" ? (look === null ? null : (setToken(set, "opacity") ?? setToken(role, "opacity"))) : own;
-        const alpha = op === undefined ? 1 : op === null ? null : opacityOf(op);
+        // An opacity check cannot read (an expression, a computed look, a spread) judges the text as at full opacity.
+        const alpha = typeof op === "string" ? opacityOf(op) : 1;
         // A `bg` overlay this element sets sits on the `bg` its parent's chain found (k.a11y-static Overlays).
         const fresh = bg !== parent.bg && isOverlay(bg);
         return {
