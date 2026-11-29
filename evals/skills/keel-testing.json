@@ -1,6 +1,5 @@
 {
   "skill": "keel-testing",
-  "maxTokens": 2000,
   "prompt": "In Keel, how do I test a route that loads data over the network and fire a click, check a transaction with generated payloads, and which ledger rung does that earn? Which code do I get for a selector-shaped id?",
   "expect": ["renderRoute", "fire", "settle", "ctx.net.route", "E1701", "properties(", "probabilistic"]
 }
