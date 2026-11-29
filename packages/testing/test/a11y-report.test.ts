@@ -25,6 +25,7 @@ describe("criteriaOf", () => {
     expect(criteriaOf("E1804")).toEqual(["1.4.3"]);
     expect(criteriaOf("E1820")).toEqual(["1.3.2", "2.4.3"]);
     expect(criteriaOf("E1821")).toEqual(["1.3.5"]);
+    expect([criteriaOf("E1828"), criteriaOf("E1829"), criteriaOf("E1830")]).toEqual([["2.2.2"], ["2.3.3"], ["2.3.1"]]);
   });
 
   it("maps axe-core rules by their wcag tags, and anything else to none", () => {
