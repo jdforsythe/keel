@@ -166,6 +166,39 @@ const started = start()
 export const ready = () => started
 ```
 
+Work serialised in order. A chain moved only into itself, `let chain = Promise.resolve()` with `chain = chain.then(step)`, is a cycle of moves and is refused at `chain` (k.stored Least set): a rejection in it is seen by nobody. The accepted form is a queue of steps that an owner drains, awaiting each, so every step's outcome is read where it runs:
+
+```ts
+// modules/steps/steps.ts
+const queue: (() => Promise<void>)[] = []
+export const steps = {
+  add(step: () => Promise<void>) {
+    queue.push(step)
+  },
+  async drain() {
+    for (let step = queue.shift(); step !== undefined; step = queue.shift()) await step()
+  },
+}
+```
+
+Background work on a server. A server has no task (k.task Where it runs): work that outlives the call that starts it is a job, a runner, or the request's own awaited work. A callback of outside code (a storage watch, a driver's listener) starts nothing itself and parks no promise in a field: it puts a step in the queue of the request that owns it, and that request's loader takes the steps one at a time and awaits each. `@keel/std-channels` is written so: a stream's deliveries, a save the storage watch reports among them, are steps in the stream's inbox, and the live loader that serves the stream awaits each before it yields the event.
+
+```ts
+// a live loader's body
+const inbox = queueOf<() => Promise<Event | undefined>>()
+const leave = join(hub, { saved: (store, head) => inbox.push(() => deliver(store, head)) })
+try {
+  for (;;) {
+    const step = await inbox.next(signal)
+    if (step === undefined) return
+    const event = await step()
+    if (event !== undefined) yield ok(event)
+  }
+} finally {
+  leave()
+}
+```
+
 `Promise.race` with a timeout. Unchanged: k.floating 5 passes it when each operand is a promise of a `Result`, or a name awaited again after the race.
 
 A debounced save. No carrier is stored, so k.stored judges nothing. The form with an `async` callback, `setTimeout(async () => { await save() }, 300)`, is refused by D7; it is a row of the finding. What is accepted: in host element code `setTimeout(() => out.task(() => save()), 300)`, and in app code a task whose work awaits `ctx.clock.after(300, signal)` and then `save()`, which the timer's message names.
@@ -411,6 +444,12 @@ k.floating, changed:
 k.failures, changed:
 - Clause 2: `use(r)` becomes `keep(r)` with a `Result` parameter; `drop(r)` as the only use, `drop` taking `unknown`, is one E1453 at `r`.
 - Clause 4: `drop(save())`, `hand(save())` and `String(save())` are one E1456 each at `save`, the lost-type message; `const h = new Holder(save())` then `await h.p` is none.
+
+The two patterns of section 3 added with the build, owed:
+- k.stored: `let chain = Promise.resolve()` with `chain = chain.then(() => save())`, twice, is one E1456 at `chain`; with `await chain` after them, none.
+- k.stored: a module-level `const queue: (() => Promise<void>)[] = []` with an exported object whose `add` runs `queue.push(step)` and whose `async drain` runs `for (let step = queue.shift(); step !== undefined; step = queue.shift()) await step()` is none.
+- k.given: `hub.delivering = prr()` with `hub` a parameter typed `{ delivering: Promise<unknown> | undefined }` is one E1453 at `prr`, the stored message; typed `Promise<Result<…>> | undefined`, none.
+- std.channels: a save the storage watch reports reaches a stream after the deliveries reported before it, and a shared read that fails ends the streams holding the watch as a drop, with no `unhandledRejection`.
 
 The fixture `packages/testing/conformance/fixtures/e2e/extra-pages.ts`: `offsiteMark` takes the form in section 5, and `mark()` gives `mount` its third parameter. Its end-to-end assertions on `a.offsite.out` (`reached`, `failed`) hold as written; any assertion on `data-settled` goes.
 

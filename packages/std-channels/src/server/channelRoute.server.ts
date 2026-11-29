@@ -18,6 +18,7 @@ import { allowed } from "./internal/allowed.ts";
 import { canonicalJson } from "./internal/canonicalJson.ts";
 import { followAll } from "./internal/followAll.ts";
 import { full } from "./internal/full.ts";
+import { headOf } from "./internal/headOf.ts";
 import { hubOf } from "./internal/hubOf.ts";
 import { inbox } from "./internal/inbox.ts";
 import { join } from "./internal/join.ts";
@@ -145,45 +146,44 @@ export function channelRoute<P, M, S>(
       yield closed("full");
       return;
     }
-    const box = inbox<M>();
     const list = storesIn(stores);
     const ids = new Set(list.map((st) => st.id));
-    let chain = Promise.resolve();
     let out = false;
     type Event = ChannelEvent<M>;
-    type Step = Promise<void> | undefined;
+    /** What a delivery gives the stream: its event, or none. */
+    type Step = Event | undefined | Promise<Event | undefined>;
+    // The stream's deliveries, in the order they were reported. The loader below takes them one at a time and awaits
+    // each, so one stream's checks keep their order, run apart from other streams', and are its request's own work.
+    const box = inbox<() => Step>();
     /** `event`, or `closed` `denied` in its place; a closed stream gets nothing after. */
-    const verdict = (event: Event, still: boolean): undefined => {
+    const verdict = (event: Event, still: boolean): Event => {
       out = !still;
-      box.push(out ? { kind: "closed", reason: "denied" } : event);
-      return undefined;
+      return out ? { kind: "closed", reason: "denied" } : event;
     };
     // Decided once, at open: with nothing to judge (`currentUser.fixed`: no identity source, or a verified `x-keel-user`)
     // a member's event goes out as is, with no identity code, clock read or promise on its path. Else the request the
     // stream opened with is asked again before each delivery, an answer less than a second old standing; a
-    // `currentUser()` that fails is a denial. Run inside `chain`, so one stream's checks keep its order and run apart
-    // from other streams'.
+    // `currentUser()` that fails is a denial.
     let checked: number | undefined;
-    const judge: (event: Event, isMember: boolean) => Step = currentUser.fixed
+    const judge: (event: Event, isMember: boolean) => Event | Promise<Event> = currentUser.fixed
       ? verdict
       : (event, isMember) => {
           if (!isMember) return verdict(event, false);
           if (checked !== undefined && ctx.clock.now() - checked < STANDS_MS) return verdict(event, true);
-          return (async (): Promise<void> => {
+          return (async (): Promise<Event> => {
             const now = await supervise(ctx, "channels.member", () => currentUser(), Rejected.make({}));
             if (!now.ok)
               switch (now.error.code) {
                 case "channels.rejected":
-                  verdict(event, false);
-                  return;
+                  return verdict(event, false);
               }
             checked = ctx.clock.now();
-            verdict(event, now.value === user);
+            return verdict(event, now.value === user);
           })();
         };
     /** `event` after `member` and, when there is one to judge, the user check; a member check that fails is a denial. */
     const deliver = (event: Event, member: () => Promise<boolean> | boolean): Step => {
-      if (out) return;
+      if (out) return undefined;
       // The wrapper object keeps a returned promise from being awaited by `supervise`: only a synchronous throw is taken.
       const asked = supervise(ctx, "channels.member", () => ({ answer: member() }), Rejected.make({}));
       if (!asked.ok)
@@ -194,15 +194,14 @@ export function channelRoute<P, M, S>(
       const m = asked.value.answer;
       return typeof m === "boolean"
         ? judge(event, m)
-        : (async (): Promise<void> => {
+        : (async (): Promise<Event> => {
             const isMember = await supervise(ctx, "channels.member", () => m, Rejected.make({}));
             if (!isMember.ok)
               switch (isMember.error.code) {
                 case "channels.rejected":
-                  verdict(event, false);
-                  return;
+                  return verdict(event, false);
               }
-            await judge(event, isMember.value);
+            return judge(event, isMember.value);
           })();
     };
     const leave = join(ctx, hub, {
@@ -219,28 +218,43 @@ export function channelRoute<P, M, S>(
             case "schema.invalid":
               return;
           }
-        chain = chain.then(() => deliver({ kind: "message", message: r.value }, () => true));
+        box.push(() => deliver({ kind: "message", message: r.value }, () => true));
       },
-      // A re-read or `member` that fails is a denial; the chain goes on for later saves.
+      // A re-read or `member` that fails is a denial; the queue goes on for later saves.
       saved: (store, head, read) => {
-        if (!ids.has(store)) return;
-        const last = delivered.get(store) ?? Number.NEGATIVE_INFINITY;
-        if (head === last) return;
-        delivered.set(store, head);
-        // A head below the last delivered: the store's count restarted (its storage was replaced), so the client re-reads.
-        if (head < last) {
-          chain = chain.then(() => deliver({ kind: "reset" }, () => allowed(ctx, member, at)));
-          return;
-        }
-        chain = chain.then(() =>
-          deliver({ kind: "saved", store, head }, async () => (await reread(list, read)) && allowed(ctx, member, at)),
-        );
+        if (ids.has(store)) box.push(() => save(store, head, read));
+      },
+      // A key the storage watch reported: read in this stream's turn. A read that failed or was not in time ends the
+      // stream as a drop.
+      committed: (store, key, read) => {
+        if (decl.stores === undefined) return;
+        box.push(async () => {
+          const got = await read(key);
+          if (got === undefined) {
+            drop.abort();
+            return undefined;
+          }
+          const head = headOf(got);
+          return head === undefined || !ids.has(store) ? undefined : save(store, head, read);
+        });
       },
     });
+    /** The delivery of a save of `store` at `head`: none for the head last delivered. */
+    const save = (store: string, head: number, read: (key: string) => Promise<string | null | undefined>): Step => {
+      const last = delivered.get(store) ?? Number.NEGATIVE_INFINITY;
+      if (head === last) return undefined;
+      delivered.set(store, head);
+      // A head below the last delivered: the store's count restarted (its storage was replaced), so the client re-reads.
+      if (head < last) return deliver({ kind: "reset" }, () => allowed(ctx, member, at));
+      return deliver(
+        { kind: "saved", store, head },
+        async () => (await reread(list, read)) && allowed(ctx, member, at),
+      );
+    };
     // A `lost` report or a follow not listening in time ends the stream as a drop: no `closed`, so the client reopens.
     const drop = new AbortController();
     const recheck = (): void => {
-      chain = chain.then(() => deliver({ kind: "changed" }, () => allowed(ctx, member, at)));
+      box.push(() => deliver({ kind: "changed" }, () => allowed(ctx, member, at)));
     };
     // Heads a stream delivered, per store: local and remote saves of one store reach it as one rising sequence.
     const delivered = new Map<string, number>();
@@ -257,8 +271,10 @@ export function channelRoute<P, M, S>(
       if (decl.stores !== undefined && unwatch === undefined) return;
       yield ok<ChannelEvent<M>>({ kind: "reset" });
       for (;;) {
-        const e = await box.next(until);
-        if (e === undefined) return;
+        const step = await box.next(until);
+        if (step === undefined) return;
+        const e = await step();
+        if (e === undefined) continue;
         if (e.kind === "closed") leave();
         yield ok(e);
         if (e.kind === "closed") return;

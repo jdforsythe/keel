@@ -28,13 +28,8 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     };
     const started = storage.watch((report) => {
       if (report.kind === "committed") {
-        // Supervised (k.supervise): a sink that throws is reported once, and the hub holds the delivery.
-        hub.delivering = supervise(
-          ctx,
-          "channels.storage",
-          () => remoteSaves(ctx, hub, report.keys),
-          Rejected.make({}),
-        );
+        // Each open stream takes the keys into its own queue: its request reads them and delivers, in order.
+        remoteSaves(ctx, hub, report.keys);
         return;
       }
       if (hub.watch === made) hub.watch = undefined;

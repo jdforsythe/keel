@@ -8,7 +8,7 @@ const saved = (head: number): ChannelEvent<never> => ({ kind: "saved", store: "a
 test("an inbox hands out what was pushed, in order, up to 256 unread; past that it ends", async () => {
   await fc.assert(
     fc.asyncProperty(fc.integer({ min: 0, max: 300 }), async (n) => {
-      const box = inbox<never>();
+      const box = inbox<ChannelEvent<never>>();
       const ac = new AbortController();
       for (let i = 0; i < n; i++) box.push(saved(i));
       if (n > 256) {
@@ -24,7 +24,7 @@ test("an inbox hands out what was pushed, in order, up to 256 unread; past that 
 });
 
 test("a waiting next resolves on a push, and undefined once the signal aborts", async () => {
-  const box = inbox<never>();
+  const box = inbox<ChannelEvent<never>>();
   const ac = new AbortController();
   const first = box.next(ac.signal);
   box.push({ kind: "reset" });

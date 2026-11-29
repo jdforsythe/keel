@@ -12,4 +12,9 @@ export interface Sink {
    * settled within 5,000 ms on `ctx.clock`.
    */
   saved(store: string, head: number, read: (key: string) => Promise<string | null | undefined>): void;
+  /**
+   * A stored snapshot `key` of `store` the storage watch reported committed (k.persist Watch): the stream reads its head
+   * in its own turn, through `read`, shared across sinks for the report.
+   */
+  committed(store: string, key: string, read: (key: string) => Promise<string | null | undefined>): void;
 }
