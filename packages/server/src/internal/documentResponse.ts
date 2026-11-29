@@ -14,6 +14,7 @@ import { nonceOf } from "./nonceOf.ts";
 import { policyHeader } from "./policyHeader.ts";
 import { schemeOf } from "./schemeOf.ts";
 import { snapshotStores } from "./snapshotStores.ts";
+import { motionOf } from "./motionOf.ts";
 import { themeOf } from "./themeOf.ts";
 
 /**
@@ -70,6 +71,7 @@ export function documentResponse(
     nonce,
     r.sv.schemes === true ? schemeOf(r.raw) : undefined,
     themeOf(r.raw, r.sv.themes),
+    motionOf(r.raw),
   );
   return new Response(r.method === "HEAD" ? null : html, {
     status,

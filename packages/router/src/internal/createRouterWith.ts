@@ -8,6 +8,7 @@ import type { ServerState } from "@keel/store/internal";
 import { isHref } from "../../unsafe/isHref.ts";
 import { routeStateOf } from "../../unsafe/routeStateOf.ts";
 import type { Href } from "../types/Href.ts";
+import type { NavigateOptions } from "../types/NavigateOptions.ts";
 import type { RouteTable } from "../types/RouteTable.ts";
 import type { Router } from "../types/Router.ts";
 import type { RouterHistory } from "../types/RouterHistory.ts";
@@ -337,7 +338,7 @@ export function createRouterWith<T extends RouteTable>(
   // An `Href` is a type; a value that slipped past it at run time is E1501 and goes nowhere unless it is an `Href` once
   // each `\` reads as `/` (as a URL parser reads it) and any hash is dropped: such a path stays on the origin, and one
   // no page matches (a raw `\`, k.mount-scope) is a document navigation there.
-  const navigate = (to: Href, o?: { readonly replace?: boolean }): Promise<void> =>
+  const navigate = (to: Href, o?: NavigateOptions): Promise<void> =>
     typeof to === "string" && isHref(to.replaceAll("\\", "/").replace(/#.*$/s, ""))
       ? go(to, o?.replace === true ? "replace" : "push", [])
       : Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));

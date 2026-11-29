@@ -1,6 +1,7 @@
 import { globalRefs, unwrapExpression } from "@keel/compiler/internal";
 import { type Expression, Visitor } from "oxc-parser";
 import { findingAt } from "../internal/findingAt.ts";
+import { hostCodeFiles } from "../internal/hostCodeFiles.ts";
 import { isAppPath } from "../internal/isAppPath.ts";
 import { isTestPath } from "../internal/isTestPath.ts";
 import { num } from "../internal/num.ts";
@@ -14,7 +15,13 @@ const CALLS: ReadonlyMap<string, string> = new Map([
   ["Math.random", "ctx.random.float()"],
 ]);
 /** Called path -> ctx replacement named in the message only: no exact rewrite (the brand is the author's). */
-const HINTS: ReadonlyMap<string, string> = new Map([["crypto.randomUUID", "ctx.random.id(brand)"]]);
+const HINTS: ReadonlyMap<string, string> = new Map([
+  ["crypto.randomUUID", "ctx.random.id(brand)"],
+  ["requestAnimationFrame", "frames(ctx, step)"],
+  ["matchMedia", "appearance(ctx).reduced()"],
+]);
+/** A host element code file's frame loop (k.host-code Motion), in place of `frames(ctx, step)`. */
+const HOST_FRAME = "out.frame(step)";
 /** Called path -> ctx replacement for the callee only (arguments kept). */
 const CALLEES: ReadonlyMap<string, string> = new Map([
   ["localStorage.getItem", "ctx.storage.get"],
@@ -34,6 +41,7 @@ const AMBIENT: ReadonlySet<string> = new Set([
   "setTimeout",
   "setInterval",
   "requestAnimationFrame",
+  "matchMedia",
   "fetch",
   "XMLHttpRequest",
   "WebSocket",
@@ -68,13 +76,15 @@ const endsWith = (p: readonly string[], tail: readonly string[]): boolean =>
 /**
  * E1601 (k.ctx): the clock, random, net and storage families in app code (and test code: tests are
  * deterministic too): `Date` (`Date.now`, `new Date()`, `Date()`), `performance.now`, `Math.random`,
- * `crypto.randomUUID`/`getRandomValues`, `setTimeout`/`setInterval`/`requestAnimationFrame`, `fetch`,
+ * `crypto.randomUUID`/`getRandomValues`, `setTimeout`/`setInterval`/`requestAnimationFrame`, `matchMedia`, `fetch`,
  * `XMLHttpRequest`/`WebSocket`/`EventSource`, `localStorage`/`sessionStorage`/`indexedDB`, `document.cookie`,
  * `Temporal.Now`, `performance.timeOrigin`, `navigator.sendBeacon`, and an `Intl.DateTimeFormat` `format()` or
  * `formatToParts()` with no date (its instance followed through a same-file `const`; rfc:0058);
  * also through `globalThis`/`window`/`self`, literal computed keys, and same-file aliases and destructuring,
  * names bound by lexical scope (`globalRefs`, rfc:0053). An unexported alias is reported at its uses, not at
- * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope.
+ * its initializer. Fix: the `ctx` equivalent where exact, offered only where a binding named `ctx` is in scope; the
+ * message names `frames(ctx, step)` for `requestAnimationFrame` (`out.frame(step)` in a host element code file) and
+ * `appearance(ctx).reduced()` for `matchMedia` (k.ctx Motion).
  */
 export const noAmbientCapability: RuleDef = {
   code: "E1601",
@@ -83,9 +93,12 @@ export const noAmbientCapability: RuleDef = {
     return `${str(f.data, "what")} outside ctx${use === "" ? "; use the ctx capability" : `; use ${use}`}`;
   },
   see: "k.ctx",
-  check: ({ file, ast }) => {
+  check: ({ file, ast, project }) => {
     if (!isAppPath(file.path) && !isTestPath(file.path)) return [];
     const g = globalRefs(ast);
+    const inHost = hostCodeFiles(project).has(file.path);
+    const hint = (name: string): string =>
+      name === "requestAnimationFrame" && inHost ? HOST_FRAME : (HINTS.get(name) ?? "");
     /** Source spelling of `p` when `e` spells it (prefix kept), else the resolved path; cut after `keep` segments. */
     const spelled = (e: Expression, p: string[], keep = p.length): string => {
       const raw = pathOf(e);
@@ -163,7 +176,7 @@ export const noAmbientCapability: RuleDef = {
           return hit(c.start, `${spelled(c, p)}()`, n.start, n.end, whole);
         const callee = CALLEES.get(name);
         if (callee !== undefined) return hit(c.start, spelled(c, p), c.start, c.end, callee);
-        if (AMBIENT.has(name)) hit(c.start, spelled(c, p), -1, -1, HINTS.get(name) ?? "");
+        if (AMBIENT.has(name)) hit(c.start, spelled(c, p), -1, -1, hint(name));
         else if (STORAGE.has(p[0] ?? "") && p.length > 1) hit(c.start, spelled(c, p, 1), -1, -1, "");
       },
       NewExpression: (n) => {
@@ -194,7 +207,7 @@ export const noAmbientCapability: RuleDef = {
       if (p === null || operand(r, p)) continue;
       const name = p.join(".");
       const what = p.length === 1 && p[0] === r.name ? r.name : name;
-      if (AMBIENT.has(name)) report(r.start, what, -1, -1, HINTS.get(name) ?? "");
+      if (AMBIENT.has(name)) report(r.start, what, -1, -1, hint(name));
       else if (STORAGE.has(p[0] ?? "")) report(r.start, p.length === 1 ? what : (p[0] ?? ""), -1, -1, "");
     }
     // Exported declarations: a whole guarded global, or a guarded member bound by destructuring (no read here
@@ -203,7 +216,7 @@ export const noAmbientCapability: RuleDef = {
       const p = g.resolveName(e.name, e.at);
       if (p === null || handled.has(e.at)) continue;
       const name = p.join(".");
-      if (e.destructured && AMBIENT.has(name)) report(e.at, name, -1, -1, HINTS.get(name) ?? "");
+      if (e.destructured && AMBIENT.has(name)) report(e.at, name, -1, -1, hint(name));
       else if (e.destructured && STORAGE.has(p[0] ?? "")) report(e.at, p[0] ?? "", -1, -1, "");
       else exportedRoot(e.at, p);
     }
