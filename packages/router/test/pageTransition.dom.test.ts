@@ -2,7 +2,7 @@
 // k.head Page transitions: when the router runs a navigation inside `startViewTransition`, typed `back` going back,
 // and the shared elements it names. The platform's API is stood in for; happy-dom has none.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { appContract, now, resetObservations, settle, start } from "../conformance/fixtures.ts";
+import { appContract, control, idOf, now, resetObservations, settle, start } from "../conformance/fixtures.ts";
 import { movesPage } from "../src/internal/movesPage.ts";
 import { sharedRules } from "../src/internal/sharedRules.ts";
 
@@ -103,6 +103,20 @@ describe("the router in a page transition", () => {
     await settle();
     expect(now(app.router)).toMatchObject({ id: "app.ordersList" });
     expect(calls).toEqual([]);
+    app.stop();
+  });
+});
+
+describe("a navigation's transition option", () => {
+  it("a guard's redirect carries the navigation's transition: false", async () => {
+    markPage();
+    const app = await start("/", { render: true });
+    control.gate = false;
+    await app.router.navigate(appContract.href("app.secretShow", { id: idOf("o1") }), { transition: false });
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.login" });
+    expect(calls).toEqual([]);
+    control.gate = true;
     app.stop();
   });
 });

@@ -286,6 +286,8 @@ export function createRouterWith<T extends RouteTable>(
       if (r.error.code !== "keel.denied") return commit(t, failedAt(m, i, r.error), placeOf(m), mode);
       const to = redirectTo(g.redirect ?? "", m.url, m.params, [...visited, m.url]);
       if (!to.ok) return commit(t, failedAt(m, i, to.error), placeOf(m), mode);
+      // The redirect is the same navigation: it carries `transition` (k.head Page transitions).
+      if (wish?.t === t) wish = { t: t + 1, v: wish.v };
       return go(to.value, mode === "push" ? "push" : "replace", [...visited, m.url]);
     }
     const results = await runLoaders(
