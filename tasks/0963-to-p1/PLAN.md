@@ -1127,4 +1127,4 @@ State at the last checkpoint; each lane is a subagent in its worktree. The older
 5. `lane-r-sessions` (RFC 0248) after it, by the plan in `next-session.md` (take the sessions package whole, re-apply the boundary delta).
 6. The operator's questions on RFC 0257 (`lane-r-head`) and RFC 0258 (`lane-r-images`), checkpoint 358; then their conformance from the spec text; RFC 0252 (`lane-r-motion`: conformance written) and RFC 0256 to build.
 7. Owed: the slow cli files split (`library-ledger` first); the kill-sweep marker written by rename; the inspector e2e flake; the 2-CPU dev refresh failure; one whole `pnpm gate` as proof; `pnpm check` running `evidence:report --check` (the operator's call); removing the finished lanes' worktrees.
-8. How lanes are run: `tasks/0963-to-p1/briefs/README.md`, CLAUDE.md rules 13 and 14, and the rules listed in `docs/HANDOFF.md`.
+8. How lanes are run: `tasks/0963-to-p1/briefs/README.md`, CLAUDE.md rules 13 and 14, and the rules listed in `docs/HANDOFF.md`. Keep five agents running: fill the slots in the first launch and on every completion; a red CI or a landing lane takes one slot and holds only the work that collides with it.
