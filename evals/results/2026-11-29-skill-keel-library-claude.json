@@ -2,25 +2,16 @@
   "skill": "keel-library",
   "runner": "claude",
   "model": "default",
-  "passed": false,
+  "passed": true,
   "tokenEstimate": 1200,
   "maxTokens": 1200,
   "frontmatterOk": true,
-  "missing": [
-    "keel scaffold library",
-    "currentColor",
-    "PartStyle",
-    "props.id",
-    "describedBy",
-    "shown",
-    "peerDependencies",
-    "E1161"
-  ],
+  "missing": [],
   "tokens": {
-    "input": 1587286,
-    "output": 14726
+    "input": 41575,
+    "output": 5597
   },
-  "costUsd": 1.0217528000000002,
-  "durationMs": 195146,
-  "startedAt": "2026-11-29T04:40:42.299Z"
+  "costUsd": 0.2605378,
+  "durationMs": 53093,
+  "startedAt": "2026-11-29T05:06:34.135Z"
 }

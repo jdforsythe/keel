@@ -2,16 +2,16 @@
   "skill": "keel-errors",
   "runner": "claude",
   "model": "default",
-  "passed": false,
+  "passed": true,
   "tokenEstimate": 1099,
   "maxTokens": 1100,
   "frontmatterOk": true,
-  "missing": ["done = true"],
+  "missing": [],
   "tokens": {
-    "input": 41622,
-    "output": 2040
+    "input": 41413,
+    "output": 2135
   },
-  "costUsd": 0.189376,
-  "durationMs": 24516,
-  "startedAt": "2026-11-29T04:40:17.368Z"
+  "costUsd": 0.1912576,
+  "durationMs": 23619,
+  "startedAt": "2026-11-29T04:52:15.928Z"
 }

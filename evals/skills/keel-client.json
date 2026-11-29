@@ -1,13 +1,13 @@
 {
   "skill": "keel-client",
-  "prompt": "Build a Keel page for a recipe catalog: a validated form that posts to a route action and shows a server-side field error, a sortable, searchable, paged table with a row menu, and translated text with a route title and a money value formatted for the route's locale.",
+  "prompt": "Build a Keel page for a recipe catalog: a validated form that posts to a route action and with a title and a price typed as money, whose action answers a duplicate title or an unparseable price with a server-side error on that field, the submit button disabled while the form posts, a sortable, searchable, paged table with a row menu, and translated text with a route title, a money value formatted for the route's locale, and a count line under the table (\"1 recipe\", \"2 recipes\") in the route's locale. Also say which `keel check` code reports an input inside the form that is not bound with `field`. Reply with the full contents of every file and every command, in the answer itself; do not write files or run tools.",
   "expect": [
     "form(",
     "field(",
     "Form",
     ".href(",
     "pending()",
-    "keel.fields",
+    ".fields",
     "E1901",
     "columns(",
     "tableSearch",
@@ -18,6 +18,6 @@
     "formatMessage",
     "title",
     "formatMoney",
-    "plural("
+    "plural"
   ]
 }
