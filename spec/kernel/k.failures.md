@@ -7,8 +7,9 @@ status: implemented
 1. taken: a promise awaited (`await`, `for await`); a `Result` whose failure is read (Taking a failure);
 2. returned, to a caller the same rule then judges;
 3. given to an owner that reports: a `task` (k.task), a `Handler` (k.fallbacks Handlers), a `resource`, or a loader, action, guard or runner the kernel awaits;
-4. given to other code: an argument where the parameter's type keeps it (k.stored Keeps). That code holds it: where check reads that code its parameter is a place k.stored judges, and elsewhere a promise it lets go still rejects into Run time. No list of allowed callees exists: the parameter's type decides, and a library types its parameter as a promise to be handed one.
-A carrier stored in a name, a collection or a property has reached no sink: k.stored asks that its outcome reach one. A carrier that reaches no sink is discarded. A promise is E1456, in the forms k.floating lists. A `Result` is E1453: one that is a statement's value or an unread binding's initializer (`Result discarded: narrow on r.ok and handle r.error`); one a function returns where the type it meets drops the return value, as k.floating 3 reads that type, a `Handler` aside (at the function, `Result returned where it is dropped`); one stored where nothing reads its failure or given where its type is lost (k.stored); and one whose failure nothing reads.
+4. given to other code, where the type it meets keeps it (k.given). That code holds it. Where check reads that code, a direct parameter and a carrier property of an object-typed parameter are places it must read (k.given Parameters); what check does not judge there is under Not held, and a promise let go still rejects into Run time. No list of allowed callees exists: the parameter's type decides, and a library types its parameter as a promise to be handed one.
+A carrier stored in a name, a collection or a property has reached no sink: k.stored asks that its outcome reach one. A carrier that reaches no sink is discarded. A promise is E1456, in the forms k.floating lists. A `Result` is E1453: one that is a statement's value or an unread binding's initializer (`Result discarded: narrow on r.ok and handle r.error`); one a function returns where the type it meets drops the return value, as k.floating 3 reads that type, a `Handler` aside (at the function, `Result returned where it is dropped`); one stored where nothing reads its failure (k.stored), given where its type is lost or to a parameter nothing reads (k.given);
+ and one whose failure nothing reads.
 
 **Reading.** A failure is a `Result`'s `error`, the parameter of a scope's `onError`, or the event an observer naming `'error'` receives. Code reads it when the failure, a property reached from it or a name destructured from it is given as a call's argument or called, returned, thrown, written to a binding, property or element that is itself read, or, for a `KeelError`'s `code`, compared with a string literal or switched on, so that which failure it is decides what runs. A failure that is absent, `_`-named, tested only for truth, or used only in a discarded expression or under `void` is not read.
 
@@ -31,7 +32,7 @@ The run time sees neither a handler that swallows nor a failure carried as a val
 
 **Not held.**
 - A failure read into something no person sees: `log(r.error)` where `log` does nothing, a state write nothing renders.
-- A carrier given to code typed to keep it that never reads it, or stored in an object other code made; a function that reads a stored carrier, exported or handed on, that nothing calls (k.stored).
+- What k.stored and k.given list as not held: a carrier given to a kernel or plain npm package typed to keep it; a collection of carriers in a property of an object-typed parameter; an object other code made, and a `protected` or public field of an exported class; a `Result` in a store's state; a place read once and stored into again; a reader that is exported or given on and never called; a parameter handed on in a cycle of calls.
 - A later rejection of a `Promise.all` whose first rejection was taken: the platform attached the handlers.
 - A promise that never settles.
 - A carrier typed `any`, or cast in an `unsafe` range to a type that hides it.
@@ -39,7 +40,7 @@ The run time sees neither a handler that swallows nor a failure carried as a val
 
 **A new form.** A form found to pass check is classified before a rule is written. One that leaves its rejection for Run time is covered: a rule for it is an early warning, added only when cheap and exact, as k.floating's rules but 5 are. One that attaches a handler, or carries the failure as a value, is a hole in Taking a failure, E1452 or E1453, and is closed there.
 
-**Rules.** E1452 (k.errors) a catch in any form · E1453 a `Result` discarded, returned where it is dropped, or its failure not read, stored or given where its type is lost (k.stored) · E1456 a floating promise (k.floating, k.stored), an `onError` or an `error` observer that does not read.
+**Rules.** E1452 (k.errors) a catch in any form · E1453 a `Result` discarded, returned where it is dropped, or its failure not read, stored, given where its type is lost, or a parameter not read (k.stored, k.given) · E1456 a floating promise (k.floating, k.stored, k.given), an `onError` or an `error` observer that does not read.
 
 **Conformance.**
 - In `async function f()` with `load` typed `() => Promise<Result<number, KeelError>>`: `const r = await load(); if (!r.ok) return`, `const r = await load(); if (r.ok) use(r.value)`, `const r = await load(); if (!r.ok) { void r.error }`, `const r = await load(); if (!r.ok) { const e = r.error }` with `e` unread, and `const { ok, value } = await load()` with both names read are one E1453 each at `r` or the pattern, and `if ((await load()).ok) use(1)` one at `(`, message `Result's failure not read: return r, or use r.error`.

@@ -1,20 +1,23 @@
 # RFC 0261: stored is not handled
 
-Status: draft. The decision to close the ways around E1453 and E1456 is the orchestrator's (the plan's D264); this RFC is the exact rule, for review. Adds k.stored (a stored promise or `Result`: places, what reads one, a lost type) and k.host-work (`out.task`). Amends k.floating (rules 1 to 3, Owners, Scope, Conformance), k.failures (Sinks 4, Not held, Rules, two clauses), k.errors (E1453's line, Not held), k.host-code (`out`), k.task (one sentence), the `state` and `ui` area maps, and two glossary entries (`floating promise`, `task`). No new code: E1453 and E1456 gain forms and messages. From `tasks/0963-to-p1/red-team-floating.md`.
+Status: draft, amended after a break-it review (B1 to B3, M1 to M3 and its minor points are in the text). The decision to close the ways around E1453 and E1456 is the orchestrator's (the plan's D264); this RFC is the exact rule. Adds k.stored (a stored promise or `Result`: places, what reads one, used functions), k.given (one handed on: a lost type, parameters, containers) and k.host-work (`out.task`). Amends k.floating (rules 1 to 3, Owners, Scope, Conformance), k.failures (Sinks 4, Not held, Rules, two clauses), k.errors (E1453's line, Not held), k.host-code (`out`), k.task (one sentence), the `state` and `ui` area maps, and two glossary entries (`floating promise`, `task`). No new code: E1453 and E1456 gain forms and messages. From `tasks/0963-to-p1/red-team-floating.md`.
 
 Personas: A2 and its agent form (the listener that must await; reads every word of a refusal), A3 (a rule that holds without review), A7 (a red check names its cause), L2 and L3 (host element code that wraps an outside library), F1 (what a later change costs), L6 (a plain npm package's `any`).
 
 ## Decisions
 - D1: stored is not handled. A promise or a `Result` put in a name, a collection or a property is read only where its outcome is read: awaited, its `error` read, returned, or given where the type it meets keeps it. `.length`, `.size`, `typeof`, a test and a bare mention read nothing.
-- D2: the rule reads syntax and types in one file. It names places (what may hold a carrier), reading positions (what counts) and nothing else. No rule here follows what a run reaches.
+- D2: the rule reads syntax and types in one file. It names places (what may hold a carrier), reading positions (what counts) and used functions (where a read counts). No rule here follows what a run reaches.
 - D3: a carrier goes only where the type it meets keeps it. Given to `unknown`, `any`, or a type parameter the call's result does not carry, it is refused at the argument: E1456 for a promise, E1453 for a `Result`. `Promise<unknown>` keeps a promise and loses its `Result`.
-- D4: a parameter typed as a promise, a `Result` or a collection of them is a place, judged in its own function. That is what makes "given as an argument" a sink: the duty moves to the parameter, and check reads it there.
+- D4: where check reads the code that took a carrier, that code is held to read it. A parameter typed as a promise, a `Result` or a collection of them is a place, and so is each promise or `Result` property of an object-typed parameter, a component's props among them.
 - D5: an export exempts nothing. An exported place is judged in its own file; a module keeps a carrier behind a function.
-- D6: a read counts only in a function that is used. A function bound to a name that is never called, given, returned or exported holds no read.
-- D7: k.floating 3 reads through a cast, reads `Function` (`setTimeout`, `setInterval`) as a type that drops, reads a name's written type (`const f: any = async …`), and names the `handleEvent` method. A comma operand but the last floats wherever it is written.
+- D6: a read counts only in a function that is used: called, returned, exported, bound to a used name, or given where the type it meets is a function type. A function under `typeof`, given to `unknown`, or kept in an object nothing calls holds no read.
+- D7: k.floating 3 reads through a cast, reads `Function` (`setTimeout`, `setInterval`) as a type that drops, reads a `const`, `let` or `var` name's written type (`const f: any = async …`), and names the `handleEvent` method. A comma operand but the last floats wherever it is written.
 - D8: awaiting work in host element code has one owner, a task: `out.task(work)`. A raw listener there is never `async`; it calls `out.emit(e)` for the app or `out.task(work)` for the code's own work. No `out.listen`.
-- D9: each refusal says what to write. E1456 at a dropped callback names the owners; in a `hostCode` `mount` it carries a fix.
-- D10: no migration notes (nothing is released). The four honest patterns keep a form, shown below.
+- D9: each refusal names what is accepted at that spot. A listener, a timer, an export and a parameter each have their own message; in a `hostCode` `mount` the listener's carries a fix.
+- D10: no migration notes (nothing is released). The honest patterns keep a form, shown below.
+- D11: reads are a least set. A move from one place to another counts only when the receiving place has a read, so a cycle of moves reads nothing; the diagnostic sits where the moves end.
+- D12: a destructuring or a `for…of` reads only when a name it binds is itself a place; a callback's returned element counts only through the call's own result.
+- D13: a `Signal` or `Computed` of a direct type is a place, and a name bound to a call that carried a carrier on (`box(p)`, `new Holder(p)`) is one. What stays outside is listed under Not held with its reason, a `Result` case included.
 
 ## Problem
 RFC 0245 closed stored promises with one test: does anything read the name. The red team (`tasks/0963-to-p1/red-team-floating.md`) ran 20 forms that pass that test while the outcome is dropped. A read of `ps.length`, `s.size` or `typeof last` counts as a read of the promise. An argument counts as passed on whatever the parameter's type, so `ignore(save())` with `ignore = (_p: unknown) => {}` passes. An export counts as read elsewhere. A closure nobody calls counts as a reader.
@@ -28,41 +31,49 @@ The last finding is the one an agent meets. A raw `addEventListener` in a `hostC
 ## Proposal
 
 ### 1. Places and reads (k.stored)
-A carrier is a promise, a `Result` or a promise of one (k.failures). Three definitions carry the rule.
+k.stored judges two of k.failures' carriers: a promise and a `Result` (a promise of one is both). Four definitions carry the rule.
 
-Keeps. A type is direct when it is a promise or a `Result`, or an array, tuple, `Set`, `Map`, `WeakMap`, `WeakSet`, `Record` or index signature of a direct type, or a union with a direct member. A type keeps a carrier when it is direct or an object type (a default library's aside) with a property that keeps one. A function type, `any`, `unknown` and a type parameter keep none. A value that keeps a `Result` is kept only by a type that keeps a `Result`.
+Keeps. A type is direct when it is a promise or a `Result`; an array, tuple, `Set`, `Map` (key or value), `WeakMap`, `WeakSet`, their `Readonly` forms, `Iterable`, `Iterator`, `Record` or index signature of a direct type; a `Signal` or `Computed` of one; or a union with a direct member. A type keeps a carrier when it is direct or an object type (a default library's aside) with a property that keeps one. A function type, `any`, `unknown` and a type parameter keep none. A value that keeps a `Result` is kept only by a type that keeps a `Result`.
 
-Places. A place is a name declared in a file E1456 reads: a `const`, `let` or `var` name, a destructured or `for…of` name, exported or not, whose declared type is direct or whose initializer or an assigned value is; a parameter whose written type is direct; a class field whose type is direct; and a name bound to an object literal that has a direct property. A property of an interface is no place, and neither is a name bound to an object other code made.
+Places. A place is a name declared in a file E1456 reads: a `const`, `let` or `var` name, a destructured or `for…of` name, exported or not, whose declared type is direct or whose initializer or an assigned value is; a name bound to an object made here (an object literal with a property that keeps a carrier, or a call or `new` whose result carries an argument on); a parameter, and a promise or `Result` property of an object-typed parameter (section 2, k.given); a class field of direct type that is `private`, `#`, or in a class that is not exported.
 
-Reads. A use of a place is its name with the member reads, element reads and method calls after it, as far as the type still keeps a carrier (`ps`, `o.p`, `m.get(k)`, `ps.filter(f)`). The use reads the outcome in seven positions:
+Reads. A use of a place is its name with the member reads, element reads and method calls after it, as far as the type still keeps a carrier (`ps`, `o.p`, `m.get(k)`, `ps.filter(f)`, `s.get()`). The use reads the outcome in seven positions:
 
 | # | Position | Example |
 | --- | --- | --- |
 | 1 | awaited | `await p`, `for await (const x of ps)` |
 | 2 | a `Result` whose `error` is read | `if (!r.ok) show(r.error.code)` |
 | 3 | returned, where a written return type keeps it | `return hit` |
-| 4 | an argument, where the parameter's type keeps it | `Promise.all(ps)`, `inflight.set(key, p)` |
-| 5 | kept in another place or literal, judged in turn | `const hit = inflight.get(key)` |
-| 6 | the subject of `for…of` or a destructuring | `for (const p of ps) await p` |
-| 7 | the receiver of a method given a function literal whose parameter has a read | `rs.map((r) => (r.ok ? null : r.error))` |
+| 4 | given where the type it meets keeps it | `Promise.all(ps)`, `inflight.set(key, p)` |
+| 5 | moved to another place, directly or inside a literal | `const hit = inflight.get(key)` |
+| 6 | moved to a bound name that is itself a place | `for (const p of ps) await p` |
+| 7 | the receiver of a method given a function literal whose parameter has a read of position 1, 2, 4, 5 or 6 | `rs.map((r) => (r.ok ? null : r.error))` |
 
-Every other position reads nothing. A place with no read is refused at its name. A carrier that is no use of a place (a call, a `new`) in a position that reads nothing is refused at the expression.
+Every other position reads nothing. In position 7 an element the callback returns counts only through the call's own result, when that keeps a carrier and stands in a position of the table: `rs.every((r) => r)` gives a boolean and reads nothing.
+
+Least set. The places with a read are the least set such that a place is in it when one use stands in position 1 to 4 or 7, or a use moves it (5, 6) to a place in it. `p = p`, `ps = ps.filter(alive)` and `b = a` beside `a = b` read nothing. Of the places with no read, the one where the moves end is reported, and each place of a cycle.
+
+Used functions. A read counts only at a module's top level or in a function that is used. A function, named or literal, is used where, in code that itself counts, it is called (a call inside its own body aside), returned, exported, bound to a name that is used, or given where the type it meets is a function type. A method or a function-valued property is used where it is called by name, or where its class or object literal is exported, returned or given where the type has that member as a function type.
 
 ### 2. What happens at each boundary
 | Boundary | Rule | Refused example | Code |
 | --- | --- | --- | --- |
-| Function parameter, at the call | The argument is passed on where the parameter's type keeps it. Where that type keeps it only through a type parameter of the function called, only when the call's result keeps a carrier; the result is then judged where it stands. | `ignore(save())`, `ignore: (_p: unknown) => void` | E1456 at `save` |
-| Function parameter, in the function | A parameter whose written type is direct is a place. | `function count(running: Set<Promise<void>>) { return running.size }` | E1456 at `running` |
+| Function parameter, at the call | The argument is given on where the parameter's type keeps it. Where that type keeps it only through a type parameter of the function called, only when the call's result keeps a carrier; the result then stands for the argument, and a name it initializes is a place. | `ignore(save())`, `ignore: (_p: unknown) => void`; `const x = box(save()); use(x)` | E1456 at `save`; E1456 at `x` |
+| Function parameter, in the function | A parameter whose written type is direct is a place. A parameter of an object type declared in a file E1456 reads is a place for each promise or `Result` property, at any depth through such types. | `function count(running: Set<Promise<void>>) { return running.size }`; `(_b: { r: Result<…> }) => {}` | E1456 at `running`; E1453 at `_b` |
+| Component props | The same: `props` is an object-typed parameter. The attribute is given on by the prop's type. | `function Child(props: { p: Promise<void> }) { … }` that never reads `props.p` | E1456 at `props` |
 | Return | `return`, an arrow's expression body and `yield` read it, and the caller is judged. A written return type that keeps none loses it. | `function f(): unknown { return save() }` | E1456 at `save` |
 | Export | Judged in its own file. A use in an importing file does not count. | `export const ready = save()` | E1456 at `ready` |
-| Collection | A place by its type. A store's receiver, `.length` and `.size` read nothing. An element taken (`m.get(k)`, `ps.shift()`, `for…of`) is judged in turn. | `ps.push(save()); use(ps.length)` | E1456 at `ps` |
-| Field | A class field of direct type is a place, read by `this.<name>` in its class. A name bound to an object literal with a direct property is a place, read through `o.p` or by handing `o` on. | `o.p = save(); use(o)` | E1456 at `o` |
-| Object from other code | A carrier stored through a parameter, or in an object a call returned, was given to that code. | none: `box.ps.push(save())` with `box` a parameter | not held |
-| Closure | A read inside a function bound to a name counts only when that name is called, given, returned or exported. | `const settled = async () => { await Promise.all(ps) }` with only `typeof settled` | E1456 at `ps` |
+| Collection | A place by its type, a `Map`'s key included. A store's receiver, `.length` and `.size` read nothing. An element taken (`m.get(k)`, `ps.shift()`, `for…of`) is judged in turn. | `ps.push(save()); use(ps.length)` | E1456 at `ps` |
+| Kernel container | A `Signal` or `Computed` of a direct type is direct. `s.get()` is a use that keeps the carrier. | `const g = signal<Promise<void> \| null>(null); g.set(save())` | E1456 at `g` |
+| Field | A class field of direct type is a place when `private`, `#`, or in a class that is not exported; read by a property read naming it, in its class or its file. A name bound to an object literal that keeps a carrier is a place. | `o.p = save(); use(o)` | E1456 at `o` |
+| Object from other code | A carrier stored through a parameter's collection property, in an object a call returned, or in a `protected` or public field of an exported class. | none | not held |
+| Closure | A read counts only in a used function. | `const settled = async () => { await Promise.all(ps) }` with only `typeof settled` or `use(settled)` | E1456 at `ps` |
 | Cast | Under `as`, `satisfies`, a type assertion or `!` an expression is read by its operand's type. | `const p = save() as unknown; use(p)` | E1456 at `p` |
 | Callback given to a host API | k.floating 3: a function returning a promise, where the type it meets drops it. `Function` drops. An object literal's `handleEvent`, property or method, meets the listener type. | `setTimeout(async () => {}, 0)`, `{ async handleEvent() {} }` | E1456 at `async` |
 
 ### 3. The honest patterns, each passing
+I walked each against the amended text; none was run, since the rule is not built.
+
 Batching, then awaiting. `Promise.all` takes the array through a type parameter and its result is a promise, which is awaited.
 
 ```ts
@@ -70,14 +81,14 @@ const ps = orders.map((o) => save(o))
 await Promise.all(ps)
 ```
 
-A batch of `Result`s. The name is read by `for…of`, and each element by its `return`.
+A batch of `Result`s. `rs` moves to `r` (position 6, `r` a place), and `r` is returned.
 
 ```ts
 const rs = await Promise.all(orders.map((o) => load(o)))
 for (const r of rs) if (!r.ok) return r
 ```
 
-A queue drained later. `queue.splice(0)` still keeps the promises and is given to `Promise.all`; both methods sit in an exported object, so they count.
+A queue drained later, by `splice` or by `shift`. Each taken value still keeps the promises and is awaited; the methods sit in an exported object, so they are used.
 
 ```ts
 // modules/uploads/uploads.ts
@@ -87,12 +98,12 @@ export const uploads = {
     queue.push(send(file))
   },
   async drain() {
-    await Promise.all(queue.splice(0))
+    while (queue.length > 0) await queue.shift()
   },
 }
 ```
 
-A cache of work in flight. `inflight.get(key)` takes an element into `hit`, which is returned; `p` is given to `set`, whose parameter is `Promise<Row>`, and returned.
+A cache of work in flight. `inflight.get(key)` moves an element to `hit`, which is returned; `p` is given to `set`, whose parameter is `Promise<Row>`, and returned.
 
 ```ts
 // modules/rows/rowOnce.ts
@@ -106,19 +117,59 @@ export function rowOnce(key: string): Promise<Row> {
 }
 ```
 
-A returned promise the caller owns. Nothing changes: `return save()` is sink 2, and the call is judged where the caller wrote it. A promise a module starts once stays behind a function:
+A busy guard. `busy` is compared, which reads nothing, and returned, which does.
+
+```ts
+let busy: Promise<void> | null = null
+export function saveOnce(): Promise<void> {
+  if (busy !== null) return busy
+  busy = save().finally(() => {
+    busy = null
+  })
+  return busy
+}
+```
+
+A pool. `running` is given to `Promise.race` and to `Promise.all`, each awaited. k.floating 5 is reported at an element of the array literal given to `race`, which is what the check reads today; a set whose promises are all awaited after the race drops no loser.
+
+```ts
+const running = new Set<Promise<void>>()
+for (const job of jobs) {
+  const p = job()
+  running.add(p)
+  if (running.size >= 4) await Promise.race(running)
+}
+await Promise.all(running)
+```
+
+A retry. `r` is tested, reassigned from a call and returned.
+
+```ts
+let r = await load()
+for (let i = 0; !r.ok && i < 3; i++) r = await load()
+return r
+```
+
+A library function returning a `Result`. Nothing changes: `if (!r.ok) return r` is sink 2, and the caller is judged where it calls.
+
+A returned promise the caller owns, and a promise a module starts once behind a function:
 
 ```ts
 const started = start()
 export const ready = () => started
 ```
 
-### 4. The forms in the finding's table, each refused
-`save` is `() => Promise<void>`, `rr` is `() => Result<…>`, `use` and `ignore` take `unknown`. Positions are the first character of the named token.
+`Promise.race` with a timeout. Unchanged: k.floating 5 passes it when each operand is a promise of a `Result`, or a name awaited again after the race.
+
+A debounced save. No carrier is stored, so k.stored judges nothing. The form with an `async` callback, `setTimeout(async () => { await save() }, 300)`, is refused by D7; it is a row of the finding. What is accepted: in host element code `setTimeout(() => out.task(() => save()), 300)`, and in app code a task whose work awaits `ctx.clock.after(300, signal)` and then `save()`, which the timer's message names.
+
+### 4. The forms in the finding's table and in the review, each refused or named
+
+`save` is `() => Promise<void>`, `rr` is `() => Result<…>`, `use` and `ignore` take `unknown`. Positions are the first character of the named token; a place is reported where it is declared.
 
 | Form | Now | At |
 | --- | --- | --- |
-| `ps.push(save())` in a listener, `settled` awaiting `Promise.all(ps)`, only `typeof settled` | E1456 | `ps`, at its declaration |
+| `ps.push(save())` in a listener, `settled` awaiting `Promise.all(ps)`, only `typeof settled` | E1456 | `ps` |
 | the array read through `use(ps.length)` | E1456 | `ps` |
 | `s.add(save())`, read through `s.size` | E1456 | `s` |
 | `m.set('a', save())`, read through `m.size` | E1456 | `m` |
@@ -141,6 +192,37 @@ export const ready = () => started
 
 An untyped `const ps = []` is `any[]` to the checker where `push` is called, so `ps.push(save())` is refused at `save` as a lost type; the author writes `const ps: Promise<void>[] = []` and the table's rows then apply.
 
+From the review. The last column is the clause that holds the case.
+
+| Form | Now | At | Clause |
+| --- | --- | --- | --- |
+| `use(typeof (async () => { await Promise.all(ps) }))` as the only reader | E1456 | `ps` | k.stored 3 |
+| `const hooks = { settled: async () => {…} }`, `hooks` never called | E1456 | `ps` | k.stored 3 |
+| `use(settled)` as the only use of the reader | E1456 | `ps` | k.stored 3 |
+| a reader called only from its own body | E1456 | `ps` | k.stored 3 |
+| `ps = ps.filter(alive)` | E1456 | `ps` | k.stored 5 |
+| `p = p` | E1456 | `p` | k.stored 5 |
+| `b = a; a = b` | E1456 | `a` and `b` | k.stored 5 |
+| `const { length } = ps; use(length)` | E1456 | `ps` | k.stored 6 |
+| `const [] = ps` | E1456 | `ps` | k.stored 6 |
+| `for (const [k] of m) use(k)` | E1456 | `m` | k.stored 6 |
+| `use(rs.every((r) => r))` | E1453 | `rs` | k.stored 8 |
+| `sink({ r: rr() })`, `sink = (_b: { r: Result<…> }) => {}` | E1453 | `_b` | k.given 5 |
+| `<Child p={p} />`, `Child` never reading `props.p` | E1456 | `props` in `Child` | k.given 6 |
+| `signal<Promise<void> \| null>(null).set(save())` | E1456 | `signal` | k.given 12 |
+| `const g = signal<…>(null); g.set(save())`, `g` never read | E1456 | `g` | k.stored 1 |
+| `const x = box(save())`, `x` handed to `use(x)` | E1456 | `x` | k.given 8 |
+| `new Map<Promise<void>, true>()` given `k.set(save(), true)` | E1456 | `k` | k.stored 1 |
+| `export const ready = save()` | E1456, the export message | `ready` | k.stored 11 |
+| `count(running: Set<Promise<void>>)` reading `running.size` | E1456, the parameter message | `running` | k.given 4 |
+| `setTimeout(async …)` | E1456, the timer message | `async` | k.floating 17 |
+| `const run = settled; await run()` | none: a function bound to a used name is used | | k.stored 4 |
+| a `protected` field drained by a subclass in the same file | none | | k.stored 12 |
+| a `protected` field of an exported class, no reader | none: not held | | k.stored 12 |
+| `await ps[0]` with more in `ps`; a `push` after the drain | none: not held | | k.stored 14 |
+| `box.ps.push(save())`, `box` a parameter | none: not held | | k.given 10 |
+| `function loop(p: Promise<void>) { loop(p) }` | none: not held | | k.given 11 |
+
 ### 5. The raw listener: `out.task(work)` (k.host-work)
 The red team offered three answers. I weighed each against the principles and the personas.
 
@@ -150,9 +232,9 @@ A new `out.listen(type, Handler)`. It owns a DOM listener and nothing else. An o
 
 A sentence in k.floating and no owner. It tells the author what is refused and leaves nothing to write.
 
-Chosen: one member on `out`, in the form of the owner that already exists. Browser work nobody awaits is a task (k.task). A mark has no ctx, and a listener runs with no scope, so `task(ctx, work)` cannot be called there. `out.task(work)` starts a task the `Host` element's scope owns, from any callback. A rejection or a failed `Result` goes to the nearest `Boundary` with `data.at` the element's id, as a task's does. This adds no second owner: it is the task, reached through the handle a mark has. Raw `addEventListener` stays the one way to listen in a mark, and the listener is never `async`.
+Chosen: one member on `out`, in the form of the owner that already exists. Browser work nobody awaits is a task (k.task). A mark has no ctx, and a listener runs with no scope, so `task(ctx, work)` cannot be called there. `out.task(work)` starts a task the `Host` element's scope owns, from any callback. A rejection or a failed `Result` goes to the nearest `Boundary`, whose fallback gets `data.at` the element's id, and with no `Boundary` to the ctx, as a task's does. This adds no second owner: it is the task, reached through the handle a mark has. Raw `addEventListener` stays the one way to listen in a mark, and the listener is never `async`.
 
-For each persona. A2 and the agent: the refusal names `out.task`, and in a `mount` the fix writes it. L2 and L3: every awaiting step in a mark has one form, with no `unsafe/`. A7: a red test names the element by `data.at`. F1: the member is additive, and a later `out.listen` could be built on it. A3: no file-level switch, no exemption.
+For each persona. A2 and the agent: the listener's refusal names `out.task`, and in a `mount` the fix writes it with the parameter's own name. L2 and L3: every awaiting step in a mark has one form, with no `unsafe/`. A7: a red test names the element by `data.at`. F1: the member is additive, and a later `out.listen` could be built on it. A3: no file-level switch, no exemption.
 
 The fixture's honest form. `mark()` gives `mount(node, _value, host)`; the body of `offsiteMark` becomes:
 
@@ -180,53 +262,66 @@ node.parentElement?.append(go, out)
 The `pending` array, `settled` and the `data-settled` attribute go. The failure is read by its `code`, so no `Result` leaves `reach`. A throw `expect` does not claim rejects into the task and reaches the `Boundary`.
 
 ### 6. Messages
-Each is one line within 89 characters (`docs/OUTPUT.md`).
+Each is one line within 89 characters (`docs/OUTPUT.md`), and each names what is accepted at that spot.
 
 | Code | Form | Message | Fix |
 | --- | --- | --- | --- |
-| E1456 | a place with uses and no read | `promise stored, never awaited: await it, return it or give it to an owner` | none |
+| E1456 | a name with uses and no read | `promise stored, never awaited: await it, return it or give it to an owner` | none |
+| E1456 | an exported name with no read in its file | `promise exported, never awaited here: export a function that returns it` | none |
+| E1453 | the same of a `Result` | `Result exported, failure not read here: export a function that returns it` | none |
+| E1456 | a parameter with no read | `promise parameter never awaited: await it or return it, or take only what is read` | none |
+| E1453 | the same of a `Result` | `Result parameter not read: read its error or return it, or take only what is read` | none |
 | E1456 | a promise given where the type keeps none | `promise given where its type is lost: await it, or type the parameter as a promise` | none |
-| E1456 | a dropped callback (k.floating 3) | `async function given where its promise is dropped: use a Handler, task or out.task` | in a `hostCode` `mount`, below |
-| E1453 | a `Result` place with uses and no read | `Result's failure not read: return r, or use r.error` (unchanged text) | none |
 | E1453 | a `Result` given where the type keeps none | `Result given where its type is lost: read its error, or type the parameter as a Result` | none |
+| E1456 | an `async` function at a listener | `async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode` | in a `hostCode` `mount`, below |
+| E1456 | an `async` function at `Function` (a timer) | `async function given to a timer: await ctx.clock.after(ms, signal) in a task, or out.task` | none |
+| E1456 | an `async` function dropped elsewhere | `async function given where its promise is dropped: await the calls, or take a Handler` | none |
+| E1453 | a `Result` name with uses and no read | `Result's failure not read: return r, or use r.error` (unchanged text) | none |
 
-Unchanged: `promise not awaited, returned or passed on` (a statement, a comma operand, a name with no use at all), `promise tested, not awaited: const p = f(); if (p) await p` (a name only tested), `Result discarded: narrow on r.ok and handle r.error` (a statement, a name with no use at all).
+No message names `task` for a listener or a timer callback: no scope runs in one, so `task(ctx, work)` there is E1203 (k.task Owners). The listener's names a `Handler` and, in host element code, `out.task`, which needs no scope. The timer's names the wait a task's work makes on the ctx clock.
 
-The fix. For an `async` arrow function with a block body given to `addEventListener` inside the `mount` of a `hostCode` call whose third parameter is a name:
+Unchanged: `promise not awaited, returned or passed on` (a statement, a comma operand, a name with no use at all, a made value in a position that reads nothing), `promise tested, not awaited: const p = f(); if (p) await p` (a name only tested), `Result discarded: narrow on r.ok and handle r.error` (a statement, a name with no use at all).
+
+The fix. For an `async` arrow function with a block body given to `addEventListener` inside the `mount` of a `hostCode` call whose third parameter is a name, the fix writes that name:
 
 ```
-E1456 modules/m/mark.ts:7:35 async function given where its promise is dropped: use a Handler, task or out.task
+E1456 modules/m/mark.ts:7:35 async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode
   fix: -    node.addEventListener('click', async () => { await save() })
        +    node.addEventListener('click', () => out.task(async () => { await save() }))
 ```
 
 `keel explain E1456`, the whole row of `EXPLANATIONS.ts`:
 - rule: `a floating promise, or an onError or error observer that reads nothing`
-- why: `A statement or a tested promise: await it. A stored promise (.length, .size and typeof read nothing): await it, return it, or give it to a parameter typed as a promise. An async callback whose type drops its promise (a DOM listener, a timer, forEach): give the work to a Handler (JSX, on), task(ctx, work), or in host element code out.task(work); out.emit(e) hands the event to the app. A race loser: await it too. An onError or 'error' observer: read its event. All but the race are early warnings: the run time reports the rejection too.`
-- fix: `save() -> await save(); el.addEventListener('click', async () => { await save() }) -> el.addEventListener('click', () => out.task(async () => { await save() }))`
-- see: `k.floating, k.stored`
+- why: `A statement or a tested promise: await it. A stored promise (.length, .size and typeof read nothing): await it, return it, or give it to a parameter typed as a promise; export a function that returns it; a parameter takes only what it reads. An async callback whose type drops its promise: at a DOM listener a Handler (JSX, on), or in hostCode out.task(work); at a timer a task that awaits ctx.clock.after(ms, signal); at forEach await Promise.all(xs.map(f)). A race loser: await it too. An onError or 'error' observer: read its event. All but the race are early warnings: the run time reports the rejection too.`
+- fix: `save() -> await save(); node.addEventListener('click', async () => { await save() }) -> node.addEventListener('click', () => out.task(async () => { await save() }))`
+- see: `k.floating, k.stored, k.given`
 
 `keel explain E1453`:
 - rule: `Result discarded, unread, stored unread, or returned where it is dropped`
-- why: `A Result as a statement, unread, its failure unread (if (!r.ok) return), stored where nothing reads its error (an array read through .length), given to a parameter typed unknown, or returned where a callback drops it: return r, read r.error, or give r to a parameter typed as a Result.`
+- why: `A Result as a statement, unread, its failure unread (if (!r.ok) return), stored where nothing reads its error (an array read through .length), a parameter nothing reads, given to a parameter typed unknown, or returned where a callback drops it: return r, read r.error, or give r to a parameter typed as a Result.`
 - fix: the fence it has now.
-- see: `k.failures, k.stored`
+- see: `k.failures, k.stored, k.given`
 
-Both stay within the 300-token explain budget: the E1456 row is about 220 tokens, the E1453 row about 150.
+Both stay within the 300-token explain budget: the E1456 row is about 230 tokens, the E1453 row about 160.
 
 ### 7. Why an author can predict it
-Three questions decide every case, and each is answered on the page. Is this name a place: read its type. Is this use a read: find its position in the table of seven. Does the function count: is its name called, given, returned or exported. No answer depends on another file, on the order statements run in, or on what a callee does with what it was given. The one cross-function fact, that a callee reads its parameter, is judged in the callee's own file by the same three questions.
+Three questions decide every case, and each is answered on the page. Is this name a place: read its type. Is this use a read: find its position in the table of seven, and for a move, ask the same of the place it moves to. Does the function count: is it called, returned, exported, bound to a used name, or given to a function type.
+ No answer depends on another file, on the order statements run in, or on what a callee does with what it was given. The one cross-function fact, that a callee reads its parameter, is judged in the callee's own file by the same three questions.
 
 ### 8. What stays not held
-k.failures Not held lists these, and they are the price of a rule with no flow analysis.
-- A carrier given to code typed to keep it that never reads it, where check does not read that code (a kernel package, a plain npm package).
-- A carrier stored in an object other code made: through a parameter, or in an object a call returned. An object place is judged only where the literal is written.
-- A function that reads a place and is exported or handed on, and that nothing ever calls.
+k.stored, k.given and k.failures list these. Each is the price of a rule with no flow analysis, and each has its reason.
+- A carrier given to a kernel package or a plain npm package whose parameter is typed to keep it. Check does not read that code.
+- A collection of carriers in a property of an object-typed parameter (`config.writes: Map<string, Promise<void>>`). A state object is handed to every function that needs one of its fields; a rule here would refuse each of them for a field it never touches. A `Result` in such a collection is in this case.
+- An object other code made: a call's result that carried no argument on, a `new` given no carrier, and a `protected` or public field of an exported class. Its readers are in files this one cannot see.
+- A `Result` in a store's state. A store is declared by a schema and read through selectors in other files; k.failures already lists a state write nothing renders.
+- A place read once and stored into again: `await ps[0]` with three promises in `ps`, a `push` after the drain. Which element a read reaches is flow.
+- A reader that is exported or given to a function type and never called.
+- A parameter a function hands only to itself, or two functions only to each other.
 
-Each takes a typed helper written for the purpose. None is the first thing an agent reaches for, which is what the 20 forms were.
+Each takes a typed helper or a second file written for the purpose. None is one edit from the fixture's form.
 
 ### 9. Buildable
-`packages/check/src/internal/floatingPromises.ts` holds every piece. `holds` is Keeps with its property rule. The `candidates` pass is the place pass: it gains parameters, class fields and object-literal names, drops the `exported` test, and replaces "any reference" with "a reference in a reading position". The `stores` pass and its `STORES` list go, since a collection is a place by its type. `declaredAt` already reads a parameter's declared type; the argument rule reads the resolved signature's parameter type and, where the declared type names a type parameter of the signature, the result type. `judgeMethod` reads `handleEvent` through `listenerAt`. `dropsType` gains `Function`. `failuresNotRead.ts` takes the same reading positions in place of `readsAt` on the name. The used-function test is one fixed point over the file's function names. Cost: one more type query per use of a place; no new program, no file the type pass does not already read.
+`packages/check/src/internal/floatingPromises.ts` holds every piece. `holds` is Keeps with its property rule. The `candidates` pass is the place pass: it gains parameters and their promise or `Result` properties, class fields, object-literal names and names bound to a call that carried an argument on, drops the `exported` test, and replaces "any reference" with "a reference in a reading position". The least set is one fixed point over the file's places, with moves as edges; the reported places are those no move leads from, and each place of a cycle. The `stores` pass and its `STORES` list go, since a collection is a place by its type. `declaredAt` already reads a parameter's declared type; the argument rule reads the resolved signature's parameter type and, where the declared type names a type parameter of the signature, the result type. `judgeMethod` reads `handleEvent` through `listenerAt`. `dropsType` gains `Function`. `failuresNotRead.ts` takes the same reading positions in place of `readsAt` on the name. The used-function test is one fixed point over the file's functions, named and literal, by the type each is given to. Cost: one more type query per use of a place; no new program, no file the type pass does not already read.
 
 ## Alternatives
 - Follow the carrier through the program (flow or escape analysis). It would close the three cases under "not held". An author could not say from the page whether code passes, a change in one file would change a diagnostic in another, and the type cache would need a key over reach. Rejected by D2.
@@ -240,47 +335,67 @@ Each takes a typed helper written for the purpose. None is the first thing an ag
 
 ## Spec diff
 Applied in this lane.
-- New `spec/kernel/k.stored.md`: Keeps, Places, Reads, Used functions, Refusals, Exports, Rules, 14 Conformance clauses. Status `proposed`.
+- New `spec/kernel/k.stored.md`: Keeps, Places, Reads, Least set, Used functions, Refusals, Exports, Not held, Rules, 14 Conformance clauses. Status `proposed`.
+- New `spec/kernel/k.given.md`: Meeting a type, Lost, Parameters, Containers, Not held, Rules, 13 Conformance clauses. Status `proposed`.
 - New `spec/kernel/k.host-work.md`: Work, One way, Failures, Harness, 7 Conformance clauses. Status `proposed`.
-- `k.floating`: rule 1 judges a comma operand but the last wherever written. Rule 2 points to k.stored. Rule 3 reads through a cast, adds a name's initializer, `Function`, a name's written `any` or `unknown`, and the `handleEvent` member, and carries the new message. The closing sentence names the kept type and the read place. New Owners paragraph. Scope gains the `mount` fix. Clauses 1, 3, 7, 10 and 13 restated; clauses 17 to 20 added.
-- `k.failures`: Sinks 4 is "given where the parameter's type keeps it", with the parameter a place. A stored carrier has reached no sink. Not held loses "a `Result` given to code that ignores it" and gains the three cases of section 8. Rules name k.stored. Clauses 2 and 4 restated.
+- `k.floating`: rule 1 judges a comma operand but the last wherever written. Rule 2 points to k.stored and k.given. Rule 3 reads through a cast, adds a name's initializer, `Function`, a `const`, `let` or `var` name's written `any` or `unknown`, and the `handleEvent` member, and carries three messages by where the function is given. The closing sentence names the kept type and the read place. New Owners paragraph, which says where `task` is E1203. Scope gains the `mount` fix, written with the parameter's own name. Clauses 1, 3, 7, 10 and 13 restated; clauses 17 to 20 added.
+- `k.failures`: Sinks 4 is "given where the type it meets keeps it", says which parameters check then judges, and sends the rest to Not held. A stored carrier has reached no sink. Not held loses "a `Result` given to code that ignores it" and gains the cases of section 8. Rules name k.stored and k.given. Clauses 2 and 4 restated.
 - `k.errors`: E1453's line names the stored and lost forms. Not held: "a `Result` kept in an array or property nothing reads" becomes the object other code made.
 - `k.host-code`: `out` lists `task`. `k.task`: one sentence naming `out.task`.
-- `spec/areas/state.md` gains k.stored, `spec/areas/ui.md` gains k.host-work; `tooling/docs-owners.json` gives them to `@keel/cli` and `@keel/ui`.
+- `spec/areas/state.md` gains k.stored and k.given, `spec/areas/ui.md` gains k.host-work; `tooling/docs-owners.json` gives them to `@keel/cli` and `@keel/ui`.
+
+One word, one extent. k.failures defines a carrier (a promise, a `Result`, an `error` event). k.stored and k.given define none: they say they judge two of those three.
+
+`data.at`. k.host-work now says both halves: a `Boundary`'s fallback gets the element's id, as for a throw from `mount`; with no `Boundary`, or after `dispose`, the ctx gets `""`, as k.task says.
 
 Owed with the build, because each describes what exists: `docs/GLOSSARY.md` `floating promise` becomes "a promise no code awaits, returns or gives where its type keeps it, a stored one whose outcome nothing reads among them, or an async function given where its promise is dropped; `keel check` refuses it (E1456, k.floating, k.stored)", and `task` gains "or `out.task(work)` in host element code (k.host-work)". Neither term is renamed.
 
 ## Conformance diff
-For the `conformance-writer`. Every check case runs `check` from `@keel/check` with the type pass on, over files in module `m`, with `@keel/schema` resolved. A diagnostic's position is the first character of the token named. A project holding any diagnostic below makes `keel check` exit 1; a project holding none exits 0. No case here has a fix unless it says so. Files under `*.test.ts` are outside the rule, as today.
+For the `conformance-writer`. Every check case runs `check` from `@keel/check` with the type pass on, over files in module `m`, with `@keel/schema` resolved. A diagnostic's position is the first character of the token named; a place is reported at its name where it is declared. A project holding any diagnostic below makes `keel check` exit 1; a project holding none exits 0. No case here has a fix unless it says so. Files under `*.test.ts` are outside the rule, as today. Each clause is owed; the spec section holds its full text.
 
-k.stored, new, clauses 1 to 14 as the section lists them:
-1. Five stores read through a non-read: E1456 at the declared name, the stored message.
+k.stored, new:
+1. Six stores read through a non-read (an array, a `Set`, a `Map`, an object literal, a `Map` keyed by a promise, a `signal`): E1456 at the declared name, the stored message.
 2. A `let` only tested: E1456, the tested message; never used: E1456, the statement message.
-3. A reader nobody calls: E1456 at `ps`; called or exported: none.
-4. The lost type: E1456 at the argument for `ignore(save())`, `ignore(Promise.all([save()]))` and `String(save())`; E1456 at the parameter `ps` of `add`; none at a call of `add` whose array is awaited.
-5. Four `Result` stores: E1453 at the declared name, `Result's failure not read: return r, or use r.error`.
-6. The lost `Result`: E1453 at the argument, for `unknown` and for `Promise<unknown>[]`; no E1456 in the second.
-7. A `Result` array read through `every((r) => r.ok)`: E1453; read by `for…of` with `return r`, by `map` returning `r.error`, or by `find` and a return: none.
-8. The honest promise patterns: none.
-9. The cache of work in flight: none.
-10. An exported promise: E1456 at its name, the statement message, whatever imports it; behind a function: none.
-11. A parameter and a class field: E1456 at each; a class with a draining method: none.
-12. A cast and an object literal: E1456 at `p`; `return cfg` none; `use(cfg.writes.size)` E1456 at `cfg`.
-13. A store through a parameter: none.
-14. `keel explain E1453`: names the stored `Result` and the lost type with what to write, within 300 tokens.
+3. Five readers that are not used (`typeof` of the name, the name given to `unknown`, `typeof` of the literal, a property of an object nothing calls, a call only from its own body): E1456 at `ps` each.
+4. Five readers that are used (called, bound to a called name, exported, given to a `Handler` parameter, a property called by name): none.
+5. Cycles: `ps = ps.filter(alive)` at `ps`; `p = p` at `p`; `b = a` with `a = b` at each; a move to an unused `q`: E1456 at `q`, none at `p`.
+6. Destructuring: `const { length } = ps`, `const [] = ps`, `for (const [k] of m)`: E1456 at `ps`, `ps`, `m`; a pattern that binds a place and awaits it: none.
+7. Four `Result` stores: E1453 at the declared name, `Result's failure not read: return r, or use r.error`.
+8. A `Result` array read through `every((r) => r.ok)` or `every((r) => r)`: E1453; by `for…of` with `return r`, by `map` returning `r.error`, or by `find` and a return: none.
+9. The honest promise patterns (a batch, a `shift` drain, a `splice` drain, a pool with `Promise.race`, a busy guard): none.
+10. The cache of work in flight: none.
+11. An exported promise: E1456 at its name, the export message, whatever imports it; an exported `Result`: E1453, its export message; behind a function: none.
+12. Fields: a `private` field with no reader, E1456 at the field; with a draining method, none; a `protected` field read by a subclass in the file, none; a `protected` field of an exported class with no reader, none.
+13. A cast and an object literal: E1456 at `p`; `return cfg` none; `use(cfg.writes.size)` E1456 at `cfg`.
+14. `await ps[0]` with two promises stored: none.
 
-k.host-work, new, clauses 1 to 7: a rejecting task renders the Boundary fallback with `keel.unexpected` and `data.at`, and no `unhandledrejection`; a failed `Result` renders it with the error's code; `work` runs after a microtask; its signal is `out.signal`; nothing runs after `dispose`; a call in `mount` runs once; the check pair (no E1456 with `out.task`, one without). Clauses 1 to 6 need a real `mount`, so they run in a browser (k.e2e) or against `hostCode` driven directly with a `HostOut`; the harness never runs `code`.
+k.given, new:
+1. Four promises given where the type is lost (`unknown`, an uncarried type parameter, `String`, a `Promise.all` given to `unknown`): E1456 at the argument, the lost message.
+2. A `Result` given to `unknown`, and a promise of one pushed into `Promise<unknown>[]`: E1453 at the argument, its lost message; no E1456 in the second.
+3. A return under `unknown`: E1456 at `save`; a parameter that is returned: none.
+4. A collection parameter read through `size`: E1456 at the parameter, the parameter message; `add`: E1456 at `ps`, none at `p`, none at the call.
+5. An object-typed parameter with a `Result` property: unread, E1453 at the parameter, its message, none at the call; read through `b.r.error`, or handed on whole to a typed parameter: none.
+6. A component whose props hold a promise: unread, E1456 at `props`; given to a task's work: none; none at the attribute.
+7. `unwrapOr`: E1453 at `r`.
+8. A carried argument: `const x = box(save())` then `use(x)`, E1456 at `x`; then `await x.value`, none; `new Holder(save())` bound and awaited, none; bound and unused, E1456 at `h`.
+9. A signal set, read by `get()` and awaited: none.
+10. A collection property of a parameter, stored into or ignored: none.
+11. A parameter handed only to its own function: none.
+12. A made value in a position that reads nothing (`signal<…>(null).set(save())`, `[save()].length`): E1456 at `signal` and at `[`, the statement message.
+13. `keel explain E1453`: names the stored `Result`, the lost type and the unread parameter with what to write, within 300 tokens.
+
+k.host-work, new, clauses 1 to 7: a rejecting task renders the Boundary fallback with `keel.unexpected` and `data.at` the element's id, and no `unhandledrejection`; a failed `Result` renders it with the error's code; `work` runs after a microtask; its signal is `out.signal`; nothing runs after `dispose`; a call in `mount` runs once; the check pair (no E1456 with `out.task`, one without). Clauses 1 to 6 need a real `mount`, so they run in a browser (k.e2e) or against `hostCode` driven directly with a `HostOut`; the harness never runs `code`.
 
 k.floating, changed:
 - Clause 1: `const p = save(); use(p)` and `use(save())` leave; `const p = save(); await p` and `await keep(save())` with `keep` typed `(p: Promise<void>) => Promise<void>` are none.
-- Clause 3: the message is `async function given where its promise is dropped: use a Handler, task or out.task`. Every other fixture asserting the old text takes the new one.
-- Clause 7: `export const p = save()` leaves the "none" list (k.stored clause 10 holds it as one E1456).
+- Clause 3: the message is `async function given where its promise is dropped: await the calls, or take a Handler`. A fixture asserting the old text takes the message of its form: a listener's, a timer's or this one.
+- Clause 7: `export const p = save()` leaves the "none" list (k.stored clause 11 holds it as one E1456).
 - Clause 10: the store cases move to k.stored clause 1, where the position is the declared name and no longer the receiver in the call. `Object.assign(o, { a: save() })` as a statement is one E1456 at the call, since its result keeps the promise.
 - Clause 13: `use(box(async () => {}))` becomes `return box(async () => {})`.
-- Clause 17, new: seven dropped callbacks, one E1456 each at `async`, the new message.
+- Clause 17, new: seven dropped callbacks, one E1456 each at `async`: three at a listener with the listener's message, two timers with the timer's, two names with the general one.
 - Clause 18, new: the comma operand in an arrow body, E1456 at `save`, the statement message, no fix.
-- Clause 19, new: the `mount` fix and the fixed file clean; no fix without a third parameter.
-- Clause 20, new: `keel explain E1456` names the three owners and what reads a stored promise.
+- Clause 19, new: the `mount` fix and the fixed file clean; with the parameter named `host` the fix writes `host.task`; no fix without a third parameter.
+- Clause 20, new: `keel explain E1456` names a `Handler`, a task's work and `out.task`, and what reads a stored promise.
 
 k.failures, changed:
 - Clause 2: `use(r)` becomes `keep(r)` with a `Result` parameter; `drop(r)` as the only use, `drop` taking `unknown`, is one E1453 at `r`.
@@ -305,7 +420,8 @@ An estimate from `grep` over `packages/*/src`, `packages/*/unsafe`, `apps/` and 
 | A `Result` array read through `some((r) => !r.ok)` | 1 | router (kernel; the array is also handed on) |
 | An exported name typed `Promise<…>` | 0 | |
 
-That leaves 22 places to read: 11 names and 11 parameters, 16 of them in `std-*` packages and apps that E1456 reads (std-postgres 3, std-channels 3, household 3 outside `test/`, std-capacitor 2, std-sessions 2, std-db 1, std-jobs 1, golden-2 1) and 6 in kernel packages and a test folder (router 2, testing 2, compiler 1, household's `test/` 1). I read the declaring lines and not the uses. By their names (`inFlight`, `running`, `hosts`, `opened`, `closing`, `reads`) the 11 collections are caches and sets of work in flight, the honest pattern of section 3, so how many of the 22 are refused is not known from `grep`. What `grep` cannot count at all: a carrier given to an `unknown` or `any` parameter (a log call, `String(p)`), and an exported `Result`. The builder's first run of the rule over the tree gives the real number; the build plan puts that run first.
+That leaves 22 places to read: 11 names and 11 parameters, 16 of them in `std-*` packages and apps that E1456 reads (std-postgres 3, std-channels 3, household 3 outside `test/`, std-capacitor 2, std-sessions 2, std-db 1, std-jobs 1, golden-2 1) and 6 in kernel packages and a test folder (router 2, testing 2, compiler 1, household's `test/` 1). I read the declaring lines and not the uses. By their names (`inFlight`, `running`, `hosts`, `opened`, `closing`, `reads`) the 11 collections are caches and sets of work in flight, the honest pattern of section 3, so how many of the 22 are refused is not known from `grep`. What `grep` cannot count at all: a carrier given to an `unknown` or `any` parameter (a log call, `String(p)`), and an exported `Result`. The review's amendments add two forms `grep` cannot count either: an object-typed parameter with a promise or `Result` property, a component's props among them, and a `Signal` of a carrier. The builder's first run of the rule over the tree gives the real number; the build plan puts that run first.
+
 
 ## Build plan
 1. The reading positions and the place pass in `floatingPromises.ts`, behind the existing codes; run over the tree and list every new diagnostic before changing any code.
@@ -321,22 +437,22 @@ Conformance comes before each step, from the spec text, by the `conformance-writ
 With the build: the two glossary entries; `keel-errors` ("A promise is awaited, returned or owned by `task(ctx, work)`" gains the stored rule in one sentence and `out.task`); `keel-client` where it shows host element code; `docs/guide` wherever a mark listens.
 
 ## Codes
-None new. E1453 and E1456 gain forms; three messages are new and one changes.
+None new. E1453 and E1456 gain forms; seven messages are new, and the dropped callback's one message becomes three.
 
 ## Migration
 None: nothing is released. The golden apps and examples are rewritten in step 6.
 
 ## Token impact
-k.stored 2,506 tokens and k.host-work 813, each a new section under 3,100. k.floating 2,432 to 2,862. k.failures 2,414 to 2,588. k.errors 2,377 to 2,401. k.task 2,983 to 2,999. k.host-code 1,003 to 1,015. The `state` area map 323 to 343, `ui` 329 to 347, each under 500. `keel explain E1456` about 220 tokens and E1453 about 150, under 300.
+k.stored 3,069 tokens, k.given 1,822 and k.host-work 849, each a new section under 3,100. k.floating 2,432 to 3,096. k.failures 2,414 to 2,691. k.errors 2,377 to 2,404. k.task 2,983 to 2,999. k.host-code 1,003 to 1,015. The `state` area map 323 to 365, `ui` 329 to 347, each under 500. `keel explain E1456` about 230 tokens and E1453 about 160, under 300. k.stored has 31 tokens of room and k.floating 4: a later clause goes to k.given or a new section.
 
 ## Open questions
-1. `out.task` or `out.listen`. The finding names `out.listen`; I chose `out.task` because the task is the owner that exists and it covers a timer, an outside library's callback and `mount` as well as a listener. Recommendation: `out.task`. If the operator wants `out.listen`, section 5 and k.host-work change and nothing else does.
-2. A `Result` parameter is now judged (D4), where k.failures said a parameter is given to other code. A helper such as `unwrapOr(r, d)` that reads only `r.ok` is refused in a project or a library. Recommendation: keep it; such a helper is a form that discards a failure. The cost table counts 4 candidates with a body.
-3. A name that aliases a collection held elsewhere and reads only its size (`const { running } = state; if (running.size > 3) …`) is refused, while `state.running.size` is not. Recommendation: accept it; the remedy is to drop the alias, and a rule that asks where the collection came from is flow analysis.
-4. An `async` function given to a plain npm package's `any` parameter still passes (L6: the app cannot change that type). Recommendation: leave it under Not held; `Function` is closed because the DOM's timers are in every app.
-5. The fix in a `mount`. It is the only E1456 fix beside `await`. Recommendation: keep it, since PRINCIPLES 5 asks for a fix where one exists and this one is the agent's exact next edit; drop it if the fix chain (k.fixes) cannot carry a clause for it in this lane.
-6. k.host-code is `conformance-covered` and now names `task` in `out`'s shape before the build. I put the behavior in a new section, k.host-work, with status `proposed`, so no covered section claims it. Recommendation: keep the split.
+The six of the first draft are settled as recommended: `out.task`; `Result` parameters judged; a size-only alias refused; an npm `any` parameter left not held; the `mount` fix kept; k.host-work split from k.host-code. Three remain from the review.
+1. A promise or `Result` property of an object-typed parameter is a place (D4). A function that takes a whole `Job` to read `job.id`, where `Job` has `done: Promise<void>`, is refused and told to take what it reads. Recommendation: keep; it is the same rule as a direct parameter, and the review asked for the hole to be closed.
+2. A collection property of such a parameter is not held (section 8), which leaves a `Result` case open by statement. Recommendation: accept it; closing it refuses every function handed a state object.
+3. k.stored and k.floating sit within 31 and 4 tokens of the section budget.
+ Recommendation: the builder adds no clause to either; a new one goes to k.given.
 
 ## For the operator
-- One decision departs from the finding's list: the owner is `out.task`, a task, and there is no `out.listen` (open question 1).
-- Two existing conformance clauses flip from "none" to "one E1456": an argument given to `unknown` (k.failures clause 4) and an exported promise (k.floating clause 7). Both were holes in the table; neither loosens a guarantee.
+- The owner is `out.task`, a task, and there is no `out.listen`.
+- Existing clauses that flip from "none" to one diagnostic: an argument given to `unknown` (k.failures clause 4) and an exported promise (k.floating clause 7). Both were holes in the table; neither loosens a guarantee.
+- Honest code that is now refused and told what to write: a function that takes a promise, a `Result` or an object holding one and never reads it.

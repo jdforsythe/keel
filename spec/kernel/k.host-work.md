@@ -22,7 +22,8 @@ export const pingMark = hostCode<Infer<typeof PingIn>, never, undefined>({
 })
 ```
 
-**Failures.** A rejection of `work`, a throw before its first `await`, and a failed `Result` it resolves to are reported as a task's are (k.task Failures, k.failures Owners' results): to the nearest `Boundary`, with `data.at` the element's id. A rejection after `out.signal` aborted is the cancellation, as k.task says. Nothing of it reaches the page's unhandled-rejection report.
+**Failures.** A rejection of `work`, a throw before its first `await`, and a failed `Result` it resolves to are reported as a task's are (k.task Failures, k.failures Owners' results): to the nearest `Boundary`, whose fallback gets `data.at` the element's id, as for a throw from `mount` (k.host-code); with no `Boundary`, or after `dispose`, to the ctx with `data.at` `""`, as k.task says. A rejection
+ after `out.signal` aborted is the cancellation, as k.task says. Nothing of it reaches the page's unhandled-rejection report.
 
 **Harness.** The harness never runs `code` (k.host-element), so no `out.task` runs under it; an end-to-end test (k.e2e) is where one runs.
 

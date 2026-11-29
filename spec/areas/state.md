@@ -10,7 +10,8 @@
 | k.fallbacks | `Boundary`, its fallback and `data.at`, `Handler` |
 | k.failures | every failure read or reported: the layers, sinks, reading, E1453 |
 | k.floating | the floating-promise forms `keel check` reports, E1456 |
-| k.stored | a stored promise or `Result`: places, what reads one, a lost type |
+| k.stored | a stored promise or `Result`: places, what reads one, used functions |
+| k.given | a promise or `Result` handed on: a lost type, parameters, containers |
 | k.attempt | `attempt(fn, expect)`, `err`, causes, throwing built-ins, E1457, E1458 |
 | k.defects | `defect`, its literal message, data and cause, E1455 |
 | k.shared | module state on a server: what a request may write, E1256 |

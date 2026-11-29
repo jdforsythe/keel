@@ -27,6 +27,7 @@
     "k.failures",
     "k.floating",
     "k.stored",
+    "k.given",
     "k.identity",
     "k.realm",
     "k.inspect",
