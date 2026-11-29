@@ -351,7 +351,11 @@ export default function (): {
   closeBundle: { order: "post"; handler: () => Promise<void> };
   transform: (code: string, id: string, options?: HookOptions) => { code: string; map: string | null } | null;
   watchChange: (id: string, change: { event: "create" | "update" | "delete" }) => void;
-  api: { derivedRoutes: (routes: unknown) => void };
+  api: {
+    derivedRoutes: (routes: unknown) => void;
+    ownRoutes: () => void;
+    derivedProblems: (lines: readonly string[]) => void;
+  };
 } {
   // A Vite process `keel build` starts is no page: a task its evaluation of app code starts is E1209 (k.task), and a
   // rejection it leaves is the command's E1577 line (k.process Stray rejections).
@@ -396,6 +400,8 @@ export default function (): {
   let warn: Warn = () => {};
   /** The latest evaluation's problems: each fails a build at its end (k.compiler Build-time evaluation). */
   let problems: readonly string[] = [];
+  /** The problems of `keel dev`'s own latest evaluation of the routes (`api.derivedProblems`), while it owns them. */
+  let derivedProblems: readonly string[] = [];
   /** A node deployable's client build (`config`) leaves `.keel/` to the project's own build: no artifact writes. */
   let clientBuild = false;
   /** The root is a library's own folder (k.library-pack Own folder): its `.keel/` holds the ledger file alone. */
@@ -485,7 +491,7 @@ export default function (): {
       await closed;
       // A server graph whose build-time evaluation never finished (E1048) would never finish loading here either: the
       // request is answered with that problem, and the next change evaluates again.
-      const unfinished = problems.find((p) => p.startsWith("E1048 "));
+      const unfinished = [...problems, ...(routesOwned ? derivedProblems : [])].find((p) => p.startsWith("E1048 "));
       if (unfinished !== undefined) throw new Error(unfinished);
       evaluated = true;
       const mod = await server?.ssrLoadModule?.(DEV_ENTRY);
@@ -1005,6 +1011,21 @@ export default function (): {
         }
         routesOwned = true;
         routes = routeEntries(next);
+      },
+      /**
+       * `keel dev` derives `routes.json` from its start: called before the server's `buildStart`, so the plugin's first
+       * evaluation, and each after it, is of the tokens alone, and an edit to a file only the routes read evaluates
+       * nothing here. The inspect document's `routes` is empty until the first `derivedRoutes`.
+       */
+      ownRoutes: (): void => {
+        routesOwned = true;
+      },
+      /**
+       * The problem lines (`<code> <message>`) of `keel dev`'s latest evaluation of the routes, after each refresh: an
+       * E1048 among them answers each request with that problem, as one of the plugin's own evaluations does.
+       */
+      derivedProblems: (lines: readonly string[]): void => {
+        derivedProblems = [...lines];
       },
     },
     config(user, env) {

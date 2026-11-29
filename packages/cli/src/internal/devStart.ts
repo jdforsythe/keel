@@ -165,6 +165,9 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
     await server.close();
     return blocked(port, busy);
   }
+  // A refreshing dev server derives `routes.json` itself (`devRefresh`): the plugin's start, at `listen`, evaluates the
+  // tokens alone.
+  if (!frozen) server.ownRoutes();
   try {
     await server.listen();
     if (input.host !== undefined && input.host !== "0.0.0.0") await server.loopback(port);
@@ -195,7 +198,12 @@ export async function devStart(argv: readonly string[], cwd: string): Promise<De
       }).stdout,
     );
   };
-  if (!frozen) devRefresh(cwd, server, (diags) => (started ? print(diags) : held.push([...diags])));
+  // An E1048 is an evaluation that never finished (a top-level await that never settles, or one past its deadline):
+  // the start load imports the same modules and may wait on them for ever, so that refresh prints at once.
+  if (!frozen)
+    devRefresh(cwd, server, (diags) =>
+      started || diags.some((d) => d.code === "E1048") ? print(diags) : held.push([...diags]),
+    );
   // The server side evaluates its app modules at the start: a task one starts is E1209, one record, exit 1 (k.task
   // Where it runs). Any other failure there is left to the first request, which reports it as it always has.
   const startRefused = await server.load(DEV_ENTRY).then(

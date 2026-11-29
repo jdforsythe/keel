@@ -67,6 +67,8 @@ function stand(): {
     derivedRoutes: (routes) => {
       handed.push(routes);
     },
+    ownRoutes: () => undefined,
+    derivedProblems: () => undefined,
   };
   return { server, watched, handed, emit: (event, file) => listener?.(event, file) };
 }

@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import { SourceMap, type SourceMapPayload } from "node:module";
 import path from "node:path";
+import { PLACED_CODES } from "./PLACED_CODES.ts";
 import type { ProblemRecord } from "./ProblemRecord.ts";
 
 /** What follows a refusal's `<what>` and its place (`HOST_BANNER`). */
 const REST = ": Keel cannot see what it reads, so a build-time evaluation does not run it";
-/** Codes placed at the first project frame of their record (k.task Where it runs, k.process Stray rejections). */
-const PLACED = new Set(["E1209", "E1577"]);
 /** The longest `<what> at <file>:<line>` kept whole in a message (k.check Diagnostics: 86 units, then `...`). */
 const KEPT = 86;
 
@@ -87,7 +86,7 @@ export function placeRefusals(
   };
   return problems.map((p) => {
     const what = p.what;
-    if (PLACED.has(p.code)) {
+    if (PLACED_CODES.has(p.code)) {
       const at = placeOf(p.frames ?? [], true);
       return at !== undefined
         ? `${p.code} ${at.rel}:${at.line}:${at.col} ${p.message ?? ""}`

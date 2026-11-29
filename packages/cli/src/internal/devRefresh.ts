@@ -68,6 +68,7 @@ export function devRefresh(cwd: string, server: DevServer, print: (diags: readon
         for (const f of added) watched.add(f);
         server.watch(added);
         if (r.routes !== null) server.derivedRoutes(r.routes);
+        server.derivedProblems(r.diags.filter((d) => d.code.startsWith("E")).map((d) => `${d.code} ${d.message}`));
         // A module that does not parse is the dev server's to report, as its load meets it, once per change of the
         // file (k.cli Dev errors): the refresh leaves its E1000 to it.
         const diags = r.diags.filter((d) => d.code !== "E1000");

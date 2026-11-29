@@ -1,5 +1,5 @@
 {
-  "commit": "c69cd2710516e8ee70b2861e468fe79cb86ea08e",
+  "commit": "fce5f999c54399592bf2da8a5232a575074469e1",
   "coverage": {
     "packages": {
       "apps/evenly": {
@@ -1188,7 +1188,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-28T19:57:26.754Z",
+  "generatedAt": "2026-11-29T00:16:11.863Z",
   "ledger": {
     "a11y": {
       "byRung": {
@@ -4663,7 +4663,7 @@
         "proveFiles": 0,
         "simulateFiles": 0,
         "skipTodo": 1,
-        "unitCases": 820,
+        "unitCases": 822,
         "unitFiles": 116
       },
       "packages/create-app": {
@@ -5224,7 +5224,7 @@
       "proveFiles": 24,
       "simulateFiles": 33,
       "skipTodo": 28,
-      "unitCases": 7506,
+      "unitCases": 7508,
       "unitFiles": 1273
     }
   },

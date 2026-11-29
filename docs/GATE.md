@@ -15,13 +15,13 @@ Actions are not run. Checkout, pnpm, node and `actions/cache` are the steps abov
 | Job | On this machine |
 | --- | --- |
 | `check` | runs |
-| `test-shard` 1 to 8 | runs, one instance per shard |
+| `test-shard` 1 to 13 | runs, one instance per shard |
 | `test` | runs |
 | `postgres` | runs with docker: the `postgres:17` service as `keel-gate-pg` and the ssl container as `keel-gate-pg-ssl`, each on a free port |
 | `built-smokes` | runs with docker: the `postgres:17` service as `keel-gate-pg-smokes` on a free port |
 | `create-kit`, `build`, `budgets` | runs |
 | `golden-1-images` | runs with docker, when its credential helper answers within 10 seconds (a locked one hangs every pull) |
-| `slow-shards` | runs with docker, after every other job: the eight test shards in a Linux `node:22` container limited to 2 CPUs and 7,700 MB, at time scale 1 (see Slow machine) |
+| `slow-shards` | runs with docker, after every other job: the thirteen test shards in a Linux `node:24` container limited to 2 CPUs and 7,700 MB, at time scale 1 (see Slow machine) |
 | `changes` | skipped: it only decides whether the shell jobs run on a pull request |
 | `shell-tauri` | skipped: Ubuntu only (WebKitGTK, WebKitWebDriver, Xvfb) |
 | `shell-android` | `--with shell-android`: a Gradle build of the APK |
@@ -64,7 +64,7 @@ Any other flag fails with exit 2.
 
 ## Output
 
-One line per job: `ok check 912.4s, load 21.3`, `skip eval: runs only on the weekly schedule (--with eval)`, or `fail test-shard 2 ...` with the step, its exit, up to five `fail ` lines and its log. The last line is `ok gate <sha> 13 jobs, 7 skipped, scale 0.1, node v22.23.1 (nvm), pnpm 11.17.0 (10920.4s)` or `fail gate <sha> ... first: <job>/<step>`. Each step's log is under `$TMPDIR/keel-gate-<sha>/<job>/`. The record of the run, every job and step with its time and load, is `.keel-gate/<sha>.json` in the main worktree. On SIGINT or SIGTERM the gate stops its process groups and containers, checks that none is left, writes the record and fails. The images `golden-1-images` builds stay, tagged `golden-1-<deployable>`, for `docker rmi` to remove.
+One line per job: `ok check 912.4s, load 21.3`, `skip eval: runs only on the weekly schedule (--with eval)`, or `fail test-shard 2 ...` with the step, its exit, up to five `fail ` lines and its log. The last line is `ok gate <sha> 13 jobs, 7 skipped, scale 0.1, node v24.22.3, pnpm 11.17.0 (10920.4s)` or `fail gate <sha> ... first: <job>/<step>`. Each step's log is under `$TMPDIR/keel-gate-<sha>/<job>/`. The record of the run, every job and step with its time and load, is `.keel-gate/<sha>.json` in the main worktree. On SIGINT or SIGTERM the gate stops its process groups and containers, checks that none is left, writes the record and fails. The images `golden-1-images` builds stay, tagged `golden-1-<deployable>`, for `docker rmi` to remove.
 
 ## Equal to CI
 
