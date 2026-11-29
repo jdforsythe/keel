@@ -10,11 +10,11 @@ import { documentHtml } from "./documentHtml.ts";
 import { framedApart } from "./framedApart.ts";
 import { headHtml } from "./headHtml.ts";
 import { moduleOf } from "./moduleOf.ts";
+import { motionOf } from "./motionOf.ts";
 import { nonceOf } from "./nonceOf.ts";
 import { policyHeader } from "./policyHeader.ts";
 import { schemeOf } from "./schemeOf.ts";
 import { snapshotStores } from "./snapshotStores.ts";
-import { motionOf } from "./motionOf.ts";
 import { themeOf } from "./themeOf.ts";
 
 /**

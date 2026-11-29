@@ -12,7 +12,7 @@ const FRAME_MS = 16;
  * errors go; on a server it is E1209, outside a scope E1203. It runs whatever `reduced()` says: code that animates
  * reads `appearance(ctx).reduced()` and shows the end state at once.
  */
-export function frames(ctx: Ctx, step: (dt: number) => boolean | void): void {
+export function frames(ctx: Ctx, step: (dt: number) => unknown): void {
   const settle: { end: () => void; fail: (e: unknown) => void } = { end: () => {}, fail: () => {} };
   const ended = new Promise<void>((resolve, reject) => {
     settle.end = resolve;
@@ -35,7 +35,7 @@ export function frames(ctx: Ctx, step: (dt: number) => boolean | void): void {
   home.onDispose(finish);
   const tick = (dt: number): void => {
     if (done) return;
-    let more: boolean | void;
+    let more: unknown;
     try {
       more = step(dt);
     } catch (e) {

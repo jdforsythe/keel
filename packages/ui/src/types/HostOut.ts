@@ -6,5 +6,5 @@
 export type HostOut<E> = {
   readonly emit: (e: E) => void;
   readonly signal: AbortSignal;
-  readonly frame: (step: (dt: number) => boolean | void) => void;
+  readonly frame: (step: (dt: number) => unknown) => void;
 };

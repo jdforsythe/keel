@@ -2,7 +2,7 @@
 type Out<E> = {
   readonly emit: (e: E) => void;
   readonly signal: AbortSignal;
-  readonly frame: (step: (dt: number) => boolean | void) => void;
+  readonly frame: (step: (dt: number) => unknown) => void;
 };
 
 /** Host element code as the runtime calls it (`@keel/ui`'s `HostCode`): `start` runs `mount`. */

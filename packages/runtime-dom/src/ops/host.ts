@@ -72,7 +72,7 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
    * `out.frame(step)` (k.host-code Motion): `step(dt)` once per animation frame, the one `mount` or `update` runs in
    * first, until it returns `false` or `signal` aborts; `dt` is the milliseconds since the last call.
    */
-  const loop = (step: (dt: number) => boolean | void): void => {
+  const loop = (step: (dt: number) => unknown): void => {
     let last = performance.now();
     const run = (ts?: number): void => {
       if (gone || signal.signal.aborted) return;
