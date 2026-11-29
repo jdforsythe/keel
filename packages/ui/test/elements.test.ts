@@ -235,9 +235,10 @@ describe("base elements", () => {
     dispose();
   });
 
+  // Href forbids these at the type level; the guard models a value that slipped past it at runtime.
+  const slipped = (x: string): x is Href => x.length > 0;
+
   it("Link and Image URLs with a disallowed scheme render about:blank", () => {
-    // Href forbids this at the type level; the guard models a value that slipped past it at runtime.
-    const slipped = (x: string): x is Href => x.length > 0;
     const evil = "javascript:alert(1)";
     if (!slipped(evil)) throw new Error("unreachable");
     const { host, dispose } = render(() =>
@@ -249,13 +250,30 @@ describe("base elements", () => {
   });
 
   it("a Link whose `to` slipped past the type and is no Href renders about:blank", () => {
-    const slipped = (x: string): x is Href => x.length > 0;
     for (const bad of ["//evil.example/x", "/\\evil.example", "https://evil.example/", "/a\u0001b", "/a\u0085b"]) {
       if (!slipped(bad)) throw new Error("unreachable");
       const { host, dispose } = render(() => Link({ to: bad, children: "l" }));
       expect(host.querySelector("a")?.getAttribute("href"), JSON.stringify(bad)).toBe("about:blank");
       dispose();
     }
+  });
+
+  it("a Link's pageTransition is written as data-k-page-transition, and none without it", () => {
+    const home = "/home";
+    if (!slipped(home)) throw new Error("unreachable");
+    const at = (pageTransition?: boolean): string | null => {
+      const { host, dispose } = render(() =>
+        pageTransition === undefined
+          ? Link({ to: home, children: "l" })
+          : Link({ to: home, pageTransition, children: "l" }),
+      );
+      const v = host.querySelector("a")?.getAttribute("data-k-page-transition") ?? null;
+      dispose();
+      return v;
+    };
+    expect(at(false)).toBe("false");
+    expect(at(true)).toBe("true");
+    expect(at()).toBeNull();
   });
 
   it("text children become text nodes, never markup", () => {

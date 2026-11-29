@@ -10,6 +10,7 @@ export { encodeHref } from "./encodeHref.ts";
 export { entryAt } from "./entryAt.ts";
 export { findRouter } from "./findRouter.ts";
 export { pageHead } from "./pageHead.ts";
+export { PAGE_TRANSITION_ATTR } from "./PAGE_TRANSITION_ATTR.ts";
 export { fieldsError } from "./fieldsError.ts";
 export { fixedUser } from "./fixedUser.ts";
 export { formHandle } from "./formHandle.ts";

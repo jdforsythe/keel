@@ -19,6 +19,7 @@ import type { Located } from "./Located.ts";
 import type { Match } from "./Match.ts";
 import type { Place } from "./Place.ts";
 import type { RouterCore } from "./RouterCore.ts";
+import { PAGE_TRANSITION_ATTR } from "./PAGE_TRANSITION_ATTR.ts";
 import { STORES_SERVER_ONLY } from "./STORES_SERVER_ONLY.ts";
 import type { View } from "./View.ts";
 import { absoluteUrl } from "./absoluteUrl.ts";
@@ -153,7 +154,7 @@ export function createRouterWith<T extends RouteTable>(
   let disposed = false;
   let entry: string | null = null;
   let popped: string | null = null;
-  // `navigate`'s `transition`, for the navigation whose token it names.
+  // `navigate`'s or a `Link`'s `pageTransition`, for the navigation whose token it names.
   let wish: { readonly t: number; readonly v: boolean | undefined } | null = null;
   let keys = 0;
   let anchor: Node | null = null;
@@ -286,7 +287,7 @@ export function createRouterWith<T extends RouteTable>(
       if (r.error.code !== "keel.denied") return commit(t, failedAt(m, i, r.error), placeOf(m), mode);
       const to = redirectTo(g.redirect ?? "", m.url, m.params, [...visited, m.url]);
       if (!to.ok) return commit(t, failedAt(m, i, to.error), placeOf(m), mode);
-      // The redirect is the same navigation: it carries `transition` (k.head Page transitions).
+      // The redirect is the same navigation: it carries `pageTransition` (k.head Page transitions).
       if (wish?.t === t) wish = { t: t + 1, v: wish.v };
       return go(to.value, mode === "push" ? "push" : "replace", [...visited, m.url]);
     }
@@ -370,7 +371,7 @@ export function createRouterWith<T extends RouteTable>(
   const navigate = (to: Href, o?: NavigateOptions): Promise<void> => {
     if (typeof to !== "string" || !isHref(to.replaceAll("\\", "/").replace(/#.*$/s, "")))
       return Promise.reject(codedError("E1501", "navigate: the value is no Href, a path of this origin"));
-    wish = { t: token + 1, v: o?.transition };
+    wish = { t: token + 1, v: o?.pageTransition };
     return go(to, o?.replace === true ? "replace" : "push", []);
   };
   const core: RouterCore = {
@@ -458,6 +459,9 @@ export function createRouterWith<T extends RouteTable>(
             // A path the table has no page for (an API route, the identity mount) is the browser's to follow.
             if (u.origin !== new URL(document.baseURI).origin || match(u.pathname).route === null) return;
             e.preventDefault();
+            // A `Link`'s `pageTransition` (k.router Links) is the navigation's, as `navigate`'s option is.
+            const pt = a.getAttribute(PAGE_TRANSITION_ATTR);
+            wish = { t: token + 1, v: pt === "true" ? true : pt === "false" ? false : undefined };
             reportRejection(ctx, go(`${u.pathname}${u.search}${u.hash}`, "push", []));
           };
           document.addEventListener("click", onClick);

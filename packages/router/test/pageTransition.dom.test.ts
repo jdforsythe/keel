@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 describe("movesPage", () => {
-  it("needs the API, the tokens' view.page and motion not reduced; another route, or transition true", () => {
+  it("needs the API, the tokens' view.page and motion not reduced; another route, or pageTransition true", () => {
     expect(movesPage(document, true, undefined)).toBe(false);
     markPage();
     expect(movesPage(document, true, undefined)).toBe(true);
@@ -75,7 +75,7 @@ describe("the router in a page transition", () => {
     await loaded();
     expect(now(app.router)).toMatchObject({ id: "app.ordersList" });
     expect(calls).toEqual([[]]);
-    await app.router.navigate(appContract.href("app.home"), { transition: false });
+    await app.router.navigate(appContract.href("app.home"), { pageTransition: false });
     await settle();
     expect(now(app.router)).toMatchObject({ id: "app.home" });
     expect(calls.length).toBe(1);
@@ -107,15 +107,63 @@ describe("the router in a page transition", () => {
   });
 });
 
-describe("a navigation's transition option", () => {
-  it("a guard's redirect carries the navigation's transition: false", async () => {
+/** A click on a link in `host` to `href`, written as a `Link` with `pageTransition` writes it. */
+const clickLink = (host: HTMLElement, href: string, pageTransition?: boolean): void => {
+  const a = document.createElement("a");
+  a.setAttribute("href", href);
+  if (pageTransition !== undefined) a.setAttribute("data-k-page-transition", String(pageTransition));
+  host.append(a);
+  a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+  a.remove();
+};
+
+describe("a navigation's pageTransition option", () => {
+  it("a guard's redirect carries the navigation's pageTransition: false", async () => {
     markPage();
     const app = await start("/", { render: true });
     control.gate = false;
-    await app.router.navigate(appContract.href("app.secretShow", { id: idOf("o1") }), { transition: false });
+    await app.router.navigate(appContract.href("app.secretShow", { id: idOf("o1") }), { pageTransition: false });
     await loaded();
     expect(now(app.router)).toMatchObject({ id: "app.login" });
     expect(calls).toEqual([]);
+    control.gate = true;
+    app.stop();
+  });
+
+  it("a Link's pageTransition is its click's navigation's: false cuts, true runs one where the page stays", async () => {
+    markPage();
+    const app = await start("/", { render: true });
+    clickLink(app.host, "/orders", false);
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.ordersList" });
+    expect(calls).toEqual([]);
+    clickLink(app.host, "/orders?page=2");
+    await loaded();
+    expect(calls).toEqual([]);
+    clickLink(app.host, "/orders?page=3", true);
+    await loaded();
+    expect(calls).toEqual([[]]);
+    clickLink(app.host, "/");
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.home" });
+    expect(calls).toEqual([[], []]);
+    app.stop();
+  });
+
+  it("a guard's redirect carries a Link's pageTransition: false", async () => {
+    markPage();
+    const app = await start("/", { render: true });
+    control.gate = false;
+    clickLink(app.host, "/secret/o1", false);
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.login" });
+    expect(calls).toEqual([]);
+    await app.router.navigate(appContract.href("app.home"), { pageTransition: false });
+    await loaded();
+    clickLink(app.host, "/secret/o1");
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.login" });
+    expect(calls).toEqual([[]]);
     control.gate = true;
     app.stop();
   });

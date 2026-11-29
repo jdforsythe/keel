@@ -1,6 +1,6 @@
 ---
 name: keel-motion
-description: "Motion in a Keel app: motion tokens (motion, ease, opacity, shift, scale, rotate, keyframes, view), transition, animate, paused, enter and exit, stagger, the dialog's exit, page transitions and share, reduced motion, appearance(ctx).reduced(), frames(ctx, step), out.frame; E1827, E1828, E1829, E1830, E1831, E1601"
+description: "Motion tokens, transition, animate, paused, enter and exit, page transitions, share, reduced motion, frames; E1827, E1828, E1829, E1830, E1831, E1601"
 ---
 
 # Motion
@@ -11,7 +11,7 @@ One way per need:
 - A value that changes (hover, press, a state, a bound prop, a theme): `transition`, compositor or paint props only.
 - A movement while shown (a spinner, a pulse): `animate` with a `keyframes` token. Scroll progress: `animate` with `timeline: 'scroll'`, or `'view'` and `range`.
 - Content an `If`, `For` or `Match` inserts or removes: `enter` and `exit`; `stagger` spaces a `For`'s new rows.
-- Between pages: a `view.page` token; `share="<value>"` on the element that flies between them; `navigate(href, { transition: false })` cuts one, `true` runs one where the page stays.
+- Between pages: a `view.page` token; `share="<value>"` on the element that flies between them; `navigate(href, { pageTransition: false })` or `<Link pageTransition={false}>` cuts one, `true` runs one where the page stays.
 - A default for every button: `base.button` holding `transition` or `animate`. A named style: a look holding any of the four.
 - Canvas, a drag, a counter: `frames(ctx, step)`; in host code `out.frame(step)`.
 
