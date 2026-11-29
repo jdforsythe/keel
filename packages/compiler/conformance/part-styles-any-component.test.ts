@@ -7,7 +7,8 @@ import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 
 const SEED = 1337;
-type Usage = { props: Readonly<Record<string, string>>; state?: string };
+// A style prop is a token name or, for `transition`, `animate`, `enter` and `exit` (k.aria Motion), an object, so a usage's props are read as `unknown`.
+type Usage = { props: Readonly<Record<string, unknown>>; state?: string };
 
 const app = (styles: string, name = "Page"): { path: string; source: string }[] => [
   {

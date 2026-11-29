@@ -1,0 +1,17 @@
+{
+  "skill": "keel-motion",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 1468,
+  "maxTokens": 1500,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 129286,
+    "output": 2593
+  },
+  "costUsd": 0.3267004,
+  "durationMs": 35525,
+  "startedAt": "2026-11-29T09:41:57.896Z"
+}

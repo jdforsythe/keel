@@ -25,6 +25,10 @@ type Frame = {
   readonly media: "screen" | "print" | undefined;
   /** What a `bg` overlay of the chain sits on: the `bg` the chain found under it, or undefined (each of its `over`). */
   readonly under: Value;
+  /** The opacity at rest, the product of the chain's literal opacities (k.values Contrast); `null` for a name the tokens lack. */
+  readonly opacity: number | null;
+  /** The `bg` the chain finds above the nearest element setting an opacity, or undefined (white). */
+  readonly above: Value;
 };
 const PROPS = ["fg", "bg", "fontSize", "weight"] as const;
 /** The end of a chain: the component's edge, or below another component, whose markup another file holds. */
@@ -37,6 +41,8 @@ const EDGE: Frame = {
   scheme: undefined,
   media: undefined,
   under: undefined,
+  opacity: 1,
+  above: undefined,
 };
 /** Elements that take style props, and the intrinsics that add no markup, so values pass through them. */
 const STYLED = new Set([...BASE_ELEMENTS, "Part"]);
@@ -170,6 +176,11 @@ export function judgeElements(
   const pageWeight = setToken(page, "weight");
   const looks = isRec(tokens) && isRec(tokens.look) ? tokens.look : {};
   const first = combos[0];
+  /** An `opacity` token's number (k.values), `null` when the tokens lack it. */
+  const opacityOf = (name: string): number | null => {
+    const v = isRec(tokens) && isRec(tokens.opacity) ? tokens.opacity[name] : undefined;
+    return typeof v === "string" ? Number(v) : null;
+  };
   const isOverlay = (name: Value): boolean =>
     typeof name === "string" && first !== undefined && overOf(first, name) !== undefined;
   type Mode = "screen" | "print";
@@ -204,6 +215,11 @@ export function judgeElements(
           return setToken(set, prop) ?? setToken(role, prop) ?? parent[prop];
         };
         const bg = resolve("bg");
+        const own = written(n.attributes, "opacity");
+        const op =
+          own === "absent" ? (look === null ? null : (setToken(set, "opacity") ?? setToken(role, "opacity"))) : own;
+        // An opacity check cannot read (an expression, a computed look, a spread) judges the text as at full opacity.
+        const alpha = typeof op === "string" ? opacityOf(op) : 1;
         // A `bg` overlay this element sets sits on the `bg` its parent's chain found (k.a11y-static Overlays).
         const fresh = bg !== parent.bg && isOverlay(bg);
         return {
@@ -215,6 +231,8 @@ export function judgeElements(
           scheme: sch === "light" || sch === "dark" ? sch : parent.scheme,
           media: med === "screen" || med === "print" ? med : parent.media,
           under: fresh ? parent.bg : bg === parent.bg ? parent.under : undefined,
+          opacity: alpha === null || parent.opacity === null ? null : alpha * parent.opacity,
+          above: alpha !== null && alpha < 1 ? parent.bg : parent.above,
         };
       };
       const screenParent = stacks.screen.at(-1) ?? EDGE;
@@ -236,6 +254,7 @@ export function judgeElements(
       const judge = (f: Frame, printing: boolean): Readonly<Record<string, string>> | undefined => {
         const fg = f.fg === undefined ? pageFg : f.fg;
         if (fg === null || f.bg === null || f.bg === undefined || f.under === null) return undefined;
+        if (f.opacity === null || f.above === null) return undefined;
         // A backdrop E1817 reports is not judged for contrast: its composite is no value the tokens allow.
         const misplaced =
           typeof f.under === "string" &&
@@ -245,7 +264,8 @@ export function judgeElements(
         const size = f.fontSize === undefined ? pageSize : f.fontSize;
         const weight = f.weight === undefined ? pageWeight : f.weight;
         const judged = combosFor(combos, f).filter((c) => c.printing === printing);
-        return failing(tokens, judged, fg, f.bg, size, weight, f.under);
+        const fade = f.opacity < 1 ? { alpha: f.opacity, above: f.above } : undefined;
+        return failing(tokens, judged, fg, f.bg, size, weight, f.under, fade);
       };
       const bad = judge(frames.screen, false) ?? judge(frames.print, true);
       if (bad !== undefined) out.push({ at: n.start, bad });

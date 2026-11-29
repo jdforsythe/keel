@@ -81,9 +81,41 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
     works?.run(() => task(ctx, () => work(signal.signal)));
   };
 
+  /** Steps `out.frame` asked for while the host's own frame runs: they run in that frame, after `mount` or `update`. */
+  let inFrame: (() => void)[] | null = null;
+  /**
+   * `out.frame(step)` (k.host-code Motion): `step(dt)` once per animation frame, the one `mount` or `update` runs in
+   * first, until it returns `false` or `signal` aborts; `dt` is the milliseconds since the last call.
+   */
+  const loop = (step: (dt: number) => unknown): void => {
+    let last = performance.now();
+    const run = (ts?: number): void => {
+      if (gone || signal.signal.aborted) return;
+      const now = typeof ts === "number" ? ts : performance.now();
+      const dt = now - last;
+      last = now;
+      try {
+        if (step(dt) !== false) next();
+      } catch (error) {
+        report(owner, error, id);
+      }
+    };
+    const next = (): void => {
+      if (gone || signal.signal.aborted) return;
+      const handle = requestAnimationFrame((ts?: number) => {
+        signal.signal.removeEventListener("abort", cancel);
+        run(ts);
+      });
+      const cancel = (): void => cancelAnimationFrame(handle);
+      signal.signal.addEventListener("abort", cancel, { once: true });
+    };
+    if (inFrame === null) next();
+    else inFrame.push(() => run());
+  };
   const tick = (): void => {
     frame = null;
     if (gone || code === null || !ready) return;
+    inFrame = [];
     try {
       if (running === null) {
         given = latest;
@@ -95,6 +127,7 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
           },
           task: start,
           signal: signal.signal,
+          frame: (step) => loop(step),
         });
       } else if (!Object.is(latest, given)) {
         const prev = given;
@@ -104,6 +137,9 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
     } catch (error) {
       report(owner, error, id);
     }
+    const steps = inFrame;
+    inFrame = null;
+    for (const step of steps) step();
   };
   const request = (): void => {
     if (frame === null && code !== null && !gone) frame = requestAnimationFrame(tick);

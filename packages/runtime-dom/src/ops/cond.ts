@@ -23,10 +23,14 @@ export function cond(anchor: Node, when: () => unknown, then: () => Node, otherw
   const home = scope(() => {});
   let unit: Unit | null = null;
   let hydrate = claim;
+  // A branch the op's first run renders does not enter (k.runtime Motion).
+  let enter = -1;
   effect(
     () => {
       unit?.dispose();
       unit = null;
+      const e = enter;
+      enter = 0;
       const h = hydrate;
       hydrate = null;
       let v: boolean;
@@ -43,7 +47,7 @@ export function cond(anchor: Node, when: () => unknown, then: () => Node, otherw
         return;
       }
       unit = home.run(() =>
-        renderUnit(parent, parent.catcher, end, branch, h, at, h === null ? undefined : () => consumed(h)),
+        renderUnit(parent, parent.catcher, end, branch, h, at, h === null ? undefined : () => consumed(h), e),
       );
     },
     { writes: writesOf(parent) },

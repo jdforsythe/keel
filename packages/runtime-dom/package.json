@@ -17,6 +17,10 @@
       "types": "./src/internal/index.ts",
       "default": "./src/internal/index.ts"
     },
+    "./motion": {
+      "types": "./src/motion/index.ts",
+      "default": "./src/motion/index.ts"
+    },
     "./url": {
       "types": "./src/url/index.ts",
       "default": "./src/url/index.ts"
@@ -38,6 +42,10 @@
       "./internal": {
         "types": "./dist/src/internal/index.d.ts",
         "default": "./dist/src/internal/index.js"
+      },
+      "./motion": {
+        "types": "./dist/src/motion/index.d.ts",
+        "default": "./dist/src/motion/index.js"
       },
       "./url": {
         "types": "./dist/src/url/index.d.ts",

@@ -1,6 +1,6 @@
 ---
 name: keel-errors
-description: "Keel failures: err and s.error, attempt(fn, expect), defect, retry, rollback with a flag, wrapping a throwing SDK, what an expect may claim and carry, keelError, unread Results, floating promises; E1451, E1452, E1453, E1455, E1456, E1457, E1458, E1459, E1460, E1461"
+description: "Failures: err and s.error, attempt(fn, expect), defect, retry, rollback with a flag, wrapping a throwing SDK, what an expect may claim and carry, keelError, unread Results, floating promises; E1451, E1452, E1453, E1455, E1456, E1457, E1458, E1459, E1460, E1461"
 ---
 
 # Failures in Keel

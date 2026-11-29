@@ -20,6 +20,7 @@ import {
   packageJson,
   shippedSource,
 } from "./library-looks-support.ts";
+import { page as motionPage, tokensWith } from "./motion-support.ts";
 import { type Files, looseTokens } from "./support.ts";
 
 type Options = NonNullable<Parameters<typeof check>[1]>;
@@ -2042,6 +2043,108 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
         "import { Box } from '@keel/ui'\nimport type { Tokens } from '@keel/ui/tokens'\nexport default function C(p: { tokens?: Tokens }) { return <Box>{p.tokens === undefined ? 0 : 1}</Box> }\n",
       ),
       f("tokens.ts", BRAND_ONLY),
+    ],
+  },
+  // E1827 (rfc:0252, k.aria Motion): without types, `transition` `props: ['w']`; the clean counterpart lists `bg` and `scale`. Fix: none.
+  E1827: {
+    opts: {
+      types: false,
+      artifacts: { tokens: tokensWith({ scale: { press: "0.97" }, ease: { out: "cubic-bezier(0.2, 0, 0, 1)" } }) },
+    },
+    bad: [f("C.tsx", motionPage("<Box transition={{ props: ['w'], duration: 'fast', ease: 'out' }}>x</Box>"))],
+    clean: [
+      f("C.tsx", motionPage("<Box transition={{ props: ['bg', 'scale'], duration: 'fast', ease: 'out' }}>x</Box>")),
+    ],
+  },
+  // E1828 (rfc:0252, k.runtime Motion checks): `spin` at `iterations: 'infinite'` with no `paused`; the clean counterpart plays 30 times at `fast` (3,600 ms).
+  E1828: {
+    opts: {
+      types: false,
+      artifacts: {
+        tokens: tokensWith({
+          rotate: { full: "1turn" },
+          ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+          keyframes: { spin: { to: { rotate: "full" } } },
+        }),
+      },
+    },
+    bad: [
+      f(
+        "C.tsx",
+        motionPage("<Box animate={{ name: 'spin', duration: 'fast', ease: 'out', iterations: 'infinite' }}>x</Box>"),
+      ),
+    ],
+    clean: [
+      f("C.tsx", motionPage("<Box animate={{ name: 'spin', duration: 'fast', ease: 'out', iterations: 30 }}>x</Box>")),
+    ],
+  },
+  // E1829 (rfc:0252, k.runtime Motion checks): a `shift` transition whose `lift` has `reduced` `150ms`; the clean counterpart transitions `opacity` with the same duration.
+  E1829: {
+    opts: {
+      types: false,
+      artifacts: {
+        tokens: tokensWith({
+          shift: { up: "0 -4px" },
+          ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+          motion: { lift: { full: "200ms", reduced: "150ms" } },
+        }),
+      },
+    },
+    bad: [f("C.tsx", motionPage("<Box transition={{ props: ['shift'], duration: 'lift', ease: 'out' }}>x</Box>"))],
+    clean: [f("C.tsx", motionPage("<Box transition={{ props: ['opacity'], duration: 'lift', ease: 'out' }}>x</Box>"))],
+  },
+  // E1830 (rfc:0252, k.runtime Motion checks): `blink` between `text` and `surface` at `200ms`, paused by a signal, 5 flashes a second; the clean counterpart alternates (2.5 a second).
+  E1830: {
+    opts: {
+      types: false,
+      artifacts: {
+        tokens: tokensWith({
+          ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+          motion: { d: "200ms" },
+          keyframes: { blink: { from: { bg: "text" }, to: { bg: "surface" } } },
+        }),
+      },
+    },
+    bad: [
+      f(
+        "C.tsx",
+        motionPage(
+          "<Box animate={{ name: 'blink', duration: 'd', ease: 'out', iterations: 'infinite' }} paused={stopped}>x</Box>",
+        ),
+      ),
+    ],
+    clean: [
+      f(
+        "C.tsx",
+        motionPage(
+          "<Box animate={{ name: 'blink', duration: 'd', ease: 'out', iterations: 'infinite', direction: 'alternate' }} paused={stopped}>x</Box>",
+        ),
+      ),
+    ],
+  },
+  // E1831 (rfc:0252, k.head Page transitions): one `share` value on two literal elements of one file; the clean counterpart gives each its own value.
+  E1831: {
+    opts: {
+      types: false,
+      artifacts: {
+        tokens: tokensWith({
+          ease: { out: "cubic-bezier(0.2, 0, 0, 1)" },
+          motion: { d: "200ms" },
+          view: { share: { duration: "d", ease: "out" } },
+        }),
+      },
+    },
+    bad: [
+      f(
+        "C.tsx",
+        motionPage('<Box id="root"><Box id="first" share="hero">a</Box><Box id="second" share="hero">b</Box></Box>'),
+      ),
+    ],
+    clean: [
+      f(
+        "C.tsx",
+        motionPage('<Box id="root"><Box id="first" share="hero">a</Box><Box id="second" share="other">b</Box></Box>'),
+      ),
     ],
   },
 };

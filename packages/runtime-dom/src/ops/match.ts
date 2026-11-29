@@ -40,10 +40,14 @@ export function match<U extends object>(
   const home = scope(() => {});
   let unit: Unit | null = null;
   let hydrate = claim;
+  // A case the op's first run renders does not enter (k.runtime Motion).
+  let enter = -1;
   effect(
     () => {
       unit?.dispose();
       unit = null;
+      const e = enter;
+      enter = 0;
       const h = hydrate;
       hydrate = null;
       let t: string;
@@ -76,6 +80,7 @@ export function match<U extends object>(
           h,
           at,
           h === null ? undefined : () => consumed(h),
+          e,
         ),
       );
     },

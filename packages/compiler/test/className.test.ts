@@ -8,6 +8,7 @@ import { repoRoot } from "@keel/tooling/repo-root";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { className } from "../src/internal/className.ts";
+import { motionClassOf } from "../src/internal/motionClassOf.ts";
 
 const ui = path.join(repoRoot(import.meta.dirname), "packages", "ui", "src");
 const styles: typeof import("../../ui/src/css/compileStyles.ts") = await import(
@@ -15,6 +16,9 @@ const styles: typeof import("../../ui/src/css/compileStyles.ts") = await import(
 );
 const uiNames: typeof import("../../ui/src/internal/className.ts") = await import(
   pathToFileURL(path.join(ui, "internal", "className.ts")).href
+);
+const uiMotion: typeof import("../../ui/src/internal/motionClass.ts") = await import(
+  pathToFileURL(path.join(ui, "internal", "motionClass.ts")).href
 );
 const { compileStyles } = styles;
 const uiClassName = uiNames.className;
@@ -70,5 +74,35 @@ export default function Card() {
     const classes = (m?.[1] ?? "").split(" ");
     expect(classes).toEqual(["k-p-2", "k-md-p-3", "k-bg-bg", "k-hover-bg-accent", "k-focus-fg-fg"]);
     for (const c of classes) expect(css).toContain(`.${c}`);
+  });
+});
+
+describe("motionClassOf (copy of @keel/ui's motionClass)", () => {
+  it("names every motion value as ui does (property)", () => {
+    const name = fc.constantFrom("rise", "acme.toast", "fade-out", "k2");
+    const value = fc.record(
+      {
+        name,
+        duration: name,
+        ease: name,
+        delay: name,
+        stagger: name,
+        props: fc.subarray(["opacity", "shift", "scale", "bg"], { minLength: 1 }),
+        iterations: fc.oneof(fc.integer({ min: 1, max: 100 }), fc.constant("infinite")),
+        direction: fc.constantFrom("normal", "alternate"),
+      },
+      { requiredKeys: ["name"] },
+    );
+    fc.assert(
+      fc.property(
+        fc.constantFrom<"transition" | "animate" | "enter" | "exit">("transition", "animate", "enter", "exit"),
+        value,
+        (kind, v) => {
+          expect(motionClassOf(kind, v)).toBe(uiMotion.motionClass(kind, v));
+        },
+      ),
+      { seed: 1337, numRuns: 200 },
+    );
+    expect(motionClassOf("look", {})).toBeUndefined();
   });
 });

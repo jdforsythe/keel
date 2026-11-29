@@ -1,4 +1,5 @@
 import type { ColorValue } from "./ColorValue.ts";
+import type { MotionValue } from "./MotionValue.ts";
 
 type Scale = Readonly<Record<string, string>>;
 
@@ -19,4 +20,10 @@ export type Theme = {
   readonly weight?: Scale;
   readonly shadow?: Scale;
   readonly border?: Scale;
+  readonly motion?: Readonly<Record<string, MotionValue>>;
+  readonly ease?: Scale;
+  readonly opacity?: Scale;
+  readonly shift?: Scale;
+  readonly scale?: Scale;
+  readonly rotate?: Scale;
 };

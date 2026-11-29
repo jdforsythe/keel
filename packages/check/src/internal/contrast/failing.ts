@@ -52,13 +52,34 @@ const over = (top: string, back: string, form: GamutForm): string | undefined =>
 
 type Judged = { readonly ratio: number; readonly form: GamutForm | undefined };
 
+/** An element's opacity at rest below 1 and the `bg` the chain finds above it (k.values Contrast), white with none. */
+type Fade = { readonly alpha: number; readonly above: string | undefined };
+
+/** An opaque color as an `<alpha>` at `alpha`: its function form with ` / <alpha>`, a hex as `rgb()` first. */
+function withAlpha(color: string, alpha: number): string | undefined {
+  const a = String(Math.round(alpha * 10000) / 10000);
+  if (color.endsWith(")")) return `${color.slice(0, -1)} / ${a})`;
+  const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color)?.[1];
+  if (hex === undefined) return undefined;
+  const full = hex.length === 3 ? [...hex].map((h) => h + h).join("") : hex;
+  const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16));
+  return `rgb(${r} ${g} ${b} / ${a})`;
+}
+
 /**
  * The lowest ratio of `fg` on `bg` in one combination over `back`, and the form it stands in when a color judged lies
  * outside sRGB, or undefined when a value does not read (k.gamut Judging). The pair is judged in each form its colors
  * ship in, sRGB forms together and P3 forms together, a printing combination in sRGB forms only; an overlay on either
  * side is composited within each form. The lower ratio stands, sRGB's on a tie.
  */
-function lowest(c: Combo, fg: string, bg: string, bgIsOverlay: boolean, back: string | undefined): Judged | undefined {
+function lowest(
+  c: Combo,
+  fg: string,
+  bg: string,
+  bgIsOverlay: boolean,
+  back: string | undefined,
+  fade: Fade | undefined,
+): Judged | undefined {
   const fgIsOverlay = overOf(c, fg) !== undefined;
   const fgTop = fgIsOverlay ? valueIn(c, "overlay", fg) : opaque(c, fg);
   const bgTop = bgIsOverlay ? valueIn(c, "overlay", bg) : opaque(c, bg);
@@ -72,7 +93,17 @@ function lowest(c: Combo, fg: string, bg: string, bgIsOverlay: boolean, back: st
     if (b === undefined) return undefined;
     const a = fgIsOverlay ? over(fgTop, b, form) : fgTop;
     if (a === undefined) return undefined;
-    const r = ratioOf(a, b, form);
+    // At an opacity below 1 the element's `fg` and `bg` each blend over the `bg` above it (k.values Contrast).
+    const above = fade === undefined ? undefined : fade.above === undefined ? "#ffffff" : opaque(c, fade.above);
+    const blend = (x: string): string | undefined => {
+      if (fade === undefined) return x;
+      const top = withAlpha(x, fade.alpha);
+      return top === undefined || above === undefined ? undefined : over(top, above, form);
+    };
+    const fa = blend(a);
+    const fb = blend(b);
+    if (fa === undefined || fb === undefined) return undefined;
+    const r = ratioOf(fa, fb, form);
     if (r === undefined) return undefined;
     if (low === undefined || r < low.ratio) low = { ratio: r, form: all.length > 1 ? form : undefined };
   }
@@ -84,7 +115,8 @@ function lowest(c: Combo, fg: string, bg: string, bgIsOverlay: boolean, back: st
  * as finding data (`fg`, `bg`, `scheme` the combination's name, `ratio`, `need`, and `over` for a `bg` overlay's
  * backdrop), or undefined. Text needs 4.5:1, 3:1 at a large size, and with the `contrast` theme on 7:1 and 4.5:1. A
  * `bg` overlay sits on `under` when the chain found it, else on each of its `over`; an `fg` overlay is composited over
- * the `bg` it sits on. `size` or `weight` `null` (unread) judges at the large size's need.
+ * the `bg` it sits on. `size` or `weight` `null` (unread) judges at the large size's need. With `fade`, an opacity at
+ * rest below 1, the two are each blended at it over the `bg` above the element, white with none, and then judged.
  */
 export function failing(
   tokens: unknown,
@@ -94,6 +126,7 @@ export function failing(
   size: string | null | undefined,
   weight: string | null | undefined,
   under?: string,
+  fade?: Fade,
 ): Readonly<Record<string, string>> | undefined {
   const px = size === null || weight === null ? 24 : pixels(tokens, size);
   const large = px >= 24 || (px >= 18.66 && weightOf(tokens, weight ?? undefined) >= 700);
@@ -103,7 +136,7 @@ export function failing(
     const backs: (string | undefined)[] =
       bgOver === undefined ? [undefined] : under === undefined ? [...bgOver] : [under];
     for (const back of backs) {
-      const judged = lowest(c, fg, bg, bgOver !== undefined, back);
+      const judged = lowest(c, fg, bg, bgOver !== undefined, back, fade);
       if (judged !== undefined && judged.ratio < min)
         return {
           fg,

@@ -20,6 +20,9 @@ import { libraryTokenName } from "../rules/libraryTokenName.ts";
 import { loaderInServerFile } from "../rules/loaderInServerFile.ts";
 import { lowContrast } from "../rules/lowContrast.ts";
 import { moduleSignalWrite } from "../rules/moduleSignalWrite.ts";
+import { motionEndless } from "../rules/motionEndless.ts";
+import { motionFlash } from "../rules/motionFlash.ts";
+import { motionReduced } from "../rules/motionReduced.ts";
 import { negativeTypeTestHome } from "../rules/negativeTypeTestHome.ts";
 import { noAmbientCapability } from "../rules/noAmbientCapability.ts";
 import { noAmbientLocale } from "../rules/noAmbientLocale.ts";
@@ -54,11 +57,13 @@ import { reversedFocusOrder } from "../rules/reversedFocusOrder.ts";
 import { sameAppBaseService } from "../rules/sameAppBaseService.ts";
 import { schemaInSchemaFile } from "../rules/schemaInSchemaFile.ts";
 import { schemeSelectOneScheme } from "../rules/schemeSelectOneScheme.ts";
+import { shareTwice } from "../rules/shareTwice.ts";
 import { slotSignature } from "../rules/slotSignature.ts";
 import { stylesheetImport } from "../rules/stylesheetImport.ts";
 import { superviseInApp } from "../rules/superviseInApp.ts";
 import { themeSelectChoice } from "../rules/themeSelectChoice.ts";
 import { throwingBuiltin } from "../rules/throwingBuiltin.ts";
+import { transitionLayout } from "../rules/transitionLayout.ts";
 import { txWhileBuilding } from "../rules/txWhileBuilding.ts";
 import { unknownToken } from "../rules/unknownToken.ts";
 import { unsafeJustified } from "../rules/unsafeJustified.ts";
@@ -135,5 +140,10 @@ export const KERNEL_RULES: readonly RuleDef[] = [
   blankLabel,
   hostCodeImport,
   stylesheetImport,
+  transitionLayout,
+  motionEndless,
+  motionReduced,
+  motionFlash,
+  shareTwice,
   passwordField,
 ];

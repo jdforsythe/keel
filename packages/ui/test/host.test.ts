@@ -31,7 +31,14 @@ const render = (make: () => Node): HTMLElement => {
 const out = (): HostOut<{ at: number }> & { emitted: { at: number }[]; abort: () => void } => {
   const ac = new AbortController();
   const emitted: { at: number }[] = [];
-  return { emit: (e) => emitted.push(e), task: () => undefined, signal: ac.signal, emitted, abort: () => ac.abort() };
+  return {
+    emit: (e) => emitted.push(e),
+    task: () => undefined,
+    signal: ac.signal,
+    frame: () => {},
+    emitted,
+    abort: () => ac.abort(),
+  };
 };
 
 describe("Host: the element", () => {

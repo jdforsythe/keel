@@ -1,13 +1,16 @@
 // Seed 1337 (no generated input: one fixture, one spawned build). An app pays only for what it uses (k.schemes,
-// k.themes, k.aria Print and Scheme): a one-scheme app with no `themes`, no break prop, no `media`, no `Box scheme`,
-// no `SchemeSelect` or `ThemeSelect` builds to client assets no larger than the build of the same app on a tree
-// without themes, print props and subtree schemes, and its bundle holds no part of the token grammar or the
-// colour maths, which run at check and build time only (k.values Stylesheet).
+// k.themes, k.aria Print, Scheme and Motion, k.runtime Motion, k.head Page transitions): a one-scheme app with no
+// `themes`, no break prop, no `media`, no `Box scheme`, no `SchemeSelect` or `ThemeSelect`, no motion prop and no `view`
+// token builds to client assets no larger than the figure below, and its bundle holds no part of the token grammar, the
+// colour maths, which run at check and build time only (k.values Stylesheet), the unused props' code, or the motion
+// runtime (enter and exit, `paused`, `share`, the page transition). brandTokens holds a motion token (`motion.fast`), so
+// the build also writes the scheme script k.schemes First paint and k.motion Choice name, which sets `data-k-theme` and
+// `data-k-motion` from their cookies in any app, and the stylesheet holds that token's reduced value: both are the
+// clauses', not the bundle's.
 //
-// FIGURE: the raw bytes of every file in `dist/web/assets` (the one script and the one stylesheet) of this fixture,
-// built with `keel build` in a scratch worktree of `lane-r-defect` at ff2404055, RFC 0242's kernel without RFC 0249
-// (`git worktree add` under
-// $TMPDIR, `pnpm install --offline`, this file copied into packages/cli/test, run, the worktree removed): see BYTES.
+// FIGURE: the raw bytes of every file in `dist/web/assets` of this fixture as `keel build` builds it: the script 87,928,
+// the stylesheet 3,136 and the scheme script 299. Of the script, about 260 bytes are the structural ops' hooks for enter
+// and exit (k.runtime Motion), which every `If`, `For` and `Match` carries.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fixedTime } from "@keel/tooling/test-time";
@@ -16,7 +19,7 @@ import { type Tree, cleanup, keel, materialize } from "../conformance/compat-sup
 
 const SLOW = fixedTime(300_000);
 /** The figure for this fixture (see FIGURE above). */
-const BYTES = 92_462;
+const BYTES = 91_363;
 
 const tree: Tree = {
   "package.json": `${JSON.stringify({ name: "fx", private: true, type: "module", version: "1.0.0" })}\n`,
@@ -57,13 +60,15 @@ function assets(): Map<string, Buffer> {
 }
 
 test(
-  "a one-scheme app with no themes and no print or subtree props builds no larger than before they existed, and ships no token grammar or colour maths",
+  "a one-scheme app with no themes and no print or subtree props builds within its figure, and ships no token grammar or colour maths",
   () => {
     const files = assets();
     const total = [...files.values()].reduce((n, b) => n + b.length, 0);
     expect(total).toBeLessThanOrEqual(BYTES);
+    const scheme = [...files.keys()].filter((f) => f.startsWith("keel-scheme-"));
+    expect(scheme.length, "the scheme script of k.schemes First paint").toBe(1);
     const code = [...files]
-      .filter(([f]) => f.endsWith(".js"))
+      .filter(([f]) => f.endsWith(".js") && !f.startsWith("keel-scheme-"))
       .map(([, b]) => b.toString("utf8"))
       .join("\n");
     // The grammar (the value forms' words, as token-grammar-client-bundle.test.ts reads them, and TokenSchema's
@@ -71,6 +76,10 @@ test(
     const absent = ["safe-area-inset", "cqmin", "revert-layer", "fails TokenSchema", "display-p3", "oklch"];
     // Constants without their leading `0`: a minifier prints `0.04045` as `.04045`.
     absent.push(".03928", ".04045", ".0031308", ".4122214694707629", "breakInside", "k-media-", "data-k-theme");
+    // The motion runtime: enter and exit (k.runtime Motion), `paused` (k.aria Motion), `share` and the page transition
+    // (k.head Page transitions).
+    absent.push("data-k-entering", "data-k-exiting", "data-k-stagger", "getAnimations", "k-paused", "keel.pausable");
+    absent.push("data-k-share", "data-k-page-transition", "startViewTransition");
     for (const text of absent) expect(code.includes(text), text).toBe(false);
   },
   SLOW,

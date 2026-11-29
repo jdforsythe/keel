@@ -1,6 +1,6 @@
 // Spec: k.themes, clause "`themes: { slate: { color: { text: '#222222' } } }` is accepted with a color token `text`; each of `themes: { light: {} }`, `themes: { a: { when: 'hover' } }`, `themes: { a: { color: { nope: '#000000' } } }`, `themes: { a: { breakpoint: { md: '1px' } } }`, `themes: { a: { look: {} } }`, `themes: { a: { when: 'print', color: { text: { light: '#000000', dark: '#ffffff' } } } }`, two themes with `when: 'print'` and nine themes with no `when` fails `TokenSchema`, each one E1807 in `tokens.ts`."
 // Seed: 1337 (fc.assert below). No `test.skip`: the cases are plain tests and fail until RFC 0249 is built.
-// ASSUMPTIONS: "fails `TokenSchema`, each one E1807 in `tokens.ts`" is read as `defineTokens` throwing code E1807 (as schemes-css.test.ts reads it for `schemes`) and `TokenSchema.parse` returning an error. A valid tokens object is written through `withGroups` (base-support.ts), which passes plain data so `themes` type-checks before `Tokens` names it. Group names a theme may hold are the ten k.values Themes lists; the spec's name rule "a letter from `a` to `z` then up to 23 letters and digits" is read as lowercase letters first and letters of either case and digits after.
+// ASSUMPTIONS: "fails `TokenSchema`, each one E1807 in `tokens.ts`" is read as `defineTokens` throwing code E1807 (as schemes-css.test.ts reads it for `schemes`) and `TokenSchema.parse` returning an error. A valid tokens object is written through `withGroups` (base-support.ts), which passes plain data so `themes` type-checks before `Tokens` names it. Group names a theme may hold are the sixteen k.themes Themes lists ("any of the groups `color`, `overlay`, `space`, `size`, `radius`, `font`, `fontSize`, `weight`, `shadow`, `border`, `motion`, `ease`, `opacity`, `shift`, `scale` and `rotate`"; "`breakpoint`, `keyframes`, `view`, `base` and `look` take no theme"); the spec's name rule "a letter from `a` to `z` then up to 23 letters and digits" is read as lowercase letters first and letters of either case and digits after.
 import { TokenSchema } from "@keel/ui/tokens";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
@@ -102,7 +102,7 @@ describe("k.values: themes", () => {
     );
   });
 
-  test("a theme holds `color`, `overlay`, `space`, `size`, `radius`, `font`, `fontSize`, `weight`, `shadow` and `border`, each re-valuing a name the top level holds, and no other group", () => {
+  test("a theme holds `color`, `overlay`, `space`, `size`, `radius`, `font`, `fontSize`, `weight`, `shadow`, `border`, `motion`, `ease`, `opacity`, `shift`, `scale` and `rotate`, each re-valuing a name the top level holds, and no other group", () => {
     const top = {
       color: COLOR,
       overlay: { scrim: { value: "#00000099", over: ["text"] } },
@@ -114,6 +114,12 @@ describe("k.values: themes", () => {
       weight: { bold: "700" },
       shadow: { s: "0 1px 2px #000000" },
       border: { b: "1px solid #000000" },
+      motion: { fast: "120ms" },
+      ease: { out: "ease-out" },
+      opacity: { dim: "0.5" },
+      shift: { down: "0 8px" },
+      scale: { press: "0.97" },
+      rotate: { r: "10deg" },
     };
     const theme = {
       color: { text: "#222222" },
@@ -126,6 +132,12 @@ describe("k.values: themes", () => {
       weight: { bold: "800" },
       shadow: { s: "0 2px 4px rgb(0 0 0 / 0.3)" },
       border: { b: "2px solid #111111" },
+      motion: { fast: "1s" },
+      ease: { out: "linear" },
+      opacity: { dim: "0.6" },
+      shift: { down: "0 2px" },
+      scale: { press: "0.9" },
+      rotate: { r: "5deg" },
     };
     expect(valid({ ...top, themes: { t: theme } })).toBe(true);
     fc.assert(
@@ -135,9 +147,10 @@ describe("k.values: themes", () => {
         const unknown = { [group]: { ...Object.fromEntries([[`${group}Nope`, "x"]]) } };
         expect(TokenSchema.parse({ ...top, themes: { t: unknown } }).ok, group).toBe(false);
       }),
-      { seed: SEED, numRuns: 20 },
+      { seed: SEED, numRuns: 40 },
     );
-    expect(refused({ ...top, themes: { t: { motion: { fast: "1s" } } } })).toBe(true);
+    expect(refused({ ...top, themes: { t: { keyframes: {} } } })).toBe(true);
+    expect(refused({ ...top, themes: { t: { view: {} } } })).toBe(true);
     expect(refused({ ...top, themes: { t: { base: {} } } })).toBe(true);
   });
 

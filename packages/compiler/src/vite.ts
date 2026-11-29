@@ -388,6 +388,8 @@ export default function (): {
   let css = "";
   /** The tokens' `look` sets, once evaluated: `compile` lowers a `look` to their classes. */
   let looks: Readonly<Record<string, unknown>> | undefined;
+  /** What the tokens hold that the build's `USES_*` flags read (`usesFlagCode`), once evaluated. */
+  let flagTokens: { readonly view: boolean; readonly baseMotion: boolean } = { view: false, baseMotion: false };
   // The tokens' color schemes (k.schemes First paint).
   let schemes: readonly string[] = ["light"];
   let themes: readonly string[] = [];
@@ -985,6 +987,7 @@ export default function (): {
     if (outside.length > 0) server?.watcher?.add(outside);
     css = r.css;
     looks = r.looks;
+    flagTokens = { view: r.view === true, baseMotion: r.baseMotion === true };
     schemes = r.schemes;
     themes = r.themes;
     schemesRead = true;
@@ -1275,9 +1278,10 @@ export default function (): {
       return null;
     },
     async load(this: unknown, id, options) {
-      // A build serves `@keel/ui`'s `USES_*` flags from the usages `buildStart` collected (k.compiler Build).
+      // A build serves the `USES_*` flags of `@keel/ui` and `@keel/router` from the usages `buildStart` collected and
+      // the tokens it evaluated (k.compiler Build).
       if (command === "build") {
-        const flag = usesFlagCode(id, styleUsages());
+        const flag = usesFlagCode(id, styleUsages(), { ...flagTokens, ...(looks === undefined ? {} : { looks }) });
         if (flag !== null) return flag;
       }
       if (options?.ssr === false) {

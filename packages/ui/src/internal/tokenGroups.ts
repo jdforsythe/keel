@@ -13,4 +13,9 @@ export const tokenGroups: readonly TokenGroup[] = [
   "border",
   "breakpoint",
   "motion",
+  "ease",
+  "opacity",
+  "shift",
+  "scale",
+  "rotate",
 ];

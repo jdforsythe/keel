@@ -20,7 +20,7 @@
       "platform": "node"
     },
     "@keel/check/explain": {
-      "max": "28.55kb",
+      "max": "29.1kb",
       "platform": "node"
     },
     "@keel/cli": {
@@ -36,17 +36,17 @@
       "platform": "node"
     },
     "@keel/compiler": {
-      "max": "40.55kb",
+      "max": "41kb",
       "platform": "node"
     },
     "@keel/ctx": "4.9kb",
     "@keel/forms": "5kb",
     "@keel/reactive": "4kb",
-    "@keel/router": "15.6kb",
+    "@keel/router": "16.45kb",
     "@keel/router/contract": "3.35kb",
     "@keel/router/match": "2.75kb",
     "@keel/runtime-dom": "6kb",
-    "@keel/runtime-dom/ops": "11.45kb",
+    "@keel/runtime-dom/ops": "11.7kb",
     "@keel/scaffold": {
       "max": "26.75kb",
       "platform": "node"
@@ -204,7 +204,7 @@
       "platform": "node"
     },
     "@keel/testing": {
-      "max": "23.55kb",
+      "max": "24.65kb",
       "platform": "node"
     },
     "@keel/testing/prove": {
@@ -212,7 +212,7 @@
       "platform": "node"
     },
     "@keel/ui": "8kb",
-    "@keel/ui/aria": "3.75kb"
+    "@keel/ui/aria": "4.15kb"
   },
   "mutate": {
     "default": 30

@@ -1,6 +1,6 @@
 ---
 name: keel-server
-description: "Keel server state: loaders and actions over server stores, guards on a node deployable, identity source and mount, API routes and bearer, service clients, OpenAPI import; E1510, E1513-E1515, E1550, E1558, E1551, E1579-E1583, E1593, E1651"
+description: "Server state: loaders and actions over server stores, guards on a node deployable, identity source and mount, API routes and bearer, service clients, OpenAPI import; E1510, E1513-E1515, E1550, E1558, E1551, E1579-E1583, E1593, E1651"
 ---
 
 # Server state and API

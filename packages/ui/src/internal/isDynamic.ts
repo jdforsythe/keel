@@ -2,7 +2,7 @@ import { isReadable } from "./isReadable.ts";
 import { isRecord } from "./isRecord.ts";
 import { styleProps } from "./styleProps.ts";
 
-const KEYS: readonly string[] = [...styleProps, "states"];
+const KEYS: readonly string[] = [...styleProps, "states", "paused"];
 
 function dynamic(x: unknown, keys: readonly string[] | undefined): boolean {
   if (isReadable(x)) return true;

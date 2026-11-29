@@ -14,7 +14,7 @@ describe("TokenSchema messages", () => {
     expect(messageOf({ themes: { "1a": {} } })).toBe(
       "themes.1a: a theme name is a letter then up to 23 letters and digits",
     );
-    expect(messageOf({ themes: { a: { motion: {} } } })).toBe("themes.a.motion: motion takes no theme");
+    expect(messageOf({ themes: { a: { keyframes: {} } } })).toBe("themes.a.keyframes: keyframes takes no theme");
     expect(messageOf({ themes: { a: { nope: {} } } })).toBe("themes.a.nope: is no key here");
     expect(messageOf({ color: { a: "hsl(1, 2%, 3%)" } })).toBe("color.a: channels are separated by spaces, not commas");
     expect(messageOf({ color: { a: { light: "#000000", dark: "blue" } } })).toBe(
@@ -51,5 +51,36 @@ describe("TokenSchema messages", () => {
       }),
       { seed: 1337, numRuns: 12 },
     );
+  });
+});
+
+describe("the page transition's length", () => {
+  const view = (base: string) => ({
+    motion: { base },
+    ease: { out: "linear" },
+    view: { page: { duration: "base", ease: "out" } },
+  });
+  it("is at most 1000 ms, as the page takes no pointer input for it", () => {
+    expect(messageOf(view("1000ms"))).toBe("");
+    expect(messageOf(view("1s"))).toBe("");
+    expect(messageOf(view("1001ms"))).toBe(
+      "view.page.duration: is over 1000ms, and the page takes no pointer input for it",
+    );
+    expect(messageOf(view("1.5s"))).toContain("view.page.duration");
+  });
+  it("is judged under every theme too", () => {
+    expect(messageOf({ ...view("300ms"), themes: { calm: { motion: { base: "5s" } } } })).toBe(
+      "themes.calm.motion.base: is over 1000ms, and the page takes no pointer input for it: view.page's duration under this theme",
+    );
+    expect(
+      messageOf({ ...view("300ms"), themes: { calm: { motion: { base: { full: "800ms", reduced: "0ms" } } } } }),
+    ).toBe("");
+    expect(
+      messageOf({
+        ...view("300ms"),
+        motion: { base: "300ms", other: "5s" },
+        themes: { calm: { motion: { other: "5s" } } },
+      }),
+    ).toBe("");
   });
 });
