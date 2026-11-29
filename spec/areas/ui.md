@@ -13,6 +13,7 @@
 | k.roles | part roles for app widgets: tag and props for each role |
 | k.host-element | `Host` element for outside-owned nodes: text alternative, value, lifecycle |
 | k.host-code | code a `Host` runs: `mount`, `update`, `dispose`, events, `customElement` |
+| k.host-work | `out.task(work)`: awaiting work a `Host` element owns |
 | std.headless | Dialog, Disclosure, Toaster, three charts and E2801 |
 | std.options | Listbox, Combobox, Menu and Tabs on `optionsChart` |
 | std.lists | `listChart` and `stableRows` list primitives for app components |
