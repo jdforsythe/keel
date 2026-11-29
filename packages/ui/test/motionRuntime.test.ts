@@ -15,6 +15,21 @@ describe("appearance motion", () => {
     expect(Reflect.apply(a.set, undefined, [{ motion: "full" }])).toBe(false);
     expect(a.motion()).toBe("system");
   });
+
+  it("a removed pick leaves no cookie of its name, not even an empty one", () => {
+    const s = scope(
+      () => {
+        const a = appearance(createCtx({ mode: "sim", seed: SEED }));
+        expect(a.set({ motion: "reduce" })).toBe(true);
+        expect(document.cookie).toContain("keel-motion=reduce");
+        expect(a.set({ motion: "system" })).toBe(true);
+      },
+      { detached: true },
+    );
+    s.dispose();
+    expect(document.cookie.split("; ").filter((c) => c.startsWith("keel-motion"))).toEqual([]);
+    expect(document.documentElement.hasAttribute("data-k-motion")).toBe(false);
+  });
 });
 
 describe("frames", () => {
