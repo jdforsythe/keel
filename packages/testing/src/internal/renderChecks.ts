@@ -7,6 +7,7 @@ import { insertedStatus } from "./insertedStatus.ts";
 import { piiViolations } from "./piiViolations.ts";
 import { recordCheck } from "./recordCheck.ts";
 import { reversedFocus } from "./reversedFocus.ts";
+import { sharedTwice } from "./sharedTwice.ts";
 import { violationError } from "./violationError.ts";
 
 const mismatchIds = (e: unknown): string[] => {
@@ -21,7 +22,7 @@ const mismatchIds = (e: unknown): string[] => {
  * The render checks of k.a11y, after the first render, every `fire` and `settle()`: roles and name sources against
  * `a11y.json` (E1702, with it), axe-core (E1703), render contrast and reversed focus order (E1804, E1820, with tokens) and personal controls without
  * `autocomplete` (E1821); after a `fire` or `settle()` that kept the page, a `status` region inserted holding text
- * under an element the root held at the last check (E1826). Every check runs and the run is recorded for `reports/a11y.json`; then the first failing
+ * under an element the root held at the last check (E1826); a `share` value on two elements (E1831, k.head). Every check runs and the run is recorded for `reports/a11y.json`; then the first failing
  * check throws, in that order.
  */
 export function renderChecks(setup: CheckSetup): void {
@@ -56,4 +57,5 @@ export function renderChecks(setup: CheckSetup): void {
   if (order.length > 0) throw violationError("E1820", order);
   if (pii.length > 0) throw violationError("E1821", pii);
   if (live.length > 0) throw violationError("E1826", live);
+  sharedTwice(root);
 }
