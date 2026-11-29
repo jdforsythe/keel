@@ -4,12 +4,17 @@ import { evaluateProject } from "./evaluateProject.ts";
 
 /**
  * What a document's first paint follows (k.schemes First paint): whether the app's tokens have both schemes, and
- * their `choice` themes in `themes` order (`evaluateProject`). No `tokens.ts`: one scheme and no themes.
+ * their `choice` themes in `themes` order, and whether they move (`evaluateProject`). No `tokens.ts`: one scheme, no
+ * themes, nothing that moves.
  */
 export async function firstPaint(
   root: string,
-): Promise<{ readonly both: boolean; readonly themes: readonly string[] }> {
-  if (!fs.existsSync(path.join(root, "tokens.ts"))) return { both: false, themes: [] };
+): Promise<{ readonly both: boolean; readonly themes: readonly string[]; readonly moves: boolean }> {
+  if (!fs.existsSync(path.join(root, "tokens.ts"))) return { both: false, themes: [], moves: false };
   const r = await evaluateProject({ root, tokensFile: "tokens.ts", routesFiles: [], usages: [] });
-  return { both: r.schemes.includes("light") && r.schemes.includes("dark"), themes: r.themes };
+  return {
+    both: r.schemes.includes("light") && r.schemes.includes("dark"),
+    themes: r.themes,
+    moves: r.moves === true,
+  };
 }

@@ -50,6 +50,7 @@ import { listSources } from "./internal/listSources.ts";
 import { mergeArtifacts } from "./internal/mergeArtifacts.ts";
 import { noDeployable } from "./internal/noDeployable.ts";
 import { offersScheme } from "./internal/offersScheme.ts";
+import { setsMotion } from "./internal/setsMotion.ts";
 import { packageRoot } from "./internal/packageRoot.ts";
 import { pageMiddleware } from "./internal/pageMiddleware.ts";
 import { parseTopology } from "./internal/parseTopology.ts";
@@ -437,6 +438,8 @@ export default function (): {
    * CSS); a `node` or `static` deployable's whole folder is verified by its `buildApp` instead (`appVerifies`).
    */
   let builtOut = "";
+  // A module of the app that may set the motion choice, so the head script ships (k.motion Choice).
+  let motionSet = false;
   let appVerifies = false;
   let ssrBuild = false;
   /** Each file's path as its name on disk has it (`realpath`), and the root's, for the name tests and E1010. */
@@ -1163,7 +1166,8 @@ export default function (): {
                 std,
               );
               if (failed.length > 0) throw evaluationFailed(failed);
-              if (await offersScheme(at)) addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
+              if (motionSet || (await offersScheme(at)))
+                addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
               await verifyBuilt(path.join(at, out), path.join(at, out));
               return;
             }
@@ -1443,7 +1447,12 @@ export default function (): {
           await verifyBuilt(built, name === undefined ? built : path.join(root, "dist", name));
         // A `client` document loads the first-paint scheme script when the app has both schemes (k.schemes First paint).
         const index = path.join(root, "dist", hosting ?? "", "index.html");
-        if (hosting !== undefined && shellOf() === undefined && fs.existsSync(index) && (await offersScheme(root)))
+        if (
+          hosting !== undefined &&
+          shellOf() === undefined &&
+          fs.existsSync(index) &&
+          (motionSet || (await offersScheme(root)))
+        )
           addSchemeScript(path.dirname(index), ["index.html"]);
         const mark = path.join(root, "dist", hosting ?? "", "keel-mark.svg");
         // A failed build wrote no `dist/<name>/`, and gets no mark either.
@@ -1468,6 +1477,7 @@ export default function (): {
       const kept =
         census !== undefined ? { code: census, map: null } : lifted === null ? null : { code: lifted, map: null };
       const rel = relOf(id);
+      if (rel !== null && !motionSet && setsMotion(code)) motionSet = true;
       if (rel === null || stubbed.has(id) || (devStubbed.has(id) && forBrowser(this, options))) return kept;
       const entry = compileModule(rel, lifted ?? code);
       const dupes = flush()
