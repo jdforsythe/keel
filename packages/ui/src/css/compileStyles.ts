@@ -46,6 +46,8 @@ const MEDIA = [
 ];
 /** `paused` (k.aria Motion): the class a true `paused` adds, once an element writes `animate`. */
 const PAUSED = ".k-paused{animation-play-state:paused}";
+/** A closed dialog playing its exit stays shown, outside the top layer (k.runtime Motion), once an element writes `exit`. */
+const EXITING_DIALOG = "dialog[data-k-exiting]{display:block}";
 /** The responsive key that targets the printed page (k.aria Print), after every breakpoint. */
 const PRINT = "print";
 
@@ -375,6 +377,7 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
   /** Each motion prop's class and its rules, in first-use order (k.aria Motion), and whether `k-paused` is wanted. */
   const motion = new Map<string, string[]>();
   let paused = false;
+  let exits = false;
   const looks = new Map<string, SetLeaf[]>();
   for (const [name, set] of Object.entries(tokens.look ?? {})) {
     const leaves = setLeaves(set);
@@ -405,6 +408,7 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
       out.push(cls);
     }
     if (u.props.animate !== undefined) paused = true;
+    if (u.props.exit !== undefined) exits = true;
     if (u.look === undefined) return out;
     const set = looks.get(u.look);
     if (set === undefined) throw fail("E1801", `look=${JSON.stringify(u.look).slice(0, 40)} is not a look token`);
@@ -442,6 +446,7 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
     ...section(true),
     ...[...motion.values()].flat(),
     ...(paused ? [PAUSED] : []),
+    ...(exits ? [EXITING_DIALOG] : []),
   ].join("\n");
   return { classes, css: `${css}\n` };
 }

@@ -16,12 +16,16 @@ const UL = template("<ul><!----></ul>");
 interface Running {
   readonly finished: Promise<void>;
   readonly end: () => void;
+  readonly effect: { getComputedTiming(): { endTime: number } };
 }
+/** The stand-in animations' delay plus duration, in ms. */
+let bound = 60_000;
 const running = new Map<Element, Running>();
 const startOf = (el: Element): Running | undefined => running.get(el);
 
 beforeEach(() => {
   running.clear();
+  bound = 60_000;
   // happy-dom runs no CSS: an element whose motion class meets its attribute has one animation until `end`.
   Reflect.defineProperty(Element.prototype, "getAnimations", {
     configurable: true,
@@ -38,7 +42,7 @@ beforeEach(() => {
         const finished = new Promise<void>((resolve) => {
           end = resolve;
         });
-        r = { finished, end };
+        r = { finished, end, effect: { getComputedTiming: () => ({ endTime: bound }) } };
         running.set(this, r);
       }
       return [r];
@@ -134,6 +138,39 @@ describe("exit", () => {
     leave(() => nav.set(false));
     expect(navEl?.isConnected).toBe(false);
     c.dispose();
+  });
+
+  it("leaves after delay plus duration plus a frame when the animation never says it ended", async () => {
+    bound = 1;
+    const when = rootSignal(true);
+    const app = noteApp(when, "k-exit-a");
+    const el = app.note();
+    when.set(false);
+    expect(el?.isConnected).toBe(true);
+    for (let i = 0; i < 20 && el?.isConnected === true; i++) await new Promise((r) => setTimeout(r, 5));
+    expect(el?.isConnected).toBe(false);
+    app.dispose();
+  });
+
+  it("removes in the commit an exit of 0 ms, and an entering element that exits loses data-k-entering", () => {
+    bound = 0;
+    const zero = rootSignal(true);
+    const a = noteApp(zero, "k-exit-a");
+    const el = a.note();
+    zero.set(false);
+    expect(el?.isConnected).toBe(false);
+    a.dispose();
+
+    bound = 60_000;
+    const when = rootSignal(false);
+    const b = noteApp(when, "k-enter-a k-exit-a");
+    when.set(true);
+    const both = b.note();
+    expect(both?.hasAttribute("data-k-entering")).toBe(true);
+    when.set(false);
+    expect(both?.hasAttribute("data-k-exiting")).toBe(true);
+    expect(both?.hasAttribute("data-k-entering")).toBe(false);
+    b.dispose();
   });
 
   it("over any toggle sequence, at most one element holds the id `note` and it is the live branch (property)", async () => {

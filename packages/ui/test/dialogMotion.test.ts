@@ -23,7 +23,7 @@ beforeEach(() => {
         end = resolve;
       });
       if (!ends.has(this)) ends.set(this, end);
-      return [{ finished }];
+      return [{ finished, effect: { getComputedTiming: () => ({ endTime: 1000 }) } }];
     },
   });
 });
@@ -77,7 +77,7 @@ function app(ctx = createCtx({})) {
 }
 
 describe("a dialog with enter and exit", () => {
-  it("enters after showModal, and on close moves focus at once and stays open, inert, until the exit ends", async () => {
+  it("enters after showModal, and on close closes, moves focus and plays the exit on the closed dialog", async () => {
     const a = app();
     a.remove.focus();
     a.open.set(true);
@@ -91,7 +91,7 @@ describe("a dialog with enter and exit", () => {
     a.open.set(false);
     await flush();
     expect(document.activeElement).toBe(a.remove);
-    expect(a.dialog.open).toBe(true);
+    expect(a.dialog.open).toBe(false);
     expect(a.dialog.hasAttribute("inert")).toBe(true);
     expect(a.dialog.hasAttribute("data-k-exiting")).toBe(true);
     ends.get(a.dialog)?.();

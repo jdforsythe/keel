@@ -24,15 +24,30 @@ beforeEach(() => {
   calls.length = 0;
   Reflect.defineProperty(document, "startViewTransition", {
     configurable: true,
-    value(o: { update: () => void; types: string[] }) {
-      calls.push(o.types);
-      o.update();
+    value(o: (() => void) | { update: () => void; types: string[] }) {
+      if (typeof o === "function") {
+        calls.push(["untyped"]);
+        o();
+      } else {
+        calls.push(o.types);
+        o.update();
+      }
       return { finished: Promise.resolve() };
+    },
+  });
+  // The platform's ViewTransition, with `types`.
+  Reflect.defineProperty(window, "ViewTransition", {
+    configurable: true,
+    value: class {
+      get types(): Set<string> {
+        return new Set();
+      }
     },
   });
 });
 afterEach(() => {
   Reflect.deleteProperty(document, "startViewTransition");
+  Reflect.deleteProperty(window, "ViewTransition");
   style?.remove();
   style = null;
   document.documentElement.removeAttribute("data-k-motion");
@@ -68,6 +83,17 @@ describe("the router in a page transition", () => {
     await loaded();
     expect(now(app.router)).toMatchObject({ id: "app.ordersList" });
     expect(calls[1]).toEqual(["back"]);
+    app.stop();
+  });
+
+  it("passes the update alone where the platform takes no transition types", async () => {
+    markPage();
+    Reflect.deleteProperty(window, "ViewTransition");
+    const app = await start("/", { render: true });
+    await app.router.navigate(appContract.href("app.ordersList"));
+    await loaded();
+    expect(now(app.router)).toMatchObject({ id: "app.ordersList" });
+    expect(calls).toEqual([["untyped"]]);
     app.stop();
   });
 

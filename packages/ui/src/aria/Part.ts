@@ -213,7 +213,7 @@ export function Part(props: PartProps): Node {
     return make("dialog", (el) => {
       fill(el);
       bound(el);
-      // Enter after `showModal()`, exit before `close()`, the page modal for its length (k.runtime Motion).
+      // Enter after `showModal()`; exit after `close()`, shown by a `dialog[data-k-exiting]` rule (k.runtime Motion).
       const play = playMotion();
       let shown = false;
       let back: Element | null = null;
@@ -238,6 +238,8 @@ export function Part(props: PartProps): Node {
           shown = open;
           if (open) {
             back = el.ownerDocument.activeElement;
+            el.removeAttribute("data-k-exiting");
+            el.removeAttribute("inert");
             el.showModal();
             play(el, "enter", () => {});
             const first = el.querySelector(FOCUSABLE);
@@ -247,17 +249,10 @@ export function Part(props: PartProps): Node {
               el.focus();
             }
           } else {
-            const to = back;
+            // Closed in the commit, so focus can leave; the exit plays on the closed dialog (k.runtime Motion).
+            if (el.open) el.close();
             restore();
-            play(el, "exit", () => {
-              if (el.open && !shown) el.close();
-              // A modal dialog keeps focus from the page while it is open: focus that could not leave goes now.
-              const a = el.ownerDocument.activeElement;
-              if (a === null || a === el.ownerDocument.body || el.contains(a)) {
-                back = to;
-                restore();
-              }
-            });
+            play(el, "exit", () => {});
           }
         });
       });

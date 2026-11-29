@@ -6,7 +6,8 @@ import { stillFor } from "../internal/stillFor.ts";
 /**
  * For an element that runs its own enter and exit, a `dialog` `Part` (k.runtime Motion): called while it renders, it
  * answers `play(el, kind, done)`, which plays `kind` when `el` writes it and calls `done` when it ends, at once when
- * `el` writes none, in the harness and under a sim ctx. An exit sets `inert` first and takes it off at the end.
+ * `el` writes none, in the harness and under a sim ctx. An exit sets `inert` first and takes it off at the end; a
+ * dialog that opens again meanwhile stops it.
  */
 export function playMotion(): (el: Element, kind: "enter" | "exit", done: () => void) => void {
   const still = stillFor(cx.owner?.root.ctx);
