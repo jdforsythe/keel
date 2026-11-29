@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // k.head Page transitions: a shared element of the arriving page that is an `img` is decoded, for at most 100 ms,
 // before the transition's update resolves. The platform's API is stood in for; happy-dom has none.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { viewTransition } from "../src/internal/viewTransition.ts";
 
 let settled: Promise<unknown> | undefined;
@@ -33,29 +33,40 @@ function pages(decode: () => Promise<void>): () => void {
     old.replaceWith(img);
   };
 }
-const elapsed = async (p: Promise<unknown> | undefined): Promise<number> => {
-  const t0 = performance.now();
-  await p;
-  return performance.now() - t0;
+/** Whether `settled` has resolved, after the microtasks queued so far have run. */
+const resolved = async (): Promise<boolean> => {
+  let done = false;
+  void settled?.then(() => {
+    done = true;
+  });
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  return done;
 };
 
 describe("a shared image's decode before the transition starts", () => {
-  it("the update resolves once the arriving image has decoded", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("the update resolves once the arriving image has decoded, not before", async () => {
     standIn();
-    let decodedAt = 0;
-    const update = pages(
-      () =>
-        new Promise((r) =>
-          setTimeout(() => {
-            decodedAt = performance.now();
-            r();
-          }, 30),
-        ),
+    let decode = (): void => {};
+    viewTransition(
+      document,
+      pages(
+        () =>
+          new Promise<void>((r) => {
+            decode = () => r();
+          }),
+      ),
+      false,
     );
-    viewTransition(document, update, false);
-    await settled;
-    expect(decodedAt).toBeGreaterThan(0);
-    expect(performance.now()).toBeGreaterThanOrEqual(decodedAt);
+    expect(await resolved()).toBe(false);
+    decode();
+    expect(await resolved()).toBe(true);
   });
 
   it("an image that never decodes holds the update for 100 ms, no longer", async () => {
@@ -65,9 +76,10 @@ describe("a shared image's decode before the transition starts", () => {
       pages(() => new Promise(() => {})),
       false,
     );
-    const ms = await elapsed(settled);
-    expect(ms).toBeGreaterThanOrEqual(95);
-    expect(ms).toBeLessThan(1000);
+    vi.advanceTimersByTime(99);
+    expect(await resolved()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(await resolved()).toBe(true);
   });
 
   it("a decode that fails does not hold the update, and a page with no shared image waits for nothing", async () => {
@@ -77,7 +89,7 @@ describe("a shared image's decode before the transition starts", () => {
       pages(() => Promise.reject(new Error("broken"))),
       false,
     );
-    expect(await elapsed(settled)).toBeLessThan(90);
+    expect(await resolved()).toBe(true);
     document.body.replaceChildren();
     viewTransition(document, () => undefined, false);
     expect(await settled).toBeUndefined();
