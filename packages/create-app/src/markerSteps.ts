@@ -33,14 +33,15 @@ export function* markerSteps(
   rmSync(part, { force: true });
   yield "create";
   const fd = openSync(part, "wx");
-  const mine = fstatSync(fd);
+  // Read at each check, not once: FAT numbers a file by its first cluster, so an empty file's number changes when written.
+  const mine = (): Stats => fstatSync(fd);
   let kept = true;
   /** Removes `part` when it still names this run's file; another run's `part` is left. */
   function* drop(): Generator<MarkerStep, void, void> {
     if (!kept) return;
     kept = false;
     yield "own";
-    if (!same(lstatSync(part, { throwIfNoEntry: false }), mine)) return;
+    if (!same(lstatSync(part, { throwIfNoEntry: false }), mine())) return;
     yield "unlink";
     // gone already when another run removed it in between: what is wanted
     rmSync(part, { force: true });
@@ -68,7 +69,7 @@ export function* markerSteps(
       if (codeOf(e) !== "EEXIST") throw e;
     }
     yield "compare";
-    if (!same(lstatSync(marker, { throwIfNoEntry: false }), mine)) throw taken();
+    if (!same(lstatSync(marker, { throwIfNoEntry: false }), mine())) throw taken();
     made.push(marker);
     yield* drop();
   } catch (e) {
