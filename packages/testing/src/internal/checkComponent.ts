@@ -1,3 +1,4 @@
+import "@keel/ctx/sim";
 import { createCtx } from "@keel/ctx";
 import { render } from "../render.ts";
 import type { TestComponent } from "../types/TestComponent.ts";

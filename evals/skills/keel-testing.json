@@ -1,6 +1,5 @@
 {
   "skill": "keel-testing",
-  "maxTokens": 600,
-  "prompt": "How do I test a route that loads data over the network in Keel, fire a click, and what error do I get for a selector-shaped id?",
-  "expect": ["renderRoute", "fire", "settle", "ctx.net.route", "E1701"]
+  "prompt": "In Keel, how do I test a route that loads data over the network and fire a click, check a transaction with generated payloads, and which ledger rung does that earn? Which code do I get for a selector-shaped id?",
+  "expect": ["renderRoute", "fire", "settle", "ctx.net.route", "E1701", "properties(", "probabilistic"]
 }

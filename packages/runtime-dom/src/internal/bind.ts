@@ -1,4 +1,4 @@
-import { effect } from "@keel/reactive";
+import { kernelEffect as effect } from "@keel/reactive/internal";
 import { current } from "./current.ts";
 import { report } from "./report.ts";
 import { writesOf } from "./writesOf.ts";

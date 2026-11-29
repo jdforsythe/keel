@@ -1,16 +1,19 @@
 import os from "node:os";
-import { strykerConfig } from "../../tooling/stryker.mjs";
+import { ROOT_SANDBOX, strykerConfig } from "../../tooling/stryker.mjs";
 
 const base = strykerConfig("check", 70);
 
 export default {
   ...base,
-  // Half the cores: the vitest runner is CPU-bound and the full run was ~18 minutes.
-  concurrency: Math.max(1, Math.floor(os.cpus().length / 2)),
-  // `incremental` and `ignoreStatic` are already on in the shared factory; keep them explicit here.
+  ...ROOT_SANDBOX,
+  // `KEEL_MUTATE_CONCURRENCY` when set (the base config carries it), else half the cores: the vitest runner is CPU-bound.
+  concurrency: base.concurrency ?? Math.max(1, Math.floor(os.cpus().length / 2)),
+  // The mutated sources only (no type checker runs): by default Stryker puts `// @ts-nocheck` atop every `.ts` file of
+  // the sandbox, and the fixture modules under `conformance/` are app code `check` reads, where that comment is E1757.
+  disableTypeChecks: "src/**/*.ts",
+  // The dry run runs every test file in one runner, past Stryker's default of 5 minutes for this suite.
+  dryRunTimeoutMinutes: 20,
   vitest: { configFile: "vitest.mutate.config.ts" },
-  incremental: true,
-  ignoreStatic: true,
   mutate: [
     ...base.mutate,
     // Pure data table (explanation prose): string-literal mutants there are not behaviour and only

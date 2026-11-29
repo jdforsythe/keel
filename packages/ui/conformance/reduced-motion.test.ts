@@ -1,5 +1,6 @@
-import { defineTokens } from "@keel/ui";
-// Spec: k.ui, clause "Under `prefers-reduced-motion: reduce` every motion token resolves to `0ms`."
+import { defineTokens } from "@keel/ui/tokens";
+// Spec: k.motion, clause "Under `prefers-reduced-motion: reduce` every motion token given as one value resolves to `0ms`, and one given as `{ full, reduced }` to its `reduced`."
+// The `{ full, reduced }` half is asserted in motion-reduced-tokens.test.ts; this file holds the one-value half.
 // Assumed: motion tokens are emitted as CSS custom properties whose names contain the token name.
 import { compileStyles } from "@keel/ui/css";
 import * as fc from "fast-check";
