@@ -3,6 +3,7 @@
 import { createCtx } from "@keel/ctx";
 import { type Signal, scope, signal } from "@keel/reactive";
 import { mount } from "@keel/runtime-dom";
+import { rendered } from "@keel/runtime-dom/internal";
 import { Box, appearance, frames } from "@keel/ui";
 import { describe, expect, it } from "vitest";
 import { testCtx } from "./testCtx.ts";
@@ -14,6 +15,38 @@ describe("appearance motion", () => {
     const a = appearance(createCtx({ mode: "sim", seed: SEED }));
     expect(Reflect.apply(a.set, undefined, [{ motion: "full" }])).toBe(false);
     expect(a.motion()).toBe("system");
+  });
+
+  it("each pick's cookie is removed the one way: Max-Age=0 with a past Expires, so none stays", () => {
+    const written: string[] = [];
+    const own = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => own?.get?.call(document),
+      set: (v: string) => {
+        written.push(v);
+        own?.set?.call(document, v);
+      },
+    });
+    try {
+      const s = scope(
+        () => {
+          const ctx = createCtx({ mode: "sim", seed: SEED });
+          rendered.set(ctx, { document, artifacts: { themes: [] } });
+          const a = appearance(ctx);
+          expect(a.set({ scheme: "dark", motion: "reduce" })).toBe(true);
+          expect(a.set({ scheme: "system", motion: "system" })).toBe(true);
+        },
+        { detached: true },
+      );
+      s.dispose();
+    } finally {
+      Reflect.deleteProperty(document, "cookie");
+    }
+    for (const name of ["keel-scheme", "keel-motion"]) {
+      expect(written).toContain(`${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`);
+      expect(document.cookie.split("; ").filter((c) => c.startsWith(name))).toEqual([]);
+    }
   });
 
   it("a removed pick leaves no cookie of its name, not even an empty one", () => {

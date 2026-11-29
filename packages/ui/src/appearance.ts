@@ -6,9 +6,8 @@ import type { Appearance } from "./types/Appearance.ts";
 const YEAR = 31536000;
 const THEME_NAME = /^[a-z][A-Za-z0-9]{0,23}$/;
 /**
- * A date long past, on the removal of `keel-motion` (k.motion Choice): with `Max-Age=0` it expires the cookie in every
- * browser and in happy-dom, which keeps one on `Max-Age=0` alone. `keel-scheme` and `keel-theme` are removed in the
- * form k.schemes Choice gives.
+ * A date long past, on the removal of every pick's cookie (k.schemes Choice): with `Max-Age=0` it expires the cookie in
+ * every browser, and in a DOM that keeps one on `Max-Age=0` alone.
  */
 const EXPIRED = "; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
 
@@ -17,7 +16,7 @@ const cookie = (doc: Document, name: string, value: string | undefined): void =>
   const secure = doc.location?.protocol === "https:" ? "; Secure" : "";
   doc.cookie =
     value === undefined
-      ? `${name}=; Path=/; Max-Age=0${name === "keel-motion" ? EXPIRED : ""}; SameSite=Lax${secure}`
+      ? `${name}=; Path=/; Max-Age=0${EXPIRED}; SameSite=Lax${secure}`
       : `${name}=${value}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`;
 };
 
