@@ -12,6 +12,7 @@ import {
   createServer,
   edit,
   entriesOf,
+  inRun,
   makeClient,
   settle,
   simCtx,
@@ -61,32 +62,33 @@ const threeWrites = fc.array(fc.tuple(fc.constantFrom(...TODOS), fc.string({ min
 
 test("With entries queued offline under owner `a` and a route whose action passes `writeFor` owner `b`, `drain` with `a` online posts each with `body.write.owner` `a`, the server store commits nothing, and each entry is `failed` with `{ code: 'offline.owner', message: <id>, data: {} }`.", async () => {
   await fc.assert(
-    fc.asyncProperty(threeWrites, async (writes) => {
-      const ctx = simCtx();
-      const server = createServer();
-      server.attach(ctx);
-      server.takesCallerAs("b");
-      const c = makeClient();
-      ctx.net.setOnline(false);
-      for (const [todoId, title] of writes)
-        expect(await send(ctx, c.o, "editTodo", edit(todoId, title), { base: 0, owner: "a" })).toEqual({
-          state: "queued",
-        });
-      ctx.net.setOnline(true);
-      const stop = startDrain(ctx, c.o, "a");
-      await settle();
-      expect(server.posts.map((p) => p.owner)).toEqual(writes.map(() => "a"));
-      expect(server.posts.map((p) => p.title)).toEqual(writes.map(([, title]) => title));
-      expect(server.entries()).toEqual([]);
-      expect(server.head()).toBe(0);
-      const failed = { state: "failed", error: refusal(c.id) };
-      expect(c.o.get("entries").map((e) => ({ state: stateOf(e), error: errorOf(e) }))).toEqual(
-        writes.map(() => failed),
-      );
-      expect(await keptStates(ctx, c.storageKey)).toEqual(writes.map(() => failed));
-      stop();
-      c.dispose();
-    }),
+    fc.asyncProperty(threeWrites, (writes) =>
+      inRun(async ({ ctx, idle }) => {
+        const server = createServer();
+        server.attach(ctx);
+        server.takesCallerAs("b");
+        const c = makeClient();
+        ctx.net.setOnline(false);
+        for (const [todoId, title] of writes)
+          expect(await send(ctx, c.o, "editTodo", edit(todoId, title), { base: 0, owner: "a" })).toEqual({
+            state: "queued",
+          });
+        ctx.net.setOnline(true);
+        const stop = startDrain(ctx, c.o, "a");
+        await idle();
+        expect(server.posts.map((p) => p.owner)).toEqual(writes.map(() => "a"));
+        expect(server.posts.map((p) => p.title)).toEqual(writes.map(([, title]) => title));
+        expect(server.entries()).toEqual([]);
+        expect(server.head()).toBe(0);
+        const failed = { state: "failed", error: refusal(c.id) };
+        expect(c.o.get("entries").map((e) => ({ state: stateOf(e), error: errorOf(e) }))).toEqual(
+          writes.map(() => failed),
+        );
+        expect(await keptStates(ctx, c.storageKey)).toEqual(writes.map(() => failed));
+        stop();
+        c.dispose();
+      }),
+    ),
     { seed: 1337, numRuns: 8 },
   );
 });
@@ -198,14 +200,15 @@ test("For generated owners and entries, an entry whose owner differs from the se
 });
 
 test("example: with an empty server owner the refused entry stays `queued` with `offline.signin`, not `failed` with `offline.owner`.", async () => {
-  const ctx = simCtx();
-  const server = createServer();
-  server.attach(ctx);
-  server.takesCallerAs("");
-  const c = makeClient();
-  const r = await send(ctx, c.o, "editTodo", edit("t1", "x"), { base: 0, owner: "a" });
-  await settle();
-  expect(r.state).toBe("queued");
-  expect(entriesOf(c.o).map((e) => e.state)).toEqual(["queued"]);
-  c.dispose();
+  await inRun(async ({ ctx, idle }) => {
+    const server = createServer();
+    server.attach(ctx);
+    server.takesCallerAs("");
+    const c = makeClient();
+    const r = await send(ctx, c.o, "editTodo", edit("t1", "x"), { base: 0, owner: "a" });
+    await idle();
+    expect(r.state).toBe("queued");
+    expect(entriesOf(c.o).map((e) => e.state)).toEqual(["queued"]);
+    c.dispose();
+  });
 });

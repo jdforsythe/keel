@@ -4,7 +4,7 @@
 import { send } from "@keel/std-offline";
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { OWNER, createServer, edit, makeClient, settle, simCtx, startDrain, tick } from "./fixtures.ts";
+import { OWNER, createServer, edit, inRun, makeClient, simCtx, startDrain, tick } from "./fixtures.ts";
 
 test("After a network failure the next post happens 1 s, 2 s, 4 s later on `ctx.clock` (at most 60 s apart).", async () => {
   await fc.assert(
@@ -34,25 +34,27 @@ test("After a network failure the next post happens 1 s, 2 s, 4 s later on `ctx.
 
 test("After a network failure the next post happens at once on `{ kind: 'net', online: true }`.", async () => {
   await fc.assert(
-    fc.asyncProperty(fc.integer({ min: 1, max: 900 }), async (away) => {
-      const ctx = simCtx();
-      const server = createServer();
-      server.attach(ctx);
-      server.next({ kind: "reject" });
-      const c = makeClient();
-      const stop = startDrain(ctx, c.o);
-      await send(ctx, c.o, "editTodo", edit("t1", "x"), { base: 0, owner: OWNER });
-      expect(server.posts).toHaveLength(1);
-      ctx.net.setOnline(false);
-      await tick(ctx, away);
-      ctx.net.setOnline(true);
-      await settle();
-      expect(server.posts).toHaveLength(2);
-      expect(server.posts[1]?.at).toBe(away);
-      expect(server.entries()).toEqual([{ todoId: "t1", title: "x" }]);
-      stop();
-      c.dispose();
-    }),
+    fc.asyncProperty(fc.integer({ min: 1, max: 900 }), (away) =>
+      inRun(async ({ ctx, idle }) => {
+        const server = createServer();
+        server.attach(ctx);
+        server.next({ kind: "reject" });
+        const c = makeClient();
+        const stop = startDrain(ctx, c.o);
+        await send(ctx, c.o, "editTodo", edit("t1", "x"), { base: 0, owner: OWNER });
+        expect(server.posts).toHaveLength(1);
+        ctx.net.setOnline(false);
+        ctx.clock.advance(away);
+        await idle();
+        ctx.net.setOnline(true);
+        await idle();
+        expect(server.posts).toHaveLength(2);
+        expect(server.posts[1]?.at).toBe(away);
+        expect(server.entries()).toEqual([{ todoId: "t1", title: "x" }]);
+        stop();
+        c.dispose();
+      }),
+    ),
     { seed: 1337, numRuns: 10 },
   );
 });
