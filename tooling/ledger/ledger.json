@@ -4,7 +4,7 @@
   "hostElements": 4,
   "negativeTypes": 93,
   "rungs": {
-    "example": 3271,
+    "example": 3320,
     "probabilistic": 524,
     "exhaustive": 21,
     "proven": 96,
@@ -6908,7 +6908,7 @@
       "rung": "example"
     },
     {
-      "item": "k.failures#ba0b9f08",
+      "item": "k.failures#8896ba9c",
       "rung": "example"
     },
     {
@@ -6916,7 +6916,7 @@
       "rung": "example"
     },
     {
-      "item": "k.failures#364e07b3",
+      "item": "k.failures#110d3fd5",
       "rung": "example"
     },
     {
@@ -6945,6 +6945,18 @@
     },
     {
       "item": "k.failures#d0990455",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#980788c5",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#0e98696f",
+      "rung": "example"
+    },
+    {
+      "item": "k.failures#bb3d076f",
       "rung": "example"
     },
     {
@@ -7032,7 +7044,7 @@
       "rung": "example"
     },
     {
-      "item": "k.floating#30da0349",
+      "item": "k.floating#9bc4d635",
       "rung": "example"
     },
     {
@@ -7040,7 +7052,7 @@
       "rung": "example"
     },
     {
-      "item": "k.floating#bed522d4",
+      "item": "k.floating#fc31ec56",
       "rung": "example"
     },
     {
@@ -7056,7 +7068,7 @@
       "rung": "example"
     },
     {
-      "item": "k.floating#02a60df1",
+      "item": "k.floating#77995df2",
       "rung": "example"
     },
     {
@@ -7068,7 +7080,7 @@
       "rung": "example"
     },
     {
-      "item": "k.floating#7e963388",
+      "item": "k.floating#6e8548c9",
       "rung": "example"
     },
     {
@@ -7080,7 +7092,7 @@
       "rung": "example"
     },
     {
-      "item": "k.floating#a410ccb7",
+      "item": "k.floating#63a6ea45",
       "rung": "example"
     },
     {
@@ -7093,6 +7105,22 @@
     },
     {
       "item": "k.floating#93e08502",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#cdb5f18b",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#527f5679",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#102598a9",
+      "rung": "example"
+    },
+    {
+      "item": "k.floating#c303298c",
       "rung": "example"
     },
     {
@@ -7253,6 +7281,74 @@
     },
     {
       "item": "k.gamut#c77cfd9c",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#aff06ed0",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#d2e5fbeb",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#d1a52165",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#8f55f136",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#3e6f978f",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#33ae7ed2",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#0c675838",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#824d6bca",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#a75564d3",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#053a229a",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#de6db9f4",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#9957577e",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#184e1173",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#0744ae7d",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#f889858b",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#96f06e0d",
+      "rung": "example"
+    },
+    {
+      "item": "k.given#af395566",
       "rung": "example"
     },
     {
@@ -7437,6 +7533,34 @@
     },
     {
       "item": "k.host-element#2974cfac",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#6f55c30c",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#08b9e88f",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#36c34bb3",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#c42719ea",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#1f60aef5",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#dd07b9bb",
+      "rung": "example"
+    },
+    {
+      "item": "k.host-work#e852693b",
       "rung": "example"
     },
     {
@@ -10264,6 +10388,62 @@
       "rung": "probabilistic"
     },
     {
+      "item": "k.stored#179d8b53",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#34f72334",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#7cdce870",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#ef48da62",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#49c30f7f",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#adc91e08",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#b17966fc",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#72f1dcee",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#49f96788",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#49e000e2",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#01a4b7d3",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#5114ca37",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#314ec394",
+      "rung": "example"
+    },
+    {
+      "item": "k.stored#9907d19e",
+      "rung": "example"
+    },
+    {
       "item": "k.supervise#a1b57066",
       "rung": "probabilistic"
     },
@@ -11117,6 +11297,22 @@
     },
     {
       "item": "std.channels-limits#b89f3ae0",
+      "rung": "example"
+    },
+    {
+      "item": "std.channels-limits#cdb82d94",
+      "rung": "example"
+    },
+    {
+      "item": "std.channels-limits#0d384e04",
+      "rung": "example"
+    },
+    {
+      "item": "std.channels-limits#f88a51a6",
+      "rung": "example"
+    },
+    {
+      "item": "std.channels-limits#5dfa1789",
       "rung": "example"
     },
     {
