@@ -20,7 +20,7 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MARKER, MARKER_PART, partName } from "@keel/scaffold/create";
-import { testTime } from "@keel/tooling/test-time";
+import { fixedTime, testTime } from "@keel/tooling/test-time";
 import { tempDir } from "@keel/tooling/test-tmp";
 import { describe, expect, it } from "vitest";
 import type { Process } from "../src/Process.ts";
@@ -82,11 +82,18 @@ const proc = (cwd: string, argv: string[]): Process => ({
   tty: false,
   env: { npm_config_user_agent: "pnpm/9.12.0 node/v24.0.0" },
 });
+/** One child's start, import and run: some 60 to 80 ms here and in a 2-CPU Linux container. */
+const CHILD_MS = fixedTime(30_000);
+/**
+ * A kill-point case: some 46 children (a full run and some 22 kill points, in each of two folders), each with a tree
+ * read and a second run in process; about 3 s here and in a 2-CPU Linux container, so 60 s holds a child of 1.3 s.
+ */
+const KILL_CASE_MS = fixedTime(60_000);
 const killAt = (shop: string, at: number, mode = "") =>
   spawnSync(process.execPath, [CHILD, shop, String(at), JSON.stringify(FILES), mode], {
     encoding: "utf8",
     env: ENV,
-    timeout: testTime(30_000),
+    timeout: CHILD_MS,
   });
 
 describe("writePlan's marker is whole or absent", () => {
@@ -138,6 +145,8 @@ describe("writePlan's marker is whole or absent", () => {
         };
         const calls = { fresh: full(false), existing: full(true) };
         expect(calls.fresh).toBeGreaterThan(5);
+        // The run's own calls: the loader's reads while the child imports are no boundary of the run (killAt.ts).
+        expect(calls.fresh).toBeLessThan(60);
         const seen = new Set<string>();
         for (const existing of [false, true])
           for (let at = 0; at < (existing ? calls.existing : calls.fresh); at++) {
@@ -182,7 +191,7 @@ describe("writePlan's marker is whole or absent", () => {
           mode === "" ? ["marker", "nothing", "part"] : ["empty marker", "marker", "nothing", "part"],
         );
       },
-      testTime(120_000),
+      KILL_CASE_MS,
     );
 
   for (const code of ["ENOTSUP", "EPERM", "EXDEV"])
