@@ -5,6 +5,8 @@ export type { CreatePlan } from "../types/CreatePlan.ts";
 export type { CreateRecord } from "../types/CreateRecord.ts";
 export { ancestorKeys } from "./ancestorKeys.ts";
 export { MARKER } from "./MARKER.ts";
+export { MARKER_PART } from "./MARKER_PART.ts";
+export { partName } from "./partName.ts";
 export { createPlan } from "./createPlan.ts";
 export { suggestName } from "./suggestName.ts";
 export { validName } from "./validName.ts";

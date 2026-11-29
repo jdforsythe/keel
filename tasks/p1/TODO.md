@@ -28,10 +28,11 @@ The `unsafe` count measures escapes from the type system in code that runs. Nega
 - [x] `done` backlog 1102: check's mutation run gets past its initial test run; no test writes a type cache beside an app
 - [ ] `next` backlog 1105: a bound on `mutate.mjs --stop`
 - [x] `done` backlog 0991: a scaffolded project builds on first run
-- [ ] `next` the gate equals CI: `pnpm gate` runs CI's jobs from `tooling/ci.source.json` and every test time bound goes through one scale (done); the whole gate has failed three times on time bounds at one tenth scale, four bounds and one smoke left (`tasks/0963-to-p1/PLAN.md`, checkpoint 104); then CI green on the pushed head
+- [ ] `next` the gate equals CI: `pnpm gate` runs CI's jobs from `tooling/ci.source.json` and every test time bound goes through one scale (done); the whole gate has failed three times on time bounds at one tenth scale, four bounds and one smoke left (`tasks/0963-to-p1/PLAN.md`, checkpoint 104); CI's shard plan from measured times (thirteen shards) and CI and the gate on Node 24 are on the main line; shard 8's `keel dev` timing files fail their 2 s bound on the 4-core runner (whether CI gives them a worker of their own is the operator's call); then CI green on the pushed head
 - [ ] `next` backlog 1040 (the concurrency cap), 1103, 1115, 1119
 - [ ] `running` a slow-machine job in `pnpm gate` (built; step outputs, the `built-smokes` database and Chromium in the container mended; one whole `pnpm gate` owed as proof): the test shards in a Linux container with CPUs constrained to CI's runner or less, since three CI failures in a row (charts' property timeout, the watchdog's hook bound, household's simulation budget) passed on this machine and failed on a 4-core runner
 - [ ] `next` check's 13 mutation chunks on the main line, when the machine is quiet
+- [ ] `next` the slowest cli conformance files split (`library-ledger` first), so no shard passes 60 percent of CI's limit
 
 ### W1 Freeze
 - [x] `done` RFC 0163, the library format: RFC, ADR and spec made true against the tree; the build order is the RFC's last section
@@ -48,7 +49,7 @@ The `unsafe` count measures escapes from the type system in code that runs. Nega
 ### W2 Weakness clearance
 The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 105 after them in 15 lanes (A2), 24 for the docs sweep, 7 moved to `tasks/FUTURE.md`, 52 closed as done or overtaken, 2 that need a person.
 - [x] `done` the backlog triaged with decisions, in fix lanes
-- [ ] `running` lane 01 gate-flakes: 0991 done; the rest with the gate work above
+- [ ] `running` lane 01 gate-flakes: 0991, the inspector e2e case's flake (a nonce holding `302`) and the std-offline waits done; the rest with the gate work above
 - [x] `done` lane 06 server-scrub-and-streams: RFC 0230
 - [x] `done` lane 07 check-security-rules: RFC 0231
 - [x] `done` lane 08 router-identity: RFC 0232
@@ -57,6 +58,8 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 - [ ] `next` lanes 02, 04, 05 and 10 to 17 and 33, in the triage's order, as lanes free up
 - [ ] `next` the kernel held to its own rules: thirteen discarded `Result`s in kernel code (E1453) found when the floating-promise sweep ran over `packages/*/src`; then every app rule run over the kernel's own source as a standing check, each finding fixed or the rule's kernel exemption stated in the spec
 - [ ] `blocked` (A1) the A2 lanes 18 to 32
+- [ ] `next` RFC 0261, stored is not handled (`lane-r-floating`: written, conformance written, built, its 29 real sites fixed; the break-it review and the conformance follow-up before the merge): a promise or `Result` held in a place counts as read only where its outcome is read; `out.task` owns work in a mark
+- [ ] `next` the red-team of RFC 0251's boundary (`tasks/0963-to-p1/red-team-boundary.md`): backlog 1148 to 1154, the two high and two medium fixed on `lane-r-boundary` before it lands, the three low stated as limits in k.boundary or refused
 - [ ] `blocked` (fix lanes) a red-team pass, by Claude and by Codex, that files no new high or medium line
 
 ### W3 Evidence and coverage
@@ -73,9 +76,11 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 - [ ] `next` coverage measured again on the current head and published by CI from a clean checkout
 
 ### W5 Agent docs, W7 the walkthrough app, golden-3, W16 head to head (the apps that prove it)
-- [ ] `running` the app-work skills: 47 findings from three builds placed (`tasks/p1/w5-dispositions.md`), a `keel-library` skill; `keel docs <topic>` reading the docs shipped in the packages is next, with its output size (the golden-3 trial spends a quarter of its turns there)
+- [ ] `running` the app-work skills: 47 findings from three builds placed (`tasks/p1/w5-dispositions.md`), a `keel-library` skill; all skill evals pass, each skill's token limit in one table (`tooling/skill-targets.ts`), and the `keel-proofs` skill is on the main line; `keel docs <topic>` reading the docs shipped in the packages is next, with its output size (the golden-3 trial spends a quarter of its turns there)
 - [x] `done` the walkthrough app's design (`tasks/p1/walkthrough-design.md`): Evenly, a group trip's shared costs, fourteen layers from a page with no server to native shells
 - [x] `done` Evenly layers 1 to 3, on the main line
+- [ ] `running` the `keel-motion` skill (1,476 of 1,500 tokens, its eval passing, on `lane-r-motion`): lands with RFC 0252
+- [ ] `next` the `keel-device` skill, written with RFC 0256 (`lane-r-device`), its eval run before it lands
 - [ ] `blocked` (spike A: a browser data capability `place` can move to the server) layer 4 on; layer 6 after library slice 4; layer 13 after the session-to-test fixes; chapter evals after the agent docs
 - [ ] `running` golden-3 built by an agent run of its eval: three Claude trials, none converged (`tasks/p1/app-trials.md`: the kit's exports fixed; the next blocker's fix is in `lane-std-formats`); Codex built the Recipe box through the head to head harness (28 of 28) and has no golden-3 path yet
 - [ ] `blocked` (golden-3) the `public-docs` eval converging with Claude and with Codex
@@ -96,6 +101,8 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 ### W17 The end user's seat (the personas, hands-on from the kit)
 `tasks/p1/personas.md` holds who Keel is for; `tasks/p1/end-user-review.md` holds each review's findings. Two reviews are in (a component library author; a product engineer with a third-party library): both "yes, with pain". In this order:
 - [ ] `running` the install path (RFC 0247 on the main line and green in CI; left to confirm before this closes: the kit README's `overrides` recipe and the clean-runner job): `pnpm create @keel/app` (RFC 0247, `@keel/create-app` over `@keel/scaffold/create`), a kit README with the `overrides` recipe until npm; the clean-runner job of W12 uses it
+- [x] `done` RFC 0260, the create marker whole or absent: a part file private to each run, linked to `.keel-create` as the one claim, judged again after the claim; landed with its ledger from a whole green run.
+- [ ] `running` RFC 0251, the server and browser boundary (`lane-r-boundary`: all ten steps built, conformance passing after a break-it review that says ship with fixes; left: the kernel set's packages and code grants (B1), `ctx.origin` as a value in the apps' modules (B2), the red-team's fixes, tests for E1175, E1178, E1017, E1183, E1184, `writeShips` and `rulesHost`, the main line merged in, whole runs on Node 24, the Linux container proof, the ledger, the byte budgets)
 - [ ] `next` `topology` from a package with no server in its name, before 1.0, so a `client` project lists no server package; then k.create's no-server clause names `@keel/server` too (RFC 0247 depends on it)
 - [ ] `next` the library trust holes, as RFC 0240's next part: a library's `./tools` (code that runs at check and build) and its `unsafe/` are capabilities an app grants; a library's ledger rungs are verified from its shipped run report or shown as claimed; the scaffolded CI runs `keel ledger --diff`
 - [ ] `next` `@keel/server` answers 500 and keeps running when server-render code rejects (E1577)
@@ -111,12 +118,13 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 - [ ] `next` measured claims for the pitch: an agent builds the same app in Keel and in the comparison frameworks (W16), and a runtime and bundle size comparison produced by CI (none is planned elsewhere); until both exist the site claims neither
 - [ ] `next` the repository's own numbers agree: the README says 603 clauses and 35 packages against the ledger's 1,479 and 41; the handoff says 78 of 79 kernel sections conformance-covered where the spec status lines read 73 of 83; the `unsafe` count is 33 in the ledger; whether golden-2 already runs on the Postgres battery (its README says so, W14 says next); the two database variables (`KEEL_DATABASE_URL`, `KEEL_POSTGRES_URL`) explained in one place. Counts are generated, not typed, wherever a doc states one
 - [ ] `next` colour forms a designer expects: k.values allows `#rgb` and `#rrggbb` only; widen to every opaque form contrast can judge exactly (`rgb()`, `hsl()`, `oklch()`), and decide what a colour with alpha is (an overlay token whose backdrop is stated, so contrast is still judged)
-- [ ] `next` session recordings redesigned (RFC 0248, the plan's D199): a write-only ingest that needs a short-lived signed upload grant; a configured sink the server never reads back; no list route, reader guard or viewer registration; `keel session` works from the storage or a local folder; the nightly job reads the storage directly
+- [ ] `next` session recordings redesigned (RFC 0248, the plan's D199; `lane-r-sessions`: the RFC amended after its persona review, with its build list, conformance owed for the amended text, the port after RFC 0251): a write-only ingest that needs a short-lived signed upload grant; a configured sink the server never reads back; no list route, reader guard or viewer registration; `keel session` works from the storage or a local folder; the nightly job reads the storage directly
 - [ ] `running` themes (RFC 0249 on the main line and green in CI; left to confirm before this closes: the Figma guide) (the plan's D200): named themes beside light and dark, each a partial token set with a condition; print against screen; contrast per theme; every opaque colour form; `keel tokens import` from a design tokens file with modes as themes; a guide from a Figma file to a styled app
-- [ ] `next` motion (RFC 0252, the plan's D203): transitions and easings as tokens and style props; named keyframes with enter and exit; page and shared-element transitions through the router; scroll-driven animation; reduced motion by construction and checked; a scope-owned way for code to animate
+- [ ] `running` motion (RFC 0252, the plan's D203; `lane-r-motion`: built and confirmed in Chromium, conformance complete, the break-it review's fixes under way, then the main line merged in, whole runs and the ledger): transitions and easings as tokens and style props; named keyframes with enter and exit; page and shared-element transitions through the router; scroll-driven animation; reduced motion by construction and checked; a scope-owned way for code to animate
 - [ ] `next` design mode in `keel dev` (RFC 0253, the plan's D205): token values edited live across the app or scoped to a page or component, contrast judged as they change, themes created and switched, the result exported as a patch to `tokens.ts` for a pull request
-- [ ] `running` (RFC 0255 on the main line, CI pending: the evaluator and derived views) `keel check` refreshes its derived `.keel/` files before judging, so an edit needs no build in between; a stale committed artifact is an error only in CI's frozen mode
+- [x] `done` RFC 0255, the evaluator and derived views: `keel check` refreshes its derived `.keel/` files before judging, so an edit needs no build in between; a stale committed artifact is an error only in CI's frozen mode
 - [ ] `blocked` (freeze) a browser tool over the queryable runtime (RFC 0250): one extension for Chrome and Firefox with stores, the dependency graph, scopes and tasks, the a11y tree, tokens and contrast, the session recorder, and a server panel
+- [ ] `human` RFC 0259, the Node 24 floor (`engines >=24`, the scaffolded project, refusal texts, spec and conformance; written, the decision made): the go, since the bulk edit was refused by the permission system
 - [ ] `human` another product ships a global `keel` binary: the bin name before npm
 
 ### W12 Release
@@ -127,7 +135,7 @@ The triage is `tasks/p1/weaknesses.md`: 102 lines to fix now in 17 lanes (A1), 1
 
 ## Needs a human
 
-Nothing blocks on a person now. Near the end of P1, in one sitting: a domain and a static host for the site; the npm and GitHub organizations; the licence; the address `SECURITY.md` names (`hygiene --launch` fails until it is set) and GitHub private vulnerability reporting turned on; a newcomer reviewer for the docs. The outside accessibility audit and penetration test run after P1 or at its end (`docs/reviews/` holds the scope documents and a shortlist for then); S6 is closed unless they reopen it.
+Waiting on a person now: the go on RFC 0259; whether `pnpm check` runs `evidence:report --check` (recommended: yes); whether CI runs the `keel dev` timing files on a worker of their own; that skill evals run with no tools (`evals/run.ts` runs the agent with tools on). Near the end of P1, in one sitting: a domain and a static host for the site; the npm and GitHub organizations; the licence; the address `SECURITY.md` names (`hygiene --launch` fails until it is set) and GitHub private vulnerability reporting turned on; a newcomer reviewer for the docs. The outside accessibility audit and penetration test run after P1 or at its end (`docs/reviews/` holds the scope documents and a shortlist for then); S6 is closed unless they reopen it.
 
 ## Launch (P2)
 
@@ -138,8 +146,8 @@ Nothing blocks on a person now. Near the end of P1, in one sitting: a domain and
 - [ ] 1.0.0 after four weeks with no kernel semantic change and no frozen section reopened
 - [ ] Tests leave temp folders behind (137,000 `keel-*` folders, 45 GB, found on one machine): fix at the shared helpers so a test's temp folders are removed at its end, and add a check that a suite leaves none.
 - [ ] A stdlib library for device capabilities behind ctx seams, each with a simulated form: clipboard, share, media queries, in-view and resize observers, image preloading. Required before public: RFC 0251's globals rule (E1763) leaves these unlisted, so without the library an ordinary modern page needs `unsafe`.
-- [ ] A static site's canonical URL: `ctx.origin` is `undefined` at prerender; decide how a prerendered page states its public origin.
-- [ ] RFC 0256 built: the device libraries (std-device, std-share, std-screen), seven slices, after RFC 0251 merges.
-- [ ] RFC 0257: a head API (the canonical link, social cards, per-page head). Owed before public.
-- [ ] RFC 0258: images (lazy loading, priority, decode, sizes). Owed before public.
+- [ ] A static site's canonical URL: `ctx.origin` is `undefined` at prerender; decide how a prerendered page states its public origin (RFC 0257 answers it).
+- [ ] RFC 0256 built: the device libraries (std-device, std-share, std-screen), seven slices, after RFC 0251 merges. Built on `lane-r-device` with its web side passing conformance; the shell side (std-capacitor, std-tauri) and three `document` names are left.
+- [ ] RFC 0257: a head API (the canonical link, social cards, per-page head). Owed before public. Written, reviewed and under conformance on `lane-r-head`; the build follows RFC 0251 and RFC 0256.
+- [ ] RFC 0258: images (lazy loading, priority, decode, sizes). Owed before public. Written, reviewed and under conformance on `lane-r-images`; the build follows RFC 0251 and RFC 0256.
 - [ ] An installed library's `./tokens` entry fails the app's `keel test` (E1807: Node does not strip types under `node_modules`) though check and build pass: RFC 0243's path for a library installed from a tarball. Found by the `pnpm create` review.

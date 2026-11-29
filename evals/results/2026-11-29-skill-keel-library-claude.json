@@ -1,0 +1,17 @@
+{
+  "skill": "keel-library",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 1200,
+  "maxTokens": 1200,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 41575,
+    "output": 5597
+  },
+  "costUsd": 0.2605378,
+  "durationMs": 53093,
+  "startedAt": "2026-11-29T05:06:34.135Z"
+}

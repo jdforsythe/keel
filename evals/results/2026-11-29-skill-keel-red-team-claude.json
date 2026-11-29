@@ -1,0 +1,17 @@
+{
+  "skill": "keel-red-team",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 112,
+  "maxTokens": 600,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 39868,
+    "output": 239
+  },
+  "costUsd": 0.2096488,
+  "durationMs": 10325,
+  "startedAt": "2026-11-29T04:31:20.395Z"
+}

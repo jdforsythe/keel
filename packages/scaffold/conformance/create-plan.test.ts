@@ -15,7 +15,8 @@
 // Spec: k.create, clause "With `node_modules/@keel/cli` at another version above the target, `create-app` reports E1363 naming both versions and writes nothing."
 // Spec: k.create, clause "`--adapter node --library @a/b`, a second folder argument and `--nope` are each E1052, exit 2, nothing written."
 // Spec: k.create-folder, clause "`createPlan` with `caseless` and a listing holding `agents.md` is E1361 whose `paths` are `AGENTS.md` and `agents.md`, and one holding `Modules/` E1361 whose `paths` are `Modules/` and `modules/`; without `caseless`, neither collides."
-// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
+// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file, its message saying to remove what it lists, then it, where `.keel-create` ends in an empty line, and to remove it alone otherwise; a `.keel-create` that is a folder is E1360, and with `--existing` E1365; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
+// Spec: k.create-folder, clause "A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same. A part name that is a folder, or a symbolic link to a file or to nothing, is E1360, and with `--existing` E1361 naming it (`/`-ended for a folder); nothing is written. A file `.keel-create.part` is E1360, and with `--existing` it is left as it is."
 // Spec: k.create, clause "`--name café` is E1352 holding `--name cafe`, `--name 123` one naming no `--name <n>`; every name a fix names passes the name rule."
 // k.create-folder, Rules "E1360 the folder holds files (fix: name a new folder, or add `--existing`)"
 // k.create-folder, Rules "E1361 `--existing` and a file the project writes exists (fix: move it aside, or use a new folder)"
@@ -23,10 +24,11 @@
 // k.create, Rules "E1363 the workspace has `@keel/cli` at another version (fix: `pnpm create @keel/app@<that version>`)"
 // k.create, Rules "W1364 the workspace's package globs leave the folder out (fix: add it to them)."
 // k.create-folder, Rules "E1365 a write failed; this run's files are removed (fix by its cause: the folder's permission, disk space, or the path)"
-// k.create-folder, Rules "E1366 `.keel-create` left by a stopped run lists its paths (fix: remove them and it, or the folder)"
+// k.create-folder, Rules "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)"
 // k.create-folder, Rules "E1367 interrupted; this run's files are removed (fix: run it again)."
 // Seed 1337 (properties over names, versions, listings, Node versions). Untestable here, tested in packages/create-app/conformance/create-bin.test.ts:
-// E1365 and E1367 (a write failing, a signal: the bin's), E1366's signal half, E1357 (a link is the bin's real path), the standard-input, permission-model and output-format clauses.
+// E1365 and E1367 (a write failing, a signal: the bin's), E1366's signal half, E1366's message by whether `.keel-create` ends in an empty line (`createPlan`'s input, as k.create Package states it, carries a listing of names and no marker text), the E1365 of a `.keel-create` folder with `--existing` (the bin's link), the part file clause's exit and removal, a part name that is a symbolic link to a file or to nothing (a listing names a file, not what it is), the marker's listing (the bin writes them; `createPlan` returns no marker), E1357 (a link is the bin's real path), the standard-input, permission-model and output-format clauses.
+// A part name is `.keel-create.<token>.part`, `<token>` 16 lower-case hex digits; the listings here hold part names drawn with seed 1337, and a folder at a part name is listed `/`-ended.
 // ASSUMPTIONS (spec silent, readings asserted):
 // - "the tree equals ... `keel scaffold project`": run with the tmp folder `shop`, the same `npm_config_user_agent`, `version` the cli's, `nodeVersion` the running Node's.
 // - An unrecognised manager word (`deno/2.0.0`): the commands are pnpm's (spec says `pnpm` otherwise); `packageManager` for it is not asserted ("`<name>@<version>` from that word" does not say which name).
@@ -54,6 +56,21 @@ import {
 } from "./create-plan-support.ts";
 
 const cfg = { seed: SEED, numRuns: RUNS };
+/** A part name: `.keel-create.<token>.part`, the token 16 lower-case hex digits. */
+const partName = fc.stringMatching(/^[0-9a-f]{16}$/).map((t) => `.keel-create.${t}.part`);
+/** Names beside the part form: `.keel-create.part`, a token of the wrong length or case, and other affixes. */
+const nearPart = fc.oneof(
+  fc.constant(".keel-create.part"),
+  fc.constant(".keel-create..part"),
+  fc.stringMatching(/^[0-9a-f]{1,15}$/).map((t) => `.keel-create.${t}.part`),
+  fc.stringMatching(/^[0-9a-f]{17,20}$/).map((t) => `.keel-create.${t}.part`),
+  fc
+    .tuple(fc.stringMatching(/^[0-9a-f]{15}$/), fc.constantFrom("A", "B", "C", "D", "E", "F"), fc.nat(15))
+    .map(([t, c, i]) => `.keel-create.${t.slice(0, i)}${c}${t.slice(i)}.part`),
+  fc.stringMatching(/^[0-9a-f]{16}$/).map((t) => `keel-create.${t}.part`),
+  fc.stringMatching(/^[0-9a-f]{16}$/).map((t) => `.keel-create.${t}.part.bak`),
+  fc.stringMatching(/^[0-9a-f]{16}$/).map((t) => `.keel-create.${t}`),
+);
 const PNPM = "pnpm/9.12.0 node/v22.15.0";
 const ua = (m: string, v = "9.9.9"): string => `${m}/${v} node/v22.15.0`;
 const dirs: string[] = [];
@@ -289,21 +306,115 @@ describe("k.create createPlan: folder", () => {
     }
   });
 
-  it("A folder holding `.keel-create` is E1366 naming it, with or without `--existing`", () => {
-    for (const existing of [false, true]) {
-      const p = plan({ existing, listing: [".keel-create"] });
-      expect(p.ok, `existing ${existing}`).toBe(false);
-      expect(p.text).toContain("E1366");
-      expect(p.text).toContain(".keel-create");
-      expect(p.files.size).toBe(0);
+  it("A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file", () => {
+    fc.assert(
+      fc.property(partName, fc.boolean(), (part, existing) => {
+        for (const listing of [[".keel-create"], [".keel-create", part], [part, ".keel-create"]]) {
+          const where = `existing ${existing} listing ${listing.join()}`;
+          const p = plan({ existing, listing });
+          expect(p.ok, where).toBe(false);
+          expect(p.text, where).toContain("E1366");
+          expect(p.text, where).toContain(".keel-create");
+          expect(p.files.size, where).toBe(0);
+        }
+      }),
+      cfg,
+    );
+  });
+
+  it("a `.keel-create` that is a folder is E1360, and with `--existing` E1365: a listing holding `.keel-create/` is E1360, not E1366, and with `existing` neither (the E1365 is the bin's link)", () => {
+    for (const listing of [[".keel-create/"], [".keel-create/", ".keel-create/kept.txt"]]) {
+      const where = listing.join();
+      const p = plan({ listing });
+      expect(p.ok, where).toBe(false);
+      expect(p.text, where).toContain("E1360");
+      expect(p.text, where).not.toContain("E1366");
+      expect(p.files.size, where).toBe(0);
+      const e = plan({ existing: true, listing: ["notes.txt", ...listing] });
+      expect(e.text, `existing ${where}`).not.toContain("E1366");
+      expect(e.text, `existing ${where}`).not.toContain("E1360");
+      expect(e.ok, `existing ${where} ${e.text}`).toBe(true);
     }
   });
 
-  it("E1366 `.keel-create` left by a stopped run lists its paths (fix: remove them and it, or the folder)", () => {
-    const p = plan({ listing: [".keel-create", ".keel/.gitkeep"] });
-    expect(p.text).toContain("E1366");
-    expect(p.text).toMatch(/remove/);
-    expect(p.text).toMatch(/folder/);
+  it("A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same.", () => {
+    fc.assert(
+      fc.property(fc.uniqueArray(partName, { minLength: 1, maxLength: 3 }), fc.boolean(), (parts, existing) => {
+        const p = plan({ existing, listing: parts });
+        expect(p.ok, `existing ${existing} ${parts.join()} ${p.text}`).toBe(true);
+        expect(p.text).not.toContain("E1360");
+        expect(p.text).not.toContain("E1366");
+        expect(paths(p)).toEqual(clientSet());
+        const withGit = plan({ listing: [".git/", ".git/HEAD", ".DS_Store", "Thumbs.db", ...parts] });
+        expect(withGit.ok, withGit.text).toBe(true);
+        expect(paths(withGit)).toEqual(clientSet());
+        const files = plan({ existing: true, listing: ["notes.txt", "sub/", "sub/deep.txt", ...parts] });
+        expect(files.ok, files.text).toBe(true);
+        expect(files.text).not.toContain("E1360");
+        expect(paths(files)).toEqual(clientSet());
+        // Without `--existing`, the files beside them are still E1360: only part files are ignored.
+        const refused = plan({ listing: ["notes.txt", ...parts] });
+        expect(refused.ok).toBe(false);
+        expect(refused.text).toContain("E1360");
+      }),
+      cfg,
+    );
+  });
+
+  it("A part name that is a folder, or a symbolic link to a file or to nothing, is E1360, and with `--existing` E1361 naming it (`/`-ended for a folder); nothing is written.", () => {
+    // The folder form only: a listing holds a link to a file or to nothing as a plain name (create-bin.test.ts judges those).
+    fc.assert(
+      fc.property(partName, (part) => {
+        for (const listing of [[`${part}/`], [`${part}/`, `${part}/kept.txt`]]) {
+          const where = `listing ${listing.join()}`;
+          const p = plan({ listing });
+          expect(p.ok, where).toBe(false);
+          expect(p.text, where).toContain("E1360");
+          expect(p.files.size, where).toBe(0);
+          const e = plan({ existing: true, listing: ["notes.txt", ...listing] });
+          expect(e.ok, `existing ${where}`).toBe(false);
+          expect(e.text, `existing ${where}`).toContain("E1361");
+          expect(e.text, `existing ${where}`).toContain(`${part}/`);
+          expect(e.files.size, `existing ${where}`).toBe(0);
+        }
+      }),
+      cfg,
+    );
+  });
+
+  it("A file `.keel-create.part` is E1360, and with `--existing` it is left as it is.", () => {
+    const p = plan({ listing: [".keel-create.part"] });
+    expect(p.ok).toBe(false);
+    expect(p.text).toContain("E1360");
+    expect(p.files.size).toBe(0);
+    const e = plan({ existing: true, listing: [".keel-create.part"] });
+    expect(e.ok, e.text).toBe(true);
+    expect(e.text).not.toContain("E1360");
+    expect(paths(e)).toEqual(clientSet());
+  });
+
+  it("every name of the part form is the tool's, and any other name is an ordinary entry: a listing of one name is not E1360 exactly when the name is a part name (property)", () => {
+    fc.assert(
+      fc.property(fc.oneof(partName, nearPart), (name) => {
+        const p = plan({ listing: [name] });
+        const isPartName = /^\.keel-create\.[0-9a-f]{16}\.part$/.test(name);
+        expect(p.ok, `${name} ${p.text}`).toBe(isPartName);
+        if (!isPartName) expect(p.text, name).toContain("E1360");
+      }),
+      cfg,
+    );
+  });
+
+  it("E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)", () => {
+    // `createPlan` sees names only, not the marker's text: the code, that the fix names `create-app` and a removal. Which removal, by the empty line, is create-bin.test.ts.
+    for (const existing of [false, true]) {
+      const p = plan({ existing, listing: [".keel-create", ".keel/.gitkeep"] });
+      expect(p.ok).toBe(false);
+      expect(p.text).toContain("E1366");
+      expect(p.text).toContain("create-app");
+      expect(p.text).toMatch(/remove/);
+      expect(p.files.size).toBe(0);
+    }
   });
 });
 

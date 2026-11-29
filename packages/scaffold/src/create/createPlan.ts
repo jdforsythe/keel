@@ -11,6 +11,7 @@ import type { ScaffoldDiag } from "../types/ScaffoldDiag.ts";
 import type { ScaffoldError } from "../types/ScaffoldError.ts";
 import { LISTED } from "./LISTED.ts";
 import { MARKER } from "./MARKER.ts";
+import { MARKER_PART } from "./MARKER_PART.ts";
 import { libraryTree } from "./libraryTree.ts";
 import { managerWord } from "./managerWord.ts";
 import { projectTree } from "./projectTree.ts";
@@ -20,6 +21,7 @@ const SEE = "k.create";
 const AT = { line: 1, col: 1 };
 /** Entries a folder may hold and still be empty (k.create-folder Folder). */
 const QUIET = new Set([".git", ".DS_Store", "Thumbs.db"]);
+const quiet = (name: string): boolean => QUIET.has(name) || MARKER_PART.test(name);
 const NAME = /^[a-z][a-z0-9-]*$/;
 const refuse = (
   code: string,
@@ -81,14 +83,26 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
       `@keel/cli ${cut(ws.cli, 16)} is above, create is ${cut(input.version, 16)}; run ${m.name} create @keel/app@${cut(ws.cli, 16)}`,
     );
   const listing = input.listing ?? [];
+  // A marker ends in an empty line once its run judged the folder after its claim; before that the run wrote no file.
   if (listing.includes(MARKER))
     return refuse(
       "E1366",
       at(MARKER),
-      "a stopped create-app run left this; remove what it lists, in order, then it; or the folder",
+      input.marker?.endsWith("\n\n") === true
+        ? "a create-app run's, stopped or running; once none runs, remove what it lists, then it"
+        : "a create-app run's, stopped or running, before its files; once none runs, remove it alone",
+    );
+  // A part name is quiet only as a file: a run removes the file it finds there, and a folder is no file.
+  const partFolder = listing.find((p) => p.endsWith("/") && MARKER_PART.test(p.slice(0, -1)));
+  if (partFolder !== undefined && input.existing === true)
+    return refuse(
+      "E1361",
+      at(partFolder),
+      `${partFolder} is a folder; move it aside, or use a new folder`,
+      "k.create-folder",
     );
   if (input.existing !== true) {
-    const busy = listing.find((p) => !QUIET.has(p.split("/")[0] ?? ""));
+    const busy = listing.find((p) => p === partFolder || !quiet(p.split("/")[0] ?? ""));
     if (busy !== undefined)
       return refuse("E1360", at(busy), `${cut(folder)}/ holds ${cut(busy)}; name a new folder, or add --existing`);
   }

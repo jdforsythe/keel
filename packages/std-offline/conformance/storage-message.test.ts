@@ -5,7 +5,7 @@ import type { SimCtx } from "@keel/ctx";
 import { resolve, send } from "@keel/std-offline";
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { OWNER, createServer, edit, makeClient, settle, simCtx } from "./fixtures.ts";
+import { OWNER, createServer, edit, inRun, makeClient } from "./fixtures.ts";
 
 /** Makes the `n`th `set` after this call (1-based) reject with `thrown`; the others pass through. */
 function failSetNumber(ctx: SimCtx, n: number, thrown: unknown): void {
@@ -30,7 +30,20 @@ const messageOf = (r: { state: string } | false): unknown => {
 type Where = "send" | "flush" | "resolve";
 
 async function run(where: Where, thrown: unknown): Promise<{ message: unknown; id: string }> {
-  const ctx = simCtx();
+  const out: { got?: { message: unknown; id: string } } = {};
+  await inRun(async ({ ctx, idle }) => {
+    out.got = await runIn(ctx, idle, where, thrown);
+  });
+  if (out.got === undefined) throw new Error("no result");
+  return out.got;
+}
+
+async function runIn(
+  ctx: SimCtx,
+  settle: () => Promise<void>,
+  where: Where,
+  thrown: unknown,
+): Promise<{ message: unknown; id: string }> {
   const server = createServer();
   server.attach(ctx);
   const c = makeClient();
