@@ -5,8 +5,8 @@
 // (runtime-dom/conformance/motion-browser-app.ts), built once by `keel build`; the case has its own host and Chromium.
 import { fixedTime } from "@keel/tooling/test-time";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { BOUND, type K, type Run, buildMotion, withPage } from "../conformance/motion-browser-app.ts";
 import { cleanup, reasons } from "../../testing/conformance/e2e-support.ts";
+import { BOUND, type K, type Run, buildMotion, withPage } from "../conformance/motion-browser-app.ts";
 
 let built: { dir: string; run: Run } | undefined;
 beforeAll(() => {
