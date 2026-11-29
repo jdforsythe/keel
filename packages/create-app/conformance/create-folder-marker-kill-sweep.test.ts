@@ -7,7 +7,16 @@
 // A part name is `.keel-create.<token>.part`, `<token>` 16 lower-case hex digits (PART_NAME); "the run's own part name" is the one part file a killed run leaves beside its
 // marker, when one is left. "Ever seen": on every poll of every run, a `.keel-create` that exists is read whole, and must be non-empty, start with a part name and list each file of the plan. The runs are in the OS temp folder, which the
 // first case probes for hard links (a `linkSync` there must succeed), so "on a volume with hard links" holds for every run judged here.
-// The marker's syntax is the spec's: one path per line, relative to the folder, a folder ending in `/`, `.keel-create` itself not listed.
+// The marker's syntax is the spec's: one path per line, relative to the folder, a folder ending in `/`, `.keel-create` itself not listed, and an empty line once the run judged
+// the folder after its claim ("ends in an empty line": the text ends in "\n\n").
+// k.create-folder, Folder "A `kill -9` between the claim and that judgement leaves a `.keel-create` that lists the run's paths, which may be the other run's files, and does not end in an empty line, and its part file: that run wrote no file of its plan."
+// k.create-folder, Folder "A run removes `.keel-create` last, so a run killed mid-write leaves a folder E1366 names, its `.keel-create` ending in an empty line; removing each listed path that exists, in order, then `.keel-create`, leaves the folder as it was before the run (empty, when the run made it)."
+// k.create-folder, Rules "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)"
+// The two kill times a marker tells apart: one with an entry of the plan beside it (killed mid-write, after the judgement) must end in an empty line, and E1366's message
+// says to remove what it lists, then it; one that does not end in an empty line (killed between the claim and the judgement) has only its run's part file beside it, and the
+// message says to remove it (and names none of its paths). Each state is then put right by the fix its message names: the sweep of its paths and the marker, or the marker
+// alone, after which only the part file remains and the next run removes it. A marker ending in an empty line with nothing of the plan beside it (killed after the judgement,
+// before the first file) is swept as the first. Which kill time a run meets is chance, so no count of either is required.
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, linkSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,6 +50,9 @@ const MOMENTS: Moment[] = [
   ...[0, 1, 2, 3, 4, 6, 8, 12].map((n): Moment => ({ at: "marker", n })),
 ];
 const MIN_KILLED = 3;
+const FIX_LISTED = "remove what it lists, then it";
+const FIX_ALONE = /\bremove it\b/;
+const endsInEmptyLine = (text: string): boolean => text.endsWith("\n\n");
 const show = (m: Moment): string => (m.at === "marker" ? `the marker and ${m.n} entries` : m.at);
 
 const pause = (ms: number): void => {
@@ -156,10 +168,10 @@ function order(paths: string[]): string | undefined {
 }
 
 type Sweep = { flags: string[]; setup: (cwd: string) => void };
-type Count = { killed: number; nothing: number; part: number; marker: number };
+type Count = { killed: number; nothing: number; part: number; marker: number; judged: number; unjudged: number };
 
 async function sweep({ flags, setup }: Sweep): Promise<Count> {
-  const count: Count = { killed: 0, nothing: 0, part: 0, marker: 0 };
+  const count: Count = { killed: 0, nothing: 0, part: 0, marker: 0, judged: 0, unjudged: 0 };
   const plan = clientSet();
   for (const moment of MOMENTS) {
     const cwd = sandbox();
@@ -175,7 +187,8 @@ async function sweep({ flags, setup }: Sweep): Promise<Count> {
     const made = entries(folder).filter((e) => !before.includes(e));
     if (made.includes(MARKER)) {
       count.marker += 1;
-      const paths = lines(readFileSync(join(folder, MARKER), "utf8"));
+      const text = readFileSync(join(folder, MARKER), "utf8");
+      const paths = lines(text);
       expect(paths.length, where).toBeGreaterThan(0);
       expect(order(paths), where).toBeUndefined();
       expect(foldersAfterContents(paths), where).toBeUndefined();
@@ -185,16 +198,43 @@ async function sweep({ flags, setup }: Sweep): Promise<Count> {
       const parts = made.filter(isPart);
       expect(parts.length, `more than one part file beside the marker: ${where}`).toBeLessThanOrEqual(1);
       for (const e of parts) expect(e, `a part file that is not the marker's first line: ${where}`).toBe(paths[0]);
+      const judged = endsInEmptyLine(text);
+      const ofPlan = made.filter((e) => e !== MARKER && !isPart(e));
+      if (ofPlan.length > 0)
+        expect(judged, `a marker beside ${ofPlan.join(", ")} does not end in an empty line: ${where}\n${text}`).toBe(
+          true,
+        );
+      if (!judged)
+        expect(parts, `a marker with no empty line at the end and not its part file beside it: ${where}`).toHaveLength(
+          1,
+        );
       const left = entries(folder);
       const refused = await run(["shop", ...flags], cwd);
       expect(refused.status, `${where}\nsecond run: ${refused.out}`).toBe(1);
       expect(refused.out, where).toContain("E1366");
       expect(entries(folder), `the E1366 run changed the folder: ${where}`).toEqual(left);
-      undo(folder, paths);
-      expect(entries(folder), where).toEqual(before);
-      expect(tree(folder), where).toEqual(beforeTree);
-      const next = await run(["shop", ...flags], cwd);
-      expect(next.status, `${where}\nrun after the sweep: ${next.out}`).toBe(0);
+      if (judged) {
+        count.judged += 1;
+        expect(refused.out, where).toContain(FIX_LISTED);
+        expect(refused.out, `the message says which: ${where}`).not.toMatch(FIX_ALONE);
+        undo(folder, paths);
+        expect(entries(folder), where).toEqual(before);
+        expect(tree(folder), where).toEqual(beforeTree);
+        const next = await run(["shop", ...flags], cwd);
+        expect(next.status, `${where}\nrun after the sweep: ${next.out}`).toBe(0);
+      } else {
+        count.unjudged += 1;
+        expect(refused.out, where).toMatch(FIX_ALONE);
+        expect(refused.out, `the message says which: ${where}`).not.toContain(FIX_LISTED);
+        rmSync(join(folder, MARKER));
+        expect([...entries(folder)].sort(), `removing it alone: ${where}`).toEqual([...before, ...parts].sort());
+        expect(new Map([...tree(folder)].filter(([k]) => !isPart(k))), `removing it alone: ${where}`).toEqual(
+          beforeTree,
+        );
+        const next = await run(["shop", ...flags], cwd);
+        expect(next.status, `${where}\nrun after removing it alone: ${next.out}`).toBe(0);
+        expect(entries(folder).filter(isPart), `a part file left after the next run: ${where}`).toEqual([]);
+      }
     } else if (made.some(isPart)) {
       count.part += 1;
       expect(made.filter(isPart), `not one part file: ${where}`).toHaveLength(1);
@@ -227,9 +267,10 @@ describe("k.create-folder: the folder after a kill -9", () => {
   });
 
   it(
-    "after a `kill -9` at any moment of the writes in a new folder, the folder holds no entry the run made (a second run exits 0), one part file alone (a second run exits 0 and leaves no part file), or a `.keel-create` listing the run's own part name first, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves no entries, and a second run exits 0); on a volume with hard links no `.keel-create` is ever seen empty, without a part name first, or missing a path of the plan, with one run",
+    "after a `kill -9` at any moment of the writes in a new folder, the folder holds no entry the run made (a second run exits 0), one part file alone (a second run exits 0 and leaves no part file), or a `.keel-create` listing the run's own part name first, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves no entries, and a second run exits 0); on a volume with hard links no `.keel-create` is ever seen empty, without a part name first, or missing a path of the plan, with one run; a `.keel-create` beside a file of the plan ends in an empty line (E1366: remove what it lists, then it), one that does not has only its part file beside it (E1366: remove it), and following that fix leaves the folder as it was before the run, but for the part file the next run removes",
     async () => {
       const count = await sweep({ flags: [], setup: () => undefined });
+      console.log(`kill sweep, new folder: ${JSON.stringify(count)}`);
       expect(
         count.marker,
         `too few runs were killed after the marker was made: ${JSON.stringify(count)}`,
@@ -239,7 +280,7 @@ describe("k.create-folder: the folder after a kill -9", () => {
   );
 
   it(
-    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, the folder holds no entry the run made (a second run exits 0), one part file alone (a second run exits 0 and leaves no part file), or a `.keel-create` listing the run's own part name first, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0); on a volume with hard links no `.keel-create` is ever seen empty, without a part name first, or missing a path of the plan, with one run",
+    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, the folder holds no entry the run made (a second run exits 0), one part file alone (a second run exits 0 and leaves no part file), or a `.keel-create` listing the run's own part name first, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0); on a volume with hard links no `.keel-create` is ever seen empty, without a part name first, or missing a path of the plan, with one run; a `.keel-create` beside a file of the plan ends in an empty line (E1366: remove what it lists, then it), one that does not has only its part file beside it (E1366: remove it), and following that fix leaves the folder as it was before the run, but for the part file the next run removes",
     async () => {
       const count = await sweep({
         flags: ["--existing"],
@@ -251,6 +292,7 @@ describe("k.create-folder: the folder after a kill -9", () => {
           expect(entries(join(cwd, "shop"))).toContain("public/");
         },
       });
+      console.log(`kill sweep, --existing: ${JSON.stringify(count)}`);
       expect(
         count.marker,
         `too few runs were killed after the marker was made: ${JSON.stringify(count)}`,

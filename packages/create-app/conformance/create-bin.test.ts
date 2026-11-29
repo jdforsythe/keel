@@ -20,14 +20,14 @@
 // Spec: k.create, clause "`@keel/create-app`'s `skills/<name>/SKILL.md` equal `keel docs <name>` of `@keel/cli` at the same version, byte for byte."
 // Spec: k.create, clause "From the packed tarballs, in an empty folder, `client`, `static` and `node` each after its install pass `keel check`, `keel test` and `keel build`, `--library` passes `keel check`, `keel test`, `keel pack` and then `keel pack --frozen`, and in each `keel docs --sync` writes nothing."
 // k.create-folder, Not done "It starts no process (no install, no `git init`), opens no connection, reads no environment value but `npm_config_user_agent`, `KEEL_AGENT` and `CI`, writes only inside the folder (and the folders above it that it makes), and reads outside it only its own package and, in each folder above it, `package.json`, `pnpm-workspace.yaml`, `node_modules/@keel/cli/package.json` (Workspace) and whether `.git` exists (for `git init -b main`)."
-// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
+// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file, its message saying to remove what it lists, then it, where `.keel-create` ends in an empty line, and to remove it alone otherwise; a `.keel-create` that is a folder is E1360, and with `--existing` E1365; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
 // Spec: k.create-folder, clause "A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same. A part name that is a folder, or a symbolic link to a file or to nothing, is E1360, and with `--existing` E1361 naming it (`/`-ended for a folder); nothing is written. A file `.keel-create.part` is E1360, and with `--existing` it is left as it is."
 // k.create-folder, Rules "E1360 the folder holds files (fix: name a new folder, or add `--existing`)"
 // k.create-folder, Rules "E1361 `--existing` and a file the project writes exists (fix: move it aside, or use a new folder)"
 // k.create, Rules "E1363 the workspace has `@keel/cli` at another version (fix: `pnpm create @keel/app@<that version>`)"
 // k.create, Rules "W1364 the workspace's package globs leave the folder out (fix: add it to them)."
 // k.create-folder, Rules "E1365 a write failed; this run's files are removed (fix by its cause: the folder's permission, disk space, or the path)"
-// k.create-folder, Rules "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)"
+// k.create-folder, Rules "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)"
 // k.create-folder, Rules "E1367 interrupted; this run's files are removed (fix: run it again)."
 // ASSUMPTIONS and limits (spec silent or untestable, readings asserted):
 // - "starts no process", "opens no connection": the spec states one seam, Node's permission model (the permission-model clause: no child process or worker granted). The
@@ -41,6 +41,10 @@
 // - `create <path>` lines are sorted by plain string order of the path.
 // - A part name is `.keel-create.<token>.part` with `<token>` 16 lower-case hex digits (PART_NAME); planted part names are drawn with seed 1337. A symbolic link at a part name
 //   points outside the folder or at nothing; "nothing is written" compares every entry, a link by its target, a file by its bytes.
+// - The marker's text is the spec's form: one path per line, each line ended by a newline; "ends in an empty line" is a text ending in "\n\n". E1366's message "saying to remove
+//   what it lists, then it" holds those words; "to remove it alone" is a message that says "remove it" and names none of the paths the marker lists; the message "says which":
+//   one form's words, not the other's.
+// - A `.keel-create` that is a folder, or a symbolic link to one (Folder: "no marker"), is planted empty and holding a file; with `--existing` it is E1365 and nothing is written.
 import {
   chmodSync,
   existsSync,
@@ -50,6 +54,8 @@ import {
   readdirSync,
   readlinkSync,
   realpathSync,
+  rmSync,
+  rmdirSync,
   symlinkSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -104,6 +110,34 @@ const snapshot = (dir: string): string[] =>
     if (st.isDirectory()) return e;
     return `${e} = ${JSON.stringify(readFileSync(full, "utf8"))}`;
   });
+const MARKER = ".keel-create";
+/** E1366's two fixes: "remove what it lists, then it" in the clause's words; "remove it alone" as a message telling to remove `.keel-create` and naming none of its paths. */
+const FIX_LISTED = "remove what it lists, then it";
+const FIX_ALONE = /\bremove it\b/;
+/** A marker's text in the spec's form: one path per line, then, when the run judged the folder after its claim, an empty line. */
+const markerText = (paths: readonly string[], ended: boolean): string => `${paths.join("\n")}\n${ended ? "\n" : ""}`;
+const endsInEmptyLine = (text: string): boolean => text.endsWith("\n\n");
+/** The folders of a project's file paths, `/`-ended, each after every path inside it (deepest first). */
+const foldersDeepestFirst = (paths: readonly string[]): string[] => {
+  const out = new Set<string>();
+  for (const p of paths) {
+    const parts = p.split("/");
+    for (let i = 1; i < parts.length; i++) out.add(`${parts.slice(0, i).join("/")}/`);
+  }
+  return [...out].sort((a, b) => b.split("/").length - a.split("/").length || a.localeCompare(b));
+};
+/** E1366's first fix by hand: each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`. */
+const removeListed = (folder: string, paths: readonly string[]): void => {
+  for (const p of paths) {
+    const full = join(folder, p);
+    if (!existsSync(full)) continue;
+    if (p.endsWith("/")) rmdirSync(full);
+    else rmSync(full);
+  }
+  rmSync(join(folder, MARKER));
+};
+/** Every file under `dir` but part files at its top. */
+const withoutParts = (dir: string): Map<string, string> => new Map([...tree(dir)].filter(([k]) => !isPart(k)));
 
 describe("create-app: it asks nothing", () => {
   it(
@@ -419,6 +453,76 @@ describe("create-app: the folder", () => {
   );
 
   it(
+    "A folder holding `.keel-create` is E1366, its message saying to remove what it lists, then it, where `.keel-create` ends in an empty line, and to remove it alone otherwise",
+    async () => {
+      for (const flags of [[], ["--existing"]]) {
+        for (const ended of [true, false]) {
+          const cwd = sandbox();
+          const name = part(2);
+          put(cwd, `shop/${MARKER}`, markerText([name, "package.json"], ended));
+          const before = snapshot(cwd);
+          const where = `${flags.join(" ")} a marker ${ended ? "ending" : "not ending"} in an empty line`;
+          const r = await run(["shop", ...flags], cwd);
+          expect(r.status, `${where} ${r.out}`).toBe(1);
+          expect(r.out, where).toContain("E1366");
+          expect(r.out, where).toContain(MARKER);
+          if (ended) {
+            expect(r.out, where).toContain(FIX_LISTED);
+            expect(r.out, `${where}: the message says which`).not.toMatch(FIX_ALONE);
+          } else {
+            expect(r.out, where).toMatch(FIX_ALONE);
+            expect(r.out, `${where}: the message says which`).not.toContain(FIX_LISTED);
+            expect(r.out, `${where}: it alone`).not.toContain("package.json");
+          }
+          expect(snapshot(cwd), where).toEqual(before);
+        }
+      }
+    },
+    T,
+  );
+
+  it(
+    "a `.keel-create` that is a folder is E1360, and with `--existing` E1365 (a folder empty or holding a file, and a symbolic link to a folder); nothing is written",
+    async () => {
+      type Form = { what: string; make: (cwd: string) => void };
+      const forms: Form[] = [
+        { what: "an empty folder", make: (cwd) => mkdirSync(join(cwd, "shop", MARKER), { recursive: true }) },
+        { what: "a folder holding a file", make: (cwd) => put(cwd, `shop/${MARKER}/kept.txt`, "kept\n") },
+        {
+          what: "a symbolic link to a folder outside",
+          make: (cwd) => {
+            put(cwd, "outside/kept.txt", "kept\n");
+            symlinkSync(join(cwd, "outside"), join(cwd, "shop", MARKER));
+          },
+        },
+      ];
+      for (const form of forms) {
+        const where = `${MARKER} as ${form.what}`;
+        const cwd = sandbox();
+        mkdirSync(join(cwd, "shop"));
+        form.make(cwd);
+        const before = snapshot(cwd);
+        const r = await run(["shop"], cwd);
+        expect(r.status, `${where} ${r.out}`).toBe(1);
+        expect(r.out, where).toContain("E1360");
+        expect(r.out, where).not.toContain("E1366");
+        expect(snapshot(cwd), where).toEqual(before);
+
+        const ex = sandbox();
+        put(ex, "shop/notes.txt", "keep\n");
+        form.make(ex);
+        const exBefore = snapshot(ex);
+        const e = await run(["shop", "--existing"], ex);
+        expect(e.status, `--existing ${where} ${e.out}`).toBe(1);
+        expect(e.out, `--existing ${where}`).toContain("E1365");
+        expect(e.out, `--existing ${where}`).not.toContain("E1366");
+        expect(snapshot(ex), `--existing ${where}`).toEqual(exBefore);
+      }
+    },
+    T,
+  );
+
+  it(
     "A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same.",
     async () => {
       // A part file a killed run leaves is empty or partly written, and a user's own file of that name holds anything: each is judged, one part file and two.
@@ -542,7 +646,7 @@ describe("create-app: the folder", () => {
   );
 
   it(
-    "a run killed mid-write leaves a folder E1366 names: `.keel-create` lists every path the run writes and a run writes it first",
+    "a run killed mid-write leaves a folder E1366 names, its `.keel-create` ending in an empty line: `.keel-create` lists every path the run writes and a run writes it first; E1366's message says to remove what it lists, then it",
     async () => {
       const cwd = sandbox();
       const held = await runHeld(["shop"], cwd);
@@ -550,6 +654,7 @@ describe("create-app: the folder", () => {
       const marker = tree(join(cwd, "shop")).get(".keel-create") ?? "";
       expect(marker.split("\n")[0], "the marker's first line").toMatch(PART_NAME);
       for (const path of clientSet()) expect(marker, path).toContain(path);
+      expect(endsInEmptyLine(marker), `the marker of a run that wrote a file:\n${marker}`).toBe(true);
       const ended = await held.finish("SIGKILL");
       expect(ended.status).not.toBe(0);
       const left = entries(join(cwd, "shop"));
@@ -558,6 +663,8 @@ describe("create-app: the folder", () => {
       expect(again.status).toBe(1);
       expect(again.out).toContain("E1366");
       expect(again.out).toContain(".keel-create");
+      expect(again.out).toContain(FIX_LISTED);
+      expect(again.out).not.toMatch(FIX_ALONE);
       const existing = await run(["shop", "--existing"], cwd);
       expect(existing.status).toBe(1);
       expect(existing.out).toContain("E1366");
@@ -567,24 +674,87 @@ describe("create-app: the folder", () => {
   );
 
   it(
-    "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)",
+    "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)",
     async () => {
-      // "lists its paths, or none when empty" says what `.keel-create` holds, not what the diagnostic prints: the case asserts the code, the fix's words and that nothing changes.
-      const listed = [part(0), "package.json", "modules/app/module.ts", "modules/app/", "modules/"];
+      // "which lists that run's paths, or none when empty" says what `.keel-create` holds, not what the diagnostic prints. Two planted states, each with `--existing` and
+      // without: a marker ending in an empty line whose listed files exist (one listed path does not, and the folder may hold a file it does not list), and a marker with no
+      // empty line at the end, beside its part file, over a folder holding a finished project's files. The refused run changes nothing; then the message's fix is followed by hand.
       for (const flags of [[], ["--existing"]]) {
-        const cwd = sandbox();
-        put(cwd, "shop/.keel-create", `${listed.join("\n")}\n`);
-        put(cwd, "shop/package.json", "{}\n");
-        put(cwd, "shop/modules/app/module.ts", "x\n");
-        const before = snapshot(cwd);
-        const where = flags.join(" ");
-        const r = await run(["shop", ...flags], cwd);
-        expect(r.status, `${where} ${r.out}`).toBe(1);
-        expect(r.out, where).toContain("E1366");
-        expect(r.out, where).toContain("create-app");
-        expect(r.out, where).toMatch(/remove/);
-        expect(r.out, where).toMatch(/folder/);
-        expect(snapshot(cwd), where).toEqual(before);
+        const existing = flags.length > 0;
+        const setup = (cwd: string): void => {
+          mkdirSync(join(cwd, "shop"), { recursive: true });
+          if (existing) put(cwd, "shop/notes.txt", "keep\n");
+        };
+
+        // A judged marker: its listed paths are its run's where they exist.
+        {
+          const cwd = sandbox();
+          setup(cwd);
+          const shop = join(cwd, "shop");
+          const priorTree = tree(shop);
+          const prior = entries(shop);
+          const name = part(3);
+          const listed = [name, "package.json", "tokens.ts", "modules/app/module.ts", "modules/app/", "modules/"];
+          put(cwd, `shop/${name}`, markerText(listed, true));
+          put(cwd, "shop/package.json", "{}\n");
+          put(cwd, "shop/modules/app/module.ts", "x\n");
+          put(cwd, `shop/${MARKER}`, markerText(listed, true));
+          const before = snapshot(cwd);
+          const where = `${flags.join(" ")} a marker ending in an empty line`;
+          const r = await run(["shop", ...flags], cwd);
+          expect(r.status, `${where} ${r.out}`).toBe(1);
+          expect(r.out, where).toContain("E1366");
+          expect(r.out, where).toContain(MARKER);
+          expect(r.out, where).toContain("create-app");
+          expect(r.out, where).toContain(FIX_LISTED);
+          expect(r.out, `${where}: the message says which`).not.toMatch(FIX_ALONE);
+          expect(snapshot(cwd), `${where}: the refused run removed something`).toEqual(before);
+          removeListed(shop, listed);
+          expect(entries(shop), `${where}: after the fix`).toEqual(prior);
+          expect(tree(shop), `${where}: after the fix`).toEqual(priorTree);
+          const next = await run(["shop", ...flags], cwd);
+          expect(next.status, `${where}: a run after the fix ${next.out}`).toBe(0);
+          expect(keys(tree(shop)), where).toEqual(sorted([...clientSet(), ...priorTree.keys()]));
+          expect(entries(shop).filter(isPart), where).toEqual([]);
+          expect(entries(shop), where).not.toContain(MARKER);
+        }
+
+        // A marker with no empty line at the end, over another run's finished project: its run wrote no file of its plan.
+        {
+          const cwd = sandbox();
+          setup(cwd);
+          const shop = join(cwd, "shop");
+          const done = await run(["shop", ...flags], cwd);
+          expect(done.status, `the finished project ${done.out}`).toBe(0);
+          const finished = tree(shop);
+          const name = part(4);
+          const listed = [name, ...clientSet(), ...foldersDeepestFirst(clientSet())];
+          put(cwd, `shop/${name}`, markerText(listed, false));
+          put(cwd, `shop/${MARKER}`, markerText(listed, false));
+          const before = snapshot(cwd);
+          const where = `${flags.join(" ")} a marker with no empty line at the end over a finished project`;
+          const r = await run(["shop", ...flags], cwd);
+          expect(r.status, `${where} ${r.out}`).toBe(1);
+          expect(r.out, where).toContain("E1366");
+          expect(r.out, where).toContain(MARKER);
+          expect(r.out, where).toContain("create-app");
+          expect(r.out, where).toMatch(FIX_ALONE);
+          expect(r.out, `${where}: the message says which`).not.toContain(FIX_LISTED);
+          for (const p of ["package.json", "modules/"])
+            expect(r.out, `${where}: it alone, yet names ${p}`).not.toContain(p);
+          expect(snapshot(cwd), `${where}: the refused run removed something`).toEqual(before);
+          rmSync(join(shop, MARKER));
+          const after = withoutParts(shop);
+          expect(keys(after), `${where}: after the fix, the finished project's files`).toEqual(keys(finished));
+          for (const [k, v] of finished) expect(after.get(k), `${where}: ${k} after the fix`).toBe(v);
+          // The folder now holds a finished project: a run judges it as at the start, E1360, or E1361 with `--existing` (every plan writes `package.json`).
+          const next = await run(["shop", ...flags], cwd);
+          expect(next.status, `${where}: a run after the fix ${next.out}`).toBe(1);
+          expect(next.out, where).toContain(existing ? "E1361" : "E1360");
+          const kept = withoutParts(shop);
+          for (const [k, v] of finished) expect(kept.get(k), `${where}: ${k} after the next run`).toBe(v);
+          expect(keys(kept), where).toEqual(keys(finished));
+        }
       }
     },
     T,

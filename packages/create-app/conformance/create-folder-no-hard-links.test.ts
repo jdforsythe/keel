@@ -1,6 +1,12 @@
 // Spec: k.create-folder, clause "A run's `.keel-create` lists the run's own part name, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; one part file and no other entry the run made, where a second run exits 0 and leaves no part file; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. On a volume with hard links no `.keel-create` is ever seen empty or missing a path of the plan, with one run or two at once. Where the volume refuses hard links, `create-app` exits 0 and writes the project, and a kill may also leave an empty `.keel-create` and no other entry the run made, where a second run is E1366, and removing `.keel-create` leaves the folder as it was."
 // This file covers the clause's last sentence; the rest is create-folder-marker-kill-sweep.test.ts.
-// k.create-folder, Rules "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)"
+// k.create-folder, Rules "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which)"
+// k.create-folder, Folder "Right after that claim, before anything else, the run judges the folder again as it did at the start, on a new listing without its own marker (nor the `._.keel-create` macOS makes beside it on FAT) ..."
+// k.create-folder, Folder "Where the link is refused with ENOTSUP, EPERM, EXDEV or EOPNOTSUPP (FAT, exFAT, some network shares), the run removes its part file, creates `.keel-create` only where none is, judges the folder as above, then writes it with the empty line; there `.keel-create` may be seen empty and holds no text but its owner's, a kill between the two leaves it empty, which is E1366 for the next run, and the sweep then removes only it, leaving the folder as it was."
+// Read here: on FAT the judgement comes before the write, so a `.keel-create` that holds text holds it with the empty line ("ends in an empty line": the text ends in "\n\n"),
+// and E1366's message for it says to remove what it lists, then it; an empty one does not end in an empty line, and the message says to remove it (naming no path).
+// "nor the `._.keel-create` macOS makes beside it": a run on FAT, in a new folder and with `--existing`, exits 0 and writes the project whether or not macOS made that file
+// beside its marker; the poll records whether it was seen, since the OS, not the test, decides whether to make it.
 // Seed 1337 (recorded; the kill moments are a fixed list, not drawn). A part name is `.keel-create.<token>.part`, `<token>` 16 lower-case hex digits (PART_NAME).
 // A volume that refuses hard links is a FAT image made and attached with macOS `hdiutil` (no root needed), so those cases run on macOS only; elsewhere the spec names no
 // way for a test to make the link fail, and they are skipped. The planted empty `.keel-create` (the state a kill between the in-place create and its write leaves) is judged on
@@ -11,6 +17,7 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setImmediate as yieldToLoop } from "node:timers/promises";
 import { fixedTime, testTime } from "@keel/tooling/test-time";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -35,6 +42,9 @@ const T = testTime(180_000);
 const HDIUTIL = fixedTime(60_000);
 const MARKER = ".keel-create";
 const MAC = process.platform === "darwin";
+const FIX_LISTED = "remove what it lists, then it";
+const FIX_ALONE = /\bremove it\b/;
+const endsInEmptyLine = (text: string): boolean => text.endsWith("\n\n");
 
 const isOs = (path: string): boolean => path.split("/").some((n) => n.startsWith("._"));
 const ents = (dir: string): string[] => entries(dir).filter((e) => !isOs(e));
@@ -107,6 +117,8 @@ async function plantedEmpty(cwd: string, setup: (cwd: string) => void, flags: st
   expect(refused.status, `${where}\n${refused.out}`).toBe(1);
   expect(refused.out, where).toContain("E1366");
   expect(refused.out, where).toContain(MARKER);
+  expect(refused.out, where).toMatch(FIX_ALONE);
+  expect(refused.out, `${where}: the message says which`).not.toContain(FIX_LISTED);
   expect(ents(folder), where).toEqual([...before, MARKER].sort());
   expect(readFileSync(join(folder, MARKER), "utf8"), where).toBe("");
   rmSync(join(folder, MARKER));
@@ -212,6 +224,78 @@ describe("k.create-folder: a volume that refuses hard links", () => {
   );
 
   it.skipIf(!MAC)(
+    "Where the volume refuses hard links, the run judges the folder after its in-place create on a listing without its own marker nor the `._.keel-create` macOS makes beside it on FAT: a run in a new folder and with `--existing` exits 0 and writes the project, and every `.keel-create` seen holding text ends in an empty line",
+    async () => {
+      const sightings = { appleDouble: 0, marker: 0 };
+      for (const [flags, setup] of [
+        [[], () => undefined],
+        [["--existing"], existingSetup],
+      ] satisfies [string[], (cwd: string) => void][]) {
+        for (let i = 0; i < 3; i++) {
+          const cwd = fatBox();
+          setup(cwd);
+          const folder = join(cwd, "shop");
+          const before = files(folder);
+          const where = `${flags.join(" ")} run ${i}`;
+          const bad: string[] = [];
+          const r = await new Promise<{ status: number | null; out: string }>((resolve) => {
+            const child: ChildProcess = spawn(process.execPath, [BIN, "shop", ...flags], {
+              cwd,
+              env: envOf(PNPM),
+              stdio: ["pipe", "pipe", "pipe"],
+            });
+            let out = "";
+            child.stdout?.setEncoding("utf8").on("data", (d: string) => {
+              out += d;
+            });
+            child.stderr?.setEncoding("utf8").on("data", (d: string) => {
+              out += d;
+            });
+            child.stdin?.on("error", () => {
+              // the child may exit before a pipe is closed
+            });
+            child.on("exit", () => {
+              child.stdin?.destroy();
+            });
+            let done = false;
+            child.on("close", (status) => {
+              done = true;
+              resolve({ status, out });
+            });
+            const poll = async (): Promise<void> => {
+              for (let n = 0; n < MAX_POLLS && !done; n++) {
+                if (existsSync(join(folder, `._${MARKER}`))) sightings.appleDouble += 1;
+                if (existsSync(join(folder, MARKER))) {
+                  sightings.marker += 1;
+                  try {
+                    const text = readFileSync(join(folder, MARKER), "utf8");
+                    if (text !== "" && !endsInEmptyLine(text)) bad.push(text);
+                  } catch {
+                    // removed between the check and the read: the run finished
+                  }
+                }
+                pause(1);
+                await yieldToLoop();
+              }
+              if (!done) child.kill("SIGKILL");
+            };
+            void poll();
+          });
+          expect(r.status, `${where}: ${r.out}`).toBe(0);
+          expect(bad, `${where}: a marker holding text with no empty line at the end`).toEqual([]);
+          const got = files(folder);
+          for (const p of clientSet()) expect(got.has(p), `${where}: ${p}`).toBe(true);
+          for (const [k, v] of before) expect(got.get(k), `${where}: ${k}`).toBe(v);
+          expect(ents(folder), where).not.toContain(MARKER);
+          expect(ents(folder).filter(isPart), where).toEqual([]);
+        }
+      }
+      console.log(`no hard links, the judgement after the in-place create: ${JSON.stringify(sightings)}`);
+    },
+    T,
+  );
+
+  it.skipIf(!MAC)(
     "Where the volume refuses hard links, a kill may also leave an empty `.keel-create` and no other entry the run made, where a second run is E1366, and removing `.keel-create` leaves the folder as it was (a planted empty `.keel-create`, new folder and `--existing`)",
     async () => {
       await plantedEmpty(fatBox(), () => undefined, []);
@@ -221,7 +305,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
   );
 
   it(
-    "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder): an empty `.keel-create` in a folder is E1366, exit 1, and removing it leaves the folder as it was",
+    "E1366 the folder holds `.keel-create`, another run's, stopped or still running, which lists that run's paths, or none when empty (fix: make sure no `create-app` runs in the folder; then, where `.keel-create` ends in an empty line, remove each path it lists that exists, in order, then it; otherwise remove it alone, as that run wrote no file of its plan; the message says which): an empty `.keel-create` in a folder is E1366, exit 1, its message says to remove it, and removing it alone leaves the folder as it was",
     async () => {
       await plantedEmpty(sandbox(), () => undefined, []);
       await plantedEmpty(sandbox(), existingSetup, ["--existing"]);
@@ -229,8 +313,8 @@ describe("k.create-folder: a volume that refuses hard links", () => {
       put(cwd, "shop/.keel-create", "");
       const r = await run(["shop"], cwd);
       expect(r.out).toContain("create-app");
-      expect(r.out).toMatch(/remove/);
-      expect(r.out).toMatch(/folder/);
+      expect(r.out).toMatch(FIX_ALONE);
+      expect(r.out).not.toContain(FIX_LISTED);
     },
     T,
   );
@@ -252,7 +336,8 @@ describe("k.create-folder: a volume that refuses hard links", () => {
         }
         const made = ents(folder).filter((e) => !before.includes(e));
         if (made.includes(MARKER)) {
-          const paths = lines(readFileSync(join(folder, MARKER), "utf8"));
+          const text = readFileSync(join(folder, MARKER), "utf8");
+          const paths = lines(text);
           const left = ents(folder);
           const refused = await run(["shop"], cwd);
           expect(refused.status, `${where}\nsecond run: ${refused.out}`).toBe(1);
@@ -261,8 +346,16 @@ describe("k.create-folder: a volume that refuses hard links", () => {
           if (paths.length === 0) {
             seen.empty += 1;
             expect(made, `an entry beside an empty ${MARKER}: ${where}`).toEqual([MARKER]);
+            expect(refused.out, where).toMatch(FIX_ALONE);
+            expect(refused.out, `the message says which: ${where}`).not.toContain(FIX_LISTED);
           } else {
             seen.marker += 1;
+            expect(
+              endsInEmptyLine(text),
+              `a marker written in place with no empty line at the end: ${where}\n${text}`,
+            ).toBe(true);
+            expect(refused.out, where).toContain(FIX_LISTED);
+            expect(refused.out, `the message says which: ${where}`).not.toMatch(FIX_ALONE);
             expect(paths[0], where).toMatch(PART_NAME);
             for (const f of plan) expect(paths, `${f} is not listed: ${where}`).toContain(f);
             for (const e of made.filter((x) => x !== MARKER))
@@ -297,6 +390,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
           expect(next.status, `${where}\nsecond run: ${next.out}`).toBe(0);
         }
       }
+      console.log(`no hard links, kill sweep: ${JSON.stringify(seen)}`);
       expect(seen.finished, `every run finished before its kill: ${JSON.stringify(seen)}`).toBeLessThan(MOMENTS.length);
     },
     T,
