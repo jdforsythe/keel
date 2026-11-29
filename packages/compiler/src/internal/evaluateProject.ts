@@ -182,8 +182,9 @@ function entrySource(
       "  try { schemes = [...schemesOf(tokens)]; } catch (e) { report(e); }",
       // The `choice` themes, in `themes` order (k.themes), for the first paint and `appearance(ctx)`.
       "  if (tokens.themes !== null && typeof tokens.themes === 'object') themes = Object.entries(tokens.themes).filter(([, t]) => t !== null && typeof t === 'object' && (t.when === undefined || t.when === 'choice')).map(([n]) => n);",
-      // Tokens that move: keyframes, a page transition or a motion pair (k.motion Choice, the head script).
-      "  moves = tokens.keyframes !== undefined || tokens.view !== undefined || Object.values(tokens.motion ?? {}).some((v) => v !== null && typeof v === 'object');",
+      // Tokens the visitor's motion choice changes: a duration, keyframes or a page transition (k.motion Choice, the
+      // head script).
+      "  moves = tokens.keyframes !== undefined || tokens.view !== undefined || Object.keys(tokens.motion ?? {}).length > 0;",
       "  try { css = compileStyles({ tokens, usages }).css; }",
       "  catch { try { css = compileStyles({ tokens, usages: usages.filter(fits) }).css; } catch (e) { report(e); } }",
       "}",
@@ -264,7 +265,7 @@ export async function evaluateProject(input: {
   looks: Readonly<Record<string, unknown>>;
   schemes: readonly string[];
   themes: readonly string[];
-  /** `true` when the tokens hold `keyframes`, `view` or a `{ full, reduced }` motion value; absent otherwise. */
+  /** `true` when the tokens hold a `motion`, `keyframes` or `view` token; absent otherwise. */
   moves?: boolean;
   routes: Record<string, RouteEntry>;
   problems: string[];

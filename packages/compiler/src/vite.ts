@@ -61,7 +61,6 @@ import { registersCapability } from "./internal/registersCapability.ts";
 import { rewriteLiftedReads } from "./internal/rewriteLiftedReads.ts";
 import { routeEntries } from "./internal/routeEntries.ts";
 import { serverEntryCode } from "./internal/serverEntryCode.ts";
-import { setsMotion } from "./internal/setsMotion.ts";
 import { shortPath } from "./internal/shortPath.ts";
 import { storesFileMark } from "./internal/storesFileMark.ts";
 import { stylesMiddleware } from "./internal/stylesMiddleware.ts";
@@ -113,12 +112,6 @@ const shellOf = (
   return { kind, origin: given, id, connect };
 };
 const CSS_IMPORT = "virtual:keel.css";
-/**
- * The project roots with a module that may set the motion choice, so the head script ships (k.motion Choice). Held
- * across plugin instances: the browser build reads the modules, and a `static` deployable's pages are written by
- * another build of the same process.
- */
-const MOTION_SET = new Set<string>();
 /**
  * The CSS each browser build loaded (`keel.css`, its P3 blocks guarded for an old `cssTarget`), by its output folder:
  * what that output must hold (k.gamut CSS). Module-wide, since a deployable's `buildApp` runs in a plugin instance
@@ -1170,8 +1163,7 @@ export default function (): {
                 std,
               );
               if (failed.length > 0) throw evaluationFailed(failed);
-              if (MOTION_SET.has(root) || (await offersScheme(at)))
-                addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
+              if (await offersScheme(at)) addSchemeScript(path.join(at, out), htmlUnder(path.join(at, out)));
               await verifyBuilt(path.join(at, out), path.join(at, out));
               return;
             }
@@ -1451,12 +1443,7 @@ export default function (): {
           await verifyBuilt(built, name === undefined ? built : path.join(root, "dist", name));
         // A `client` document loads the first-paint scheme script when the app has both schemes (k.schemes First paint).
         const index = path.join(root, "dist", hosting ?? "", "index.html");
-        if (
-          hosting !== undefined &&
-          shellOf() === undefined &&
-          fs.existsSync(index) &&
-          (MOTION_SET.has(root) || (await offersScheme(root)))
-        )
+        if (hosting !== undefined && shellOf() === undefined && fs.existsSync(index) && (await offersScheme(root)))
           addSchemeScript(path.dirname(index), ["index.html"]);
         const mark = path.join(root, "dist", hosting ?? "", "keel-mark.svg");
         // A failed build wrote no `dist/<name>/`, and gets no mark either.
@@ -1481,7 +1468,6 @@ export default function (): {
       const kept =
         census !== undefined ? { code: census, map: null } : lifted === null ? null : { code: lifted, map: null };
       const rel = relOf(id);
-      if (rel !== null && !MOTION_SET.has(root) && setsMotion(code)) MOTION_SET.add(root);
       if (rel === null || stubbed.has(id) || (devStubbed.has(id) && forBrowser(this, options))) return kept;
       const entry = compileModule(rel, lifted ?? code);
       const dupes = flush()
