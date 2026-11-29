@@ -33,7 +33,7 @@ status: proposed
 | `motion` | `<n>` followed by `ms` or `s`, or a `{ full, reduced }` pair of them |
 | `ease` | `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`; `cubic-bezier(<x>, <y>, <x>, <y>)`, each `<x>` an `<n>` from 0 to 1, each `<y>` an `<n>`, or `-` and an `<n>`, from -2 to 3; `linear(<s>, ...)` with 2 to 64 stops joined by `, `, each `<s>` a `<y>`, optionally followed by a space and an `<n>` from 0 to 100 then `%`; or `steps(<i>, <j>)`, `<i>` an integer from 1 to 100 and `<j>` one of `jump-start`, `jump-end`, `jump-none`, `jump-both`, `start`, `end` |
 | `opacity` | an `<n>` from 0 to 1 |
-| `shift` | two lengths, x then y, each a `<length>` or `-` and a `<length>` |
+| `shift` | two values joined by a space, x then y, each an `<lp>` or `-` and an `<lp>` |
 | `scale` | an `<n>` from 0 to 4, or two, x then y |
 | `rotate` | an `<n>`, or `-` and an `<n>`, from -360 to 360 followed by `deg`, or from -1 to 1 followed by `turn` |
 | `keyframes` | 1 to 12 frames keyed `from`, `to` or an integer from 1 to 99 then `%`, each a set of `opacity`, `shift`, `scale`, `rotate`, `bg`, `fg` and `shadow` naming tokens of their groups the tokens hold (an overlay for `bg` or `fg` too); and optional `reduced`: `none` (the default) or the name of keyframes with no `reduced` whose frames hold no `shift`, `scale` or `rotate` |

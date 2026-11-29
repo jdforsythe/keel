@@ -4,6 +4,8 @@ import type { SetLeaf } from "../internal/SetLeaf.ts";
 import { baseRoles } from "../internal/baseRoles.ts";
 import { className } from "../internal/className.ts";
 import { focusProblem } from "../internal/focusProblem.ts";
+import { isRecord } from "../internal/isRecord.ts";
+import { motionKinds } from "../internal/motionKinds.ts";
 import { setLeaves } from "../internal/setLeaves.ts";
 import { states } from "../internal/states.ts";
 import { styleProps } from "../internal/styleProps.ts";
@@ -16,6 +18,9 @@ import type { Scheme } from "../types/Scheme.ts";
 import type { StyleProp } from "../types/StyleProp.ts";
 import type { TokenGroup } from "../types/TokenGroup.ts";
 import type { Tokens } from "../types/Tokens.ts";
+import { motionRoot } from "./motionRoot.ts";
+import { motionRules } from "./motionRules.ts";
+import { motionValues } from "./motionValues.ts";
 import { schemesOf } from "./schemesOf.ts";
 import { stateSelectors } from "./stateSelectors.ts";
 
@@ -39,6 +44,8 @@ const MEDIA = [
   "@media print{.k-media-screen{display:none!important}}",
   "@media screen{.k-media-print{display:none!important}}",
 ];
+/** `paused` (k.aria Motion): the class a true `paused` adds, once an element writes `animate`. */
+const PAUSED = ".k-paused{animation-play-state:paused}";
 /** The responsive key that targets the printed page (k.aria Print), after every breakpoint. */
 const PRINT = "print";
 
@@ -114,11 +121,26 @@ function groupValues(
   }
 }
 
+/** The groups written as plain custom properties; `motion` and `keyframes` carry a reduced value too (`motionValues`). */
 const GROUPS: readonly TokenGroup[] = [
   "color",
   "overlay",
-  ...tokenGroups.filter((g) => g !== "color" && g !== "breakpoint"),
+  ...tokenGroups.filter((g) => g !== "color" && g !== "breakpoint" && g !== "motion"),
 ];
+
+/** Reduced motion (k.compiler Motion CSS): the platform's preference, or `data-k-motion="reduce"` on `<html>`. */
+const REDUCE = "(prefers-reduced-motion: reduce)";
+
+/**
+ * The reduced-motion blocks of a layer whose rule is `selector` under `media`: the platform's preference, and the
+ * visitor's `data-k-motion` choice on `<html>` (k.ctx Motion), each declaring `decls`.
+ */
+function reducedBlocks(selector: string, media: string | undefined, decls: readonly [string, string][]): string[] {
+  if (decls.length === 0) return [];
+  const body = decls.map(([n, v]) => `${n}:${v}`).join(";");
+  const chosen = selector === ":root" ? ':root[data-k-motion="reduce"]' : `${selector}[data-k-motion="reduce"]`;
+  return [at([media, REDUCE], `${selector}{${body}}`), at([media], `${chosen}{${body}}`)];
+}
 
 /**
  * A block of custom properties under its conditions, each color in its sRGB form, followed at once, when one of its
@@ -201,25 +223,25 @@ function layerBlocks(l: Layer, schemes: readonly Scheme[], subtree: boolean, top
 function rootBlocks(tokens: Tokens, subtree: boolean): string[] {
   const schemes = schemesOf(tokens);
   const top = new Map<string, string | { light: string; dark: string }>();
-  const reduced: string[] = [];
-  for (const group of GROUPS) {
-    const entries = Object.entries(tokens[group] ?? {});
-    groupValues(top, group, entries);
-    if (group === "motion") for (const [name] of entries) reduced.push(`${varName(group, name)}:0ms`);
-  }
+  for (const group of GROUPS) groupValues(top, group, Object.entries(tokens[group] ?? {}));
+  const motion = motionValues(tokens.motion);
+  const frames = motionRoot(tokens);
+  for (const [n, v] of [...motion.full, ...frames.full]) top.set(n, v);
   const topBlocks = layerBlocks(
     { name: "keel.tokens", selector: ":root", media: undefined, values: top, theme: false, print: false },
     schemes,
     subtree,
     true,
   );
-  if (reduced.length > 0) topBlocks.push(`@media (prefers-reduced-motion: reduce){\n:root{${reduced.join(";")}}\n}`);
+  topBlocks.push(...reducedBlocks(":root", undefined, [...motion.reduced, ...frames.reduced]));
   const themes = Object.entries(tokens.themes ?? {});
   if (themes.length === 0) return topBlocks;
   const layers: Record<string, string[]> = { "keel.theme": [], "keel.contrast": [], "keel.print": [] };
   for (const [name, theme] of themes) {
     const values = new Map<string, string | { light: string; dark: string }>();
     for (const group of GROUPS) groupValues(values, group, Object.entries(Reflect.get(theme, group) ?? {}));
+    const own = motionValues(theme.motion);
+    for (const [n, v] of own.full) values.set(n, v);
     const when = theme.when ?? "choice";
     const layer: Layer =
       when === "choice"
@@ -242,6 +264,7 @@ function rootBlocks(tokens: Tokens, subtree: boolean): string[] {
             }
           : { name: "keel.print", selector: ":root", media: "print", values, theme: true, print: true };
     layers[layer.name]?.push(...layerBlocks(layer, schemes, subtree, false));
+    if (!layer.print) layers[layer.name]?.push(...reducedBlocks(layer.selector, layer.media, own.reduced));
   }
   const wrap = (name: string, blocks: readonly string[]): string => `@layer ${name}{\n${blocks.join("\n")}\n}`;
   return [
@@ -349,6 +372,9 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
     }
     return cls;
   };
+  /** Each motion prop's class and its rules, in first-use order (k.aria Motion), and whether `k-paused` is wanted. */
+  const motion = new Map<string, string[]>();
+  let paused = false;
   const looks = new Map<string, SetLeaf[]>();
   for (const [name, set] of Object.entries(tokens.look ?? {})) {
     const leaves = setLeaves(set);
@@ -369,8 +395,16 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
     if (m === "screen" || m === "print") out.push(`k-media-${m}`);
     for (const prop of styleProps) {
       const token = u.props[prop];
-      if (token !== undefined) out.push(add(prop, token, u.breakpoint, u.state));
+      if (typeof token === "string") out.push(add(prop, token, u.breakpoint, u.state));
     }
+    for (const kind of motionKinds) {
+      const v = u.props[kind];
+      if (!isRecord(v)) continue;
+      const { cls, rules } = motionRules(tokens, kind, v);
+      if (!motion.has(cls)) motion.set(cls, rules);
+      out.push(cls);
+    }
+    if (u.props.animate !== undefined) paused = true;
     if (u.look === undefined) return out;
     const set = looks.get(u.look);
     if (set === undefined) throw fail("E1801", `look=${JSON.stringify(u.look).slice(0, 40)} is not a look token`);
@@ -400,8 +434,14 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
   };
   const subtree = input.usages.some((u) => u.props.scheme !== undefined);
   const media = input.usages.some((u) => u.props.media === "screen" || u.props.media === "print");
-  const css = [...rootBlocks(tokens, subtree), baseLayer(tokens, bps, media), ...section(false), ...section(true)].join(
-    "\n",
-  );
+  const css = [
+    ...rootBlocks(tokens, subtree),
+    ...motionRoot(tokens).rules,
+    baseLayer(tokens, bps, media),
+    ...section(false),
+    ...section(true),
+    ...[...motion.values()].flat(),
+    ...(paused ? [PAUSED] : []),
+  ].join("\n");
   return { classes, css: `${css}\n` };
 }

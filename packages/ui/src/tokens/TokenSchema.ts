@@ -30,6 +30,10 @@ const values = {
   align: value,
   justify: value,
   wrap: value,
+  opacity: value,
+  shift: value,
+  scale: value,
+  rotate: value,
 };
 const stateSet = s.object(values, { closed: true }).optional();
 const styleSet = s.object(
@@ -61,6 +65,32 @@ const set = styleSet.optional();
 const SCHEMES = ["light", "dark", "light,dark"];
 
 const colors = s.record(s.union([s.string(), pair])).optional();
+const durations = s
+  .record(s.union([s.string(), s.object({ full: s.string(), reduced: s.string() }, { closed: true })]))
+  .optional();
+/** A keyframes token's shape: frames of token names and a `reduced` name; their forms are `valueForms`'. */
+const keyframes = s.record(s.record(s.union([s.string(), s.record(s.string())]))).optional();
+const timing = { duration: s.string(), ease: s.string() };
+const view = s
+  .object(
+    {
+      page: s
+        .object(
+          {
+            ...timing,
+            out: s.string().optional(),
+            in: s.string().optional(),
+            back: s.object({ out: s.string(), in: s.string() }, { closed: true }).optional(),
+          },
+          { closed: true },
+        )
+        .optional(),
+      share: s.object(timing, { closed: true }).optional(),
+    },
+    { closed: true },
+  )
+  .optional();
+const motionGroups = { motion: durations, ease: scale, opacity: scale, shift: scale, scale, rotate: scale };
 const theme = s.object(
   {
     when: s.enum(["choice", "contrast", "print"]).optional(),
@@ -74,6 +104,7 @@ const theme = s.object(
     weight: scale,
     shadow: scale,
     border: scale,
+    ...motionGroups,
   },
   { closed: true },
 );
@@ -93,7 +124,9 @@ const shape = s.object(
     shadow: scale,
     border: scale,
     breakpoint: scale,
-    motion: scale,
+    ...motionGroups,
+    keyframes,
+    view,
     base: s
       .object(
         {

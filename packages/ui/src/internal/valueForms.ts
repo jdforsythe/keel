@@ -1,6 +1,8 @@
 import type { TokenRefusal } from "../types/TokenRefusal.ts";
 import type { Tokens } from "../types/Tokens.ts";
 import { colorSyntax } from "./colorSyntax.ts";
+import { motionHolds } from "./motionHolds.ts";
+import { motionRefusals } from "./motionRefusals.ts";
 import { varName } from "./varName.ts";
 
 /** The matchers the grammar reads with, built on first use so that importing this file runs no code (k.values). */
@@ -293,15 +295,16 @@ function holds(group: string, v: string, refs: ReadonlySet<string>): boolean {
     }
     case "breakpoint":
       return n !== null && ["px", "em", "rem"].includes(n.unit) && n.n > 0;
-    case "motion":
-      return /^\d+(?:\.\d+)?m?s$/.test(v);
     default:
-      return false;
+      return motionHolds(group, v, isLp) ?? false;
   }
 }
 
 /** The groups a theme may hold (k.themes Themes), and the conditions that turn one on. */
-const THEME_GROUPS = ["color", "overlay", "space", "size", "radius", "font", "fontSize", "weight", "shadow", "border"];
+const THEME_GROUPS = [
+  ...["color", "overlay", "space", "size", "radius", "font", "fontSize", "weight", "shadow", "border"],
+  ...["motion", "ease", "opacity", "shift", "scale", "rotate"],
+];
 const WHEN = ["choice", "contrast", "print"];
 const THEME_NAME = /^[a-z][A-Za-z0-9]{0,23}$/;
 const RESERVED = ["default", "system", "light", "dark"];
@@ -336,6 +339,21 @@ function valueRefusals(
   });
 }
 
+/**
+ * A value of group `group` at `at`: a string in its form, or for `motion` a `{ full, reduced }` pair whose parts each
+ * are, refused at `[...at, part]` (k.values).
+ */
+function scaleRefusals(group: string, at: string[], v: unknown, refs: ReadonlySet<string>): TokenRefusal[] {
+  if (typeof v === "string") return holds(group, v, refs) ? [] : [{ path: at, what: `not a ${group} value` }];
+  if (group !== "motion" || typeof v !== "object" || v === null) return [{ path: at, what: `not a ${group} value` }];
+  return ["full", "reduced"].flatMap((part) => {
+    const one = Reflect.get(v, part);
+    return typeof one === "string" && holds(group, one, refs)
+      ? []
+      : [{ path: [...at, part], what: `not a ${group} value` }];
+  });
+}
+
 /** The refusals of one theme (k.themes Themes): its name, `when`, held names and each value's form. */
 function themeRefusals(tokens: Tokens, name: string, theme: unknown, refs: ReadonlySet<string>): TokenRefusal[] {
   const at = ["themes", name];
@@ -355,7 +373,7 @@ function themeRefusals(tokens: Tokens, name: string, theme: unknown, refs: Reado
       if (!held.has(token)) out.push({ path, what: `not a top-level ${group} token` });
       else if (group === "color") out.push(...valueRefusals(group, path, v, isColor, !print));
       else if (group === "overlay") out.push(...valueRefusals(group, path, v, isAlpha, !print));
-      else if (typeof v !== "string" || !holds(group, v, refs)) out.push({ path, what: `not a ${group} value` });
+      else out.push(...scaleRefusals(group, path, v, refs));
     }
   }
   return out;
@@ -402,16 +420,18 @@ export function valueForms(tokens: Tokens): TokenRefusal[] {
   const refs = new Set(Object.keys(tokens.color ?? {}).map((n) => varName("color", n)));
   const out: TokenRefusal[] = [];
   for (const [group, values] of Object.entries(tokens)) {
-    if (["base", "look", "schemes", "overlay", "themes"].includes(group)) continue;
+    if (["base", "look", "schemes", "overlay", "themes", "keyframes", "view"].includes(group)) continue;
     if (typeof values !== "object" || values === null) continue;
     for (const [name, v] of Object.entries(values)) {
       if (group === "color") out.push(...valueRefusals(group, [group, name], v, isColor, true));
       // `print` is the responsive key for the printed page (k.aria Print), so no breakpoint takes the name.
-      else if (typeof v === "string" && (!holds(group, v, refs) || (group === "breakpoint" && name === "print")))
+      else if (group === "breakpoint" && name === "print")
         out.push({ path: [group, name], what: `not a ${group} value` });
+      else if (typeof v === "string" || group === "motion") out.push(...scaleRefusals(group, [group, name], v, refs));
     }
   }
   out.push(...overlayRefusals(tokens));
+  out.push(...motionRefusals(tokens));
   const themes = Object.entries(tokens.themes ?? {});
   for (const [name, theme] of themes) out.push(...themeRefusals(tokens, name, theme, refs));
   out.push(...countRefusals(tokens));

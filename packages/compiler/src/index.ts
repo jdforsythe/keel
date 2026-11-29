@@ -33,5 +33,6 @@ export type { RouteLiteral } from "./types/RouteLiteral.ts";
 export type { RouteLiterals } from "./types/RouteLiterals.ts";
 export type { SourceFile } from "./types/SourceFile.ts";
 export type { StdData } from "./types/StdData.ts";
+export type { MotionUsage } from "./types/MotionUsage.ts";
 export type { StyleUsage } from "./types/StyleUsage.ts";
 export type { Topology } from "./types/Topology.ts";

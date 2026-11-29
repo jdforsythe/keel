@@ -23,6 +23,11 @@ export type StyleValues<D = Computed<string>> = {
   readonly weight?: Token<D>;
   readonly shadow?: Token<D>;
   readonly border?: Token<D>;
+  /** Motion's style props (k.aria Motion): `opacity`, `translate` by a `shift` token, `scale` and `rotate`. */
+  readonly opacity?: Token<D>;
+  readonly shift?: Token<D>;
+  readonly scale?: Token<D>;
+  readonly rotate?: Token<D>;
   readonly direction?: Responsive<"row" | "column" | "row-reverse" | "column-reverse", D>;
   readonly align?: Responsive<"start" | "center" | "end" | "stretch" | "baseline", D>;
   readonly justify?: Responsive<"start" | "center" | "end" | "between" | "around" | "evenly", D>;

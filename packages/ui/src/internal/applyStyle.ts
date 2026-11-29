@@ -3,19 +3,34 @@ import { bound } from "./bound.ts";
 import { classesOf } from "./classesOf.ts";
 import { holdsReadable } from "./holdsReadable.ts";
 import { isDynamic } from "./isDynamic.ts";
+import { isReadable } from "./isReadable.ts";
+import { readToken } from "./readToken.ts";
 import { styleProps } from "./styleProps.ts";
 
+/** A `share` value (k.head Page transitions): a letter, then up to 63 letters, digits, `.` and `-`; else none. */
+const SHARE = /^[a-z][A-Za-z0-9.-]{0,63}$/;
+const shareOf = (v: unknown): string | null => {
+  const s = readToken(v);
+  return s !== undefined && SHARE.test(s) ? s : null;
+};
+
 /**
- * Set `el`'s class list from its style props, after its `role` class (`k-button`, `k-control`, k.ui Base) when it has one. Static props set it once; dynamic ones bind one `attr`
+ * Set `el`'s `data-k-share` from `share` (read on each render), and `el`'s class list from its style props, after its `role` class (`k-button`, `k-control`, k.ui Base) when it has one. Static props set it once; dynamic ones bind one `attr`
  * effect on `class` that switches classes; a signal or computed among them marks `el` bound (rfc:0067), a getter
  * alone does not (a compiled expression may be static). Never writes a `style` attribute.
  */
 export function applyStyle(el: Element, props: Readonly<Record<string, unknown>>, role?: string): void {
   const lead = role === undefined ? [] : [role];
+  const share = props.share;
+  if (isReadable(share)) attr(el, "data-k-share", () => shareOf(share));
+  else if (share !== undefined) {
+    const v = shareOf(share);
+    if (v !== null) el.setAttribute("data-k-share", v);
+  }
   if (isDynamic(props)) {
     attr(el, "class", () => {
       // Read in the binding, so a getter's reads track here and not in the render around it.
-      if ([...styleProps, "states"].some((k) => holdsReadable(props[k]))) bound(el);
+      if ([...styleProps, "states", "paused"].some((k) => holdsReadable(props[k]))) bound(el);
       const c = [...lead, ...classesOf(props)].join(" ");
       return c === "" ? null : c;
     });

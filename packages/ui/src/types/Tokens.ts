@@ -1,8 +1,11 @@
 import type { BaseRole } from "./BaseRole.ts";
 import type { ColorValue } from "./ColorValue.ts";
+import type { Keyframes } from "./Keyframes.ts";
+import type { MotionValue } from "./MotionValue.ts";
 import type { Overlay } from "./Overlay.ts";
 import type { StyleSet } from "./StyleSet.ts";
 import type { Theme } from "./Theme.ts";
+import type { ViewTokens } from "./ViewTokens.ts";
 
 type Scale = Readonly<Record<string, string>>;
 
@@ -21,7 +24,19 @@ export type Tokens = {
   /** `border` shorthands: `hairline: "1px solid var(--k-color-divider)"`. */
   readonly border?: Scale;
   readonly breakpoint?: Scale;
-  readonly motion?: Scale;
+  /** Durations: one value (`0ms` under reduced motion) or `{ full, reduced }` (k.values). */
+  readonly motion?: Readonly<Record<string, MotionValue>>;
+  /** Easings: a keyword, `cubic-bezier()`, `linear()` or `steps()` (k.values). */
+  readonly ease?: Scale;
+  readonly opacity?: Scale;
+  /** Distances `shift` moves by: an x and a y length (`translate`). */
+  readonly shift?: Scale;
+  readonly scale?: Scale;
+  readonly rotate?: Scale;
+  /** Animations whose frames name tokens, each with an optional reduced form (k.values). */
+  readonly keyframes?: Readonly<Record<string, Keyframes>>;
+  /** Page transitions and shared elements (k.head Page transitions). */
+  readonly view?: ViewTokens;
   /** Default style sets per element role, in the `keel.base` layer; `focus` names the `:focus-visible` ring's color. */
   readonly base?: { readonly [R in BaseRole]?: StyleSet } & { readonly focus?: string };
   /** Named style sets an element takes as `look="<name>"`. */
