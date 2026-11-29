@@ -361,8 +361,10 @@ describe("writePlan's marker is whole or absent", () => {
       expect(r.code, r.stdout).toBe(1);
       expect(r.stdout).toContain("E1366");
       expect(r.stdout).toContain(
-        judged ? "remove what it lists, then it" : "before its first file; once none runs, remove it",
+        judged ? "remove what it lists, then it" : "before its files; once none runs, remove it alone",
       );
+      if (judged) expect(r.stdout).not.toContain("remove it alone");
+      else expect(r.stdout).not.toContain("remove what it lists");
     }
     const shop = prepare(false);
     let marker = "";

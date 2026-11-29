@@ -90,7 +90,7 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
       at(MARKER),
       input.marker?.endsWith("\n\n") === true
         ? "a create-app run's, stopped or running; once none runs, remove what it lists, then it"
-        : "a create-app run's, stopped or running, before its first file; once none runs, remove it",
+        : "a create-app run's, stopped or running, before its files; once none runs, remove it alone",
     );
   // A part name is quiet only as a file: a run removes the file it finds there, and a folder is no file.
   const partFolder = listing.find((p) => p.endsWith("/") && MARKER_PART.test(p.slice(0, -1)));
