@@ -19,6 +19,7 @@ import { attrNameOf } from "./attrNameOf.ts";
 import { className } from "./className.ts";
 import { componentFns } from "./componentFns.ts";
 import { diag } from "./diag.ts";
+import { motionClassOf } from "./motionClassOf.ts";
 import { staticValueOf } from "./staticValueOf.ts";
 import { uiBaseElements } from "./uiBaseElements.ts";
 
@@ -113,7 +114,13 @@ function lookClasses(looks: Looks | undefined, name: string, own: ReadonlySet<st
   if (!isObj(set)) return undefined;
   const leaves: Leaf[] = [];
   dataLeaves(set, undefined, leaves);
-  return classList(leaves.filter((l) => !own.has(`${l.state ?? ""}:${l.prop}`)));
+  // A look's motion props lower to their classes too, each where the element or part writes none (k.motion Animations).
+  const moving = MOTION_PROPS.flatMap((kind) => {
+    const v = set[kind];
+    const cls = isObj(v) && !own.has(`motion:${kind}`) ? motionClassOf(kind, v) : undefined;
+    return cls === undefined ? [] : [cls];
+  });
+  return [...classList(leaves.filter((l) => !own.has(`${l.state ?? ""}:${l.prop}`))), ...moving];
 }
 
 /** The literal string of a `look` attribute or property value, if it is one. */
@@ -150,6 +157,7 @@ function ownKeys(o: ObjectExpression): Set<string> {
     if (k === undefined || p.type !== "Property") continue;
     const v = unparen(p.value);
     if (STYLE_PROPS.includes(k)) out.add(`:${k}`);
+    else if (MOTION_PROPS.includes(k)) out.add(`motion:${k}`);
     else if (k === "states" && v.type === "ObjectExpression") for (const s of stateKeys(v)) out.add(s);
   }
   return out;
@@ -295,10 +303,11 @@ export function collectStyles(
     diagnostics.push(diag(a, "E1823", at, "styles not readable statically; write the object here", "k.aria"));
   };
   const fns = componentFns(a);
+  const partMotion = new Map<string, StyleUsage>();
   for (const j of a.jsx)
     if (j.type === "JSXElement") {
       element(j, base, leaves, rewrites, { looks, named });
-      parts(j, base, controls, leaves, unread, forwardsAt(a, fns, j.start), { looks, named, edits });
+      parts(j, base, controls, leaves, unread, forwardsAt(a, fns, j.start), { looks, named, edits }, partMotion);
     }
   const byKey = new Map<string, StyleUsage>();
   for (const l of leaves) {
@@ -316,7 +325,14 @@ export function collectStyles(
   });
   for (const look of [...named].sort()) usages.push({ props: {}, look });
   usages.push(...ownUsages(a, base, ui));
-  usages.push(...motionUsages(a, base));
+  const own = motionUsages(a, base);
+  const ownKeysSeen = new Set(own.map((u) => JSON.stringify(Object.entries(u.props)[0])));
+  usages.push(...own);
+  // A part style's literal motion props (`styles={{ dialog: { exit: { ... } } }}`) are usages too.
+  for (const k of [...partMotion.keys()].sort()) {
+    const u = partMotion.get(k);
+    if (u !== undefined && !ownKeysSeen.has(k)) usages.push(u);
+  }
   return { usages, rewrites, edits, diagnostics };
 }
 
@@ -449,6 +465,7 @@ function element(
       }
       continue;
     }
+    if (MOTION_PROPS.includes(name)) own.add(`motion:${name}`);
     if (name !== "states" && !STYLE_PROPS.includes(name)) continue;
     const v = at.value;
     if (name !== "states") own.add(`:${name}`);
@@ -559,6 +576,7 @@ function parts(
   unread: (at: number) => void,
   f: Forward,
   look: { readonly looks: Looks | undefined; readonly named: Set<string>; readonly edits: Edit[] },
+  motion: Map<string, StyleUsage>,
 ): void {
   const n = el.openingElement.name;
   const component = n.type === "JSXMemberExpression" || (n.type === "JSXIdentifier" && /^[A-Z]/.test(n.name));
@@ -590,6 +608,12 @@ function parts(
             if ((q.type === "SpreadElement" && !forwards(q.argument, f)) || (q.type === "Property" && q.computed))
               unread(q.start);
           styleObject(part, undefined, out);
+          for (const q of part.properties) {
+            const k = q.type === "Property" ? keyOf(q) : undefined;
+            if (q.type !== "Property" || k === undefined || !MOTION_PROPS.includes(k)) continue;
+            const lit = motionLiteral(q.value);
+            if (lit !== undefined) motion.set(JSON.stringify([k, lit]), { props: { [k]: lit } });
+          }
           for (const q of part.properties) {
             if (q.type !== "Property" || keyOf(q) !== "look") continue;
             const name = lookName(q.value);
