@@ -62,7 +62,12 @@ export async function runQueue(ctx: Ctx, signal: AbortSignal, module: string, ta
         Thrown.make({}),
       ).then((r) => {
         running.delete(run);
-        return r;
+        if (!r.ok)
+          switch (r.error.code) {
+            // `supervise` reported it: the lease runs out and the job runs again.
+            case "jobs.thrown":
+              return;
+          }
       });
       running.add(run);
     }

@@ -8,5 +8,7 @@ const error: Expired = Object.freeze({
   data: Object.freeze({}),
 });
 
+const answer: Result<never, Expired> = Object.freeze(err(error));
+
 /** The one `credentials.expired` answer: a matching token at or past the expiry in its digest. */
-export const EXPIRED: Result<never, Expired> = Object.freeze(err(error));
+export const EXPIRED = (): Result<never, Expired> => answer;

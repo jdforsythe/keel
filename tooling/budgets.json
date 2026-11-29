@@ -16,7 +16,7 @@
   },
   "size": {
     "@keel/check": {
-      "max": "139.15kb",
+      "max": "148.95kb",
       "platform": "node"
     },
     "@keel/check/explain": {
@@ -46,7 +46,7 @@
     "@keel/router/contract": "3.35kb",
     "@keel/router/match": "2.75kb",
     "@keel/runtime-dom": "6kb",
-    "@keel/runtime-dom/ops": "11.7kb",
+    "@keel/runtime-dom/ops": "11.75kb",
     "@keel/scaffold": {
       "max": "26.75kb",
       "platform": "node"
@@ -68,7 +68,7 @@
     "@keel/services": "4.65kb",
     "@keel/std-channels": "1.5kb",
     "@keel/std-channels/server": {
-      "max": "3.45kb",
+      "max": "3.5kb",
       "platform": "node"
     },
     "@keel/std-channels/tools": {

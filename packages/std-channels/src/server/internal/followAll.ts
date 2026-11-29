@@ -34,19 +34,34 @@ export async function followAll(
     }),
   );
   const timer = new AbortController();
+  // The bound: `undefined` once it has passed, and when it is stopped first.
   const timeout = attempt(
     () => ctx.clock.after(LISTEN_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
-  ).then(() => "late" as const);
+  ).then((waited): undefined => {
+    if (!waited.ok)
+      switch (waited.error.code) {
+        // Stopped: every follow answered within the bound.
+        case "channels.rejected":
+          return;
+      }
+  });
   // The follow answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
   const heard = supervise(ctx, "channels.follow", () => listening, Rejected.make({}));
   const won = await Promise.race([heard, timeout]);
   timer.abort();
   await timeout;
-  if (won === "late" || (!won.ok && won.error.code === "channels.rejected")) {
+  const refused = (): undefined => {
     late = true;
     stopAll();
     return undefined;
-  }
+  };
+  if (won === undefined) return refused();
+  if (!won.ok)
+    switch (won.error.code) {
+      // A capability threw or rejected, reported once by its supervisor.
+      case "channels.rejected":
+        return refused();
+    }
   return stopAll;
 }

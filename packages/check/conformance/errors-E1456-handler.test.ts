@@ -14,7 +14,7 @@ import { SEED } from "./support.ts";
 
 const ROOT = "node_modules/@acme/menu";
 const LEDGER = `${JSON.stringify({ version: 1, unsafe: 0, hostElements: 0, rungs: {}, mutation: {}, exports: [], clauses: [], a11y: [] })}\n`;
-const DROPPED = "async function given where its promise is dropped";
+const DROPPED = "async function given where its promise is dropped: await the calls, or take a Handler";
 const file = (path: string, source: string): Files[number] => ({ path, source });
 const of = <T extends { code: string }>(ds: readonly T[], code: string): T[] => ds.filter((d) => d.code === code);
 const at = (source: string, needle: string): { line: number; col: number } => {

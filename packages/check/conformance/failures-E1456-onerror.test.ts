@@ -1,12 +1,16 @@
 // Spec: k.failures, clause "`scope(fn, { onError: () => {} })`, `scope(fn, { onError: (_e) => {} })` and `scope(fn, { onError: (e) => { void e } })` are one E1456 each at the function, message `onError does not read the error`; `(e) => report(e)`, `(e) => { throw e }`, `(e) => { last = e }` with `last` read later, and `onError: h` with `h` from a plain npm package's `.d.ts`, are none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text in `modules/m/Page.ts` of an in-memory project.
+// `onError: h` from a plain npm package is checked on a project on disk (check's `root`), where the package's `.d.ts` resolves and `@keel/reactive` and `@keel/compiler` are linked to this repository's packages: an in-memory `node_modules` file does not resolve.
 // ASSUMPTION (spec silent on the position): "at the function" is the line and column of the function's first character, the `(` of an arrow's parameter list.
 // ASSUMPTION (spec silent): `onError: h` is judged by `h`'s declaration where a file E1456 reads declares it, and counted as reading where it comes from a plain npm package (Floating promises, rule 4).
 import { check } from "@keel/check";
 import fc from "fast-check";
-import { describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { type Files, file, manifest, of, at, SEED } from "./failures-support.ts";
+import { onDisk, removeOnDisk } from "./stored-support.ts";
+
+afterAll(removeOnDisk);
 
 const MSG = "onError does not read the error";
 const PATH = "modules/m/Page.ts";
@@ -42,15 +46,28 @@ describe("k.failures Floating promises, rule 4: a scope's `onError` that does no
         e1456(src("(e) => { last = e }", "export const read = () => last\n")),
         "assigned to a binding read later",
       ).toEqual([]);
-      const pkg: Files = [
+      const installed: Files = [
         file(
           "node_modules/plainpkg/package.json",
           '{"name":"plainpkg","version":"1.0.0","types":"index.d.ts","exports":{".":{"types":"./index.d.ts"}}}\n',
         ),
         file("node_modules/plainpkg/index.d.ts", "export declare const h: (e: unknown) => void\n"),
       ];
+      const onDiskE1456 = (source: string) => {
+        const files: Files = [manifest(), file(PATH, source)];
+        const ds = check(files, { root: onDisk(files, installed, ["reactive", "compiler"]) }).diagnostics;
+        expect(
+          ds.filter((d) => d.code === "E1751").map((d) => d.message),
+          "the fixture compiles",
+        ).toEqual([]);
+        return of(ds, "E1456");
+      };
       const byName = `import { scope } from '@keel/reactive'\nimport { h } from 'plainpkg'\ndeclare const fn: () => void\nexport const s = scope(fn, { onError: h })\n`;
-      expect(e1456(byName, pkg), "h from a plain npm package").toEqual([]);
+      expect(onDiskE1456(byName), "h from a plain npm package").toEqual([]);
+      // The same project with an `onError` that does not read: the rule runs on this disk project.
+      expect(onDiskE1456(byName.replace("onError: h", "onError: () => {}")), "a dropping onError there").toHaveLength(
+        1,
+      );
     },
     CHECK_CASE_BOUND,
   );

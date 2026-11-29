@@ -91,8 +91,14 @@ export const EXTRA = { cart, tmpl, mixed, offsite, lremove, ladd, upload, downlo
 /** Pages that share the id `app.events` by design (E1404 otherwise): one project each. */
 export const GROW = { grow, growcut, growout } as const;
 
-const mark = (name: string, body: string, schema = "import type { Infer } from '@keel/schema'"): string =>
-  `${schema}\nimport { hostCode } from '@keel/ui'\nimport type { HostIn } from './HostIn.schema.ts'\nexport const ${name} = hostCode<Infer<typeof HostIn>, never, undefined>({\n  mount(node) {\n    const doc = node.ownerDocument\n${body
+/** A host element code file: `body` is the body of `mount`, whose parameters are `params` (`node`, and `host` for the code that starts work with `host.task`, k.host-work). */
+const mark = (
+  name: string,
+  body: string,
+  schema = "import type { Infer } from '@keel/schema'",
+  params = "node",
+): string =>
+  `${schema}\nimport { hostCode } from '@keel/ui'\nimport type { HostIn } from './HostIn.schema.ts'\nexport const ${name} = hostCode<Infer<typeof HostIn>, never, undefined>({\n  mount(${params}) {\n    const doc = node.ownerDocument\n${body
     .split("\n")
     .map((l) => `    ${l}`)
     .join("\n")}\n    return undefined\n  },\n})\n`;
@@ -164,26 +170,20 @@ go.textContent = 'Go'
 const out = doc.createElement('p')
 out.id = 'a.offsite.out'
 out.textContent = 'idle'
-const reach = async () => {
+const reach = async (): Promise<void> => {
   const win = doc.defaultView
-  if (win === null) return undefined
+  if (win === null) return
   const r = await attempt(
     () => win.fetch(['https:/', 'example.org', 'x'].join('/')),
     (x) => (x instanceof TypeError ? keelError.unreachable.make({}) : undefined),
   )
-  out.textContent = r.ok ? 'reached' : 'failed'
-  return r
+  if (r.ok) out.textContent = 'reached'
+  else if (r.error.code === 'keel.unreachable') out.textContent = 'failed'
 }
-const pending: Promise<unknown>[] = []
-go.addEventListener('click', () => {
-  pending.push(reach())
-})
-const settled = async (): Promise<void> => {
-  await Promise.all(pending)
-}
-go.dataset.settled = typeof settled
+go.addEventListener('click', () => host.task(reach), { signal: host.signal })
 node.parentElement?.append(go, out)`,
     "import { type Infer, attempt, keelError } from '@keel/schema'",
+    "node, _value, host",
   ),
   "modules/a/frameMark.ts": mark(
     "frameMark",

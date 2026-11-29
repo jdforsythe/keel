@@ -371,7 +371,7 @@ export async function splitBuilt(root: string): Promise<string | undefined> {
       .catch(() => "");
     note(after !== "" && after === before, "restarted digest answers another GET /digest");
     note((await stop(again)) === 0, "restarted digest did not exit 0 on SIGTERM");
-    procs.splice(0);
+    procs.length = 0;
 
     // 5. No KEEL_SECRET: exit 1 with one E1560 line naming it.
     const bare = await sh(

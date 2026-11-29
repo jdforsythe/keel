@@ -34,19 +34,25 @@ function sharedListeners(): Map<string, Listener> {
 
 const listeners = sharedListeners();
 /**
- * The end of each URL's last listening connection (`attempt`: it never rejects). The next connection of that URL opens
+ * The end of each URL's last listening connection (`endOf`: it never rejects). The next connection of that URL opens
  * once it has ended, so a URL has one listening connection at a time.
  */
-const ending = new Map<string, Promise<unknown>>();
+const ending = new Map<string, Promise<void>>();
 
-/** `client`'s end, as a `Result`: a driver that fails to end a connection already lost is `errors.unreachable`. */
-const endOf = (client: pg.Client) =>
-  attempt(
+/** `client`'s end: a driver that fails to end a connection already lost (`keel.unreachable`) leaves nothing to end. */
+const endOf = async (client: pg.Client): Promise<void> => {
+  const r = await attempt(
     () => client.end(),
     (x) => (!isAnswer(x, "thrown") ? errors.unreachable : undefined),
   );
+  if (!r.ok)
+    switch (r.error.code) {
+      case "keel.unreachable":
+        return;
+    }
+};
 
-const count = (l: Listener): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
+const count = (l: Pick<Listener, "follows">): number => [...l.follows.values()].reduce((n, set) => n + set.size, 0);
 
 /**
  * The listening connection of `url`, opened outside the pool: `LISTEN keel_changes`, each notification handed to the

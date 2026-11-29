@@ -27,8 +27,17 @@ export const uses = [show, hydrate];
 
 export default function ShoppingList(props: Infer<typeof Props>, ctx: Ctx) {
   const failed = signal(false);
-  const run = (r: Result<unknown, KeelError<string, unknown>>) => {
-    if (!r.ok) failed.set(true);
+  const run = (r: ReturnType<typeof tx>) => {
+    if (r.ok) return;
+    switch (r.error.code) {
+      // A value or a change the store refuses: the note says it failed.
+      case "schema.invalid":
+      case "store.invariant":
+      case "keel.conflict":
+        return failed.set(true);
+      case "store.undeclared":
+        return defect("a shopping transaction is not declared", { cause: r.error });
+    }
   };
   // Every member's page follows the list channel: after each change, its own included, it re-reads the list through
   // its own API call into `shopping.copy`. The server render has no stream; the page's own data shows until the

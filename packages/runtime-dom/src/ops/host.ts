@@ -1,5 +1,6 @@
 import { report as tell } from "@keel/ctx/internal";
-import { computed } from "@keel/reactive";
+import { computed, scope, owner as scopeOwner, task } from "@keel/reactive";
+import type { Scope } from "@keel/reactive";
 import { kernelEffect as effect } from "@keel/reactive/internal";
 import type { HostEntry } from "../internal/HostEntry.ts";
 import { InvalidThrow } from "../internal/InvalidThrow.ts";
@@ -29,6 +30,9 @@ type Running<I> = ReturnType<HostStart<I, unknown>["start"]>;
  * runs with it. Each `emit` is parsed by `events`, reported to the ctx as a `fire` of `type: 'emit'`, then given to
  * `onEvent` as a handler. Disposing the scope cancels a pending frame, calls `dispose` once (its throw reported to
  * the ctx and dropped), then aborts the code's `signal`. Every other throw goes to the Boundary with `data.at` the id.
+ * `out.task(work)` starts a task (k.host-work) in a scope the element's scope owns, from any callback: `work` gets the
+ * code's `signal`, and its rejection or failed `Result` goes to the Boundary with `data.at` the id, or with no Boundary
+ * to the ctx; after `dispose`, and under a root with no ctx (`mount` and `resume` always give one), it calls nothing.
  */
 export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
   if (serverMode.on) return;
@@ -65,6 +69,17 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
   let given: I;
   let frame: number | null = null;
   const signal = new AbortController();
+  // The scope the element renders in: a listener runs with none, so `out.task` re-enters this one.
+  const home = scopeOwner();
+  let works: Scope | undefined;
+  const start = (work: (signal: AbortSignal) => Promise<unknown>): void => {
+    if (gone || home === undefined || ctx === undefined) return;
+    home.run(() => {
+      // One scope for the code's tasks: its `onError` gives a failure to the Boundary as a throw from `mount` goes.
+      works ??= scope(() => undefined, { onError: (error) => report(owner, error, id) });
+    });
+    works?.run(() => task(ctx, () => work(signal.signal)));
+  };
 
   /** Steps `out.frame` asked for while the host's own frame runs: they run in that frame, after `mount` or `update`. */
   let inFrame: (() => void)[] | null = null;
@@ -110,6 +125,7 @@ export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
             const error = emit(e);
             if (error !== null) report(owner, new InvalidThrow(error), id);
           },
+          task: start,
           signal: signal.signal,
           frame: (step) => loop(step),
         });

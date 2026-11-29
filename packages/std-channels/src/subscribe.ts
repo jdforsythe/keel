@@ -57,12 +57,20 @@ export function subscribe<P, M>(
     const w = new AbortController();
     wake = () => w.abort();
     if (life.signal.aborted || back) return;
-    await (ms === undefined
-      ? new Promise<void>((r) => w.signal.addEventListener("abort", () => r()))
-      : attempt(
-          () => ctx.clock.after(ms, w.signal),
-          (x) => (x === w.signal.reason ? Rejected.make({}) : undefined),
-        ));
+    if (ms === undefined) {
+      await new Promise<void>((r) => w.signal.addEventListener("abort", () => r()));
+      return;
+    }
+    const waited = await attempt(
+      () => ctx.clock.after(ms, w.signal),
+      (x) => (x === w.signal.reason ? Rejected.make({}) : undefined),
+    );
+    if (!waited.ok)
+      switch (waited.error.code) {
+        // Woken before the wait ended: the pause is over.
+        case "channels.rejected":
+          return;
+      }
   };
   const run = async (): Promise<void> => {
     let delay = FIRST_MS;
@@ -76,8 +84,18 @@ export function subscribe<P, M>(
       status.set("connecting");
       back = false;
       req = new AbortController();
-      for await (const r of api.events({ query: params, signal: req.signal }, ctx)) {
-        if (life.signal.aborted || !r.ok) break;
+      events: for await (const r of api.events({ query: params, signal: req.signal }, ctx)) {
+        if (life.signal.aborted) break;
+        if (!r.ok)
+          switch (r.error.code) {
+            // The stream failed: whatever the failure, it reopens after the pause below.
+            case "api.timeout":
+            case "api.network":
+            case "api.status":
+            case "api.decode":
+            case "api.input":
+              break events;
+          }
         const e = r.value;
         if (e.kind === "reset") {
           delay = FIRST_MS;

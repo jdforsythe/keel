@@ -1,6 +1,7 @@
-/** What host element code is given at `mount` to report back (k.host-code): `emit(e)`, and `signal`, aborted after `dispose`. */
+/** What host element code is given at `mount` to report back (k.host-code): `emit(e)`, `task(work)` (k.host-work), `signal`, aborted after `dispose`, and `frame(step)`. */
 type Out<E> = {
   readonly emit: (e: E) => void;
+  readonly task: (work: (signal: AbortSignal) => Promise<unknown>) => void;
   readonly signal: AbortSignal;
   readonly frame: (step: (dt: number) => unknown) => void;
 };

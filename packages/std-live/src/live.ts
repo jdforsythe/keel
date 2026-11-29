@@ -67,7 +67,13 @@ export function live<C extends Ctx, T, P, Q, M, E extends KeelError<string, unkn
       () => ctx.clock.after(BOUND_MS, b.signal),
       (x) => (x === b.signal.reason ? Rejected.make({}) : undefined),
     ).then((w) => {
-      if (w.ok) s.abort();
+      if (!w.ok)
+        switch (w.error.code) {
+          // Stopped: the read settled within the bound.
+          case "live.rejected":
+            return;
+        }
+      s.abort();
     });
     // The read's `Result` rides in an object so `supervise` hands it back whole, not as its own. A throw of any value,
     // a defect among them, is reported once and is a failed read (k.supervise `live.read`).

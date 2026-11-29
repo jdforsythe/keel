@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { inbox } from "../src/server/internal/inbox.ts";
 
 test("after many waits on one signal, no abort listener is left on it", async () => {
-  const box = inbox<null>();
+  const box = inbox<{ kind: string }>();
   const ac = new AbortController();
   let held = 0;
   const add = ac.signal.addEventListener.bind(ac.signal);

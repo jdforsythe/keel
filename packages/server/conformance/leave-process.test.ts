@@ -130,7 +130,7 @@ describe("k.process Process: server.mjs handles an unhandled rejection with one 
   );
 
   test(
-    "`drop(save())` in a loader, with `save` rejecting and `function drop(_x: unknown): void {}` (which `keel build` passes: a promise given to other code is a sink), is still reported at run time: one E1577 json diag whose message starts `uncaught rejection in work of route app.laundered: `, no thrown text, and the process keeps serving",
+    "`const jobs = [1].map((n) => ({ n, done: save() }))` in a loader, with `save` rejecting (which `keel build` passes: k.given Not held, a promise in a property of an object in a collection, whose rejection still reaches Run time), is reported at run time: one E1577 json diag whose message starts `uncaught rejection in work of route app.laundered: `, no thrown text, and the process keeps serving",
     async () => {
       const server = await up();
       expect(await GET(server, "/laundered")).toBe(200);

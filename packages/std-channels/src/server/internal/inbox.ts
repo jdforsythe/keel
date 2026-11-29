@@ -1,24 +1,22 @@
-import type { ChannelEvent } from "../../ChannelEvent.ts";
-
-/** The events a stream holds before its reader takes them; past this the stream ends and its client re-reads. */
+/** The deliveries a stream holds before its reader takes them (std.channels-limits Waiting deliveries); past this the stream ends and its client re-reads. */
 const MAX_PENDING = 256;
 
 /**
- * A stream's pending events. `next` resolves the oldest, or undefined once `signal` aborts or the inbox overflowed
- * (`MAX_PENDING` unread events: a reader that stopped reading ends instead of holding memory). A wait leaves no
- * listener on `signal` once it ends.
+ * A stream's pending items, the deliveries its reader has not run yet. `next` resolves the oldest, or undefined once
+ * `signal` aborts or the inbox overflowed (a push with `MAX_PENDING` items waiting: a reader that stopped reading ends
+ * instead of holding memory). A wait leaves no listener on `signal` once it ends.
  */
-export function inbox<M>() {
-  const items: ChannelEvent<M>[] = [];
+export function inbox<T>() {
+  const items: T[] = [];
   let wake = (): void => undefined;
   let over = false;
   return {
-    push(event: ChannelEvent<M>): void {
+    push(item: T): void {
       if (items.length >= MAX_PENDING) over = true;
-      else items.push(event);
+      else items.push(item);
       wake();
     },
-    async next(signal: AbortSignal): Promise<ChannelEvent<M> | undefined> {
+    async next(signal: AbortSignal): Promise<T | undefined> {
       while (items.length === 0 && !over && !signal.aborted)
         await new Promise<void>((r) => {
           const done = (): void => {

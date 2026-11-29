@@ -23,10 +23,15 @@ export function admit(
       return c.store.get("entries").find((x) => x.key === key)?.state === "failed"
         ? fault(c, "offline.owner")
         : undefined;
-    const error = fault(c, "offline.storage");
-    apply(c.settle, { key, state: "failed", error });
-    await rewrite(ctx, c);
-    return error;
+    switch (stored.error.code) {
+      // The write failed or timed out, reported by `persist`: the entry is `failed` with `offline.storage`.
+      case "offline.failed": {
+        const error = fault(c, "offline.storage");
+        apply(c.settle, { key, state: "failed", error });
+        await rewrite(ctx, c);
+        return error;
+      }
+    }
   });
   c.writes.set(key, written);
   return written;

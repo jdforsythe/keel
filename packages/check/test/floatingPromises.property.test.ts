@@ -1,13 +1,15 @@
 // k.errors Floating promises (E1456) over generated statement forms. Seed 1337.
 // A statement is built from a leaf (a promise, or a value that is none) wrapped in the forms the rule sees through
 // (parentheses, `void`, a comma operand, a branch of `?:`, `&&`, `||`, `??`); it is one E1456 per floating leaf, none
-// when every leaf is awaited, stored, chained by `.then(f, g)` or `.catch(g)`, or no promise. In an `async` body the
+// when every leaf is awaited, stored where it is read, given where its type keeps it, chained by `.then(f, g)` or
+// `.catch(g)`, or no promise. In an `async` body the
 // fix applies and leaves no E1456.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyFix } from "../conformance/E1258-support.ts";
 import { check } from "../src/index.ts";
 
+// The fixture's `settle` reads `kept`: a stored promise is a place whose outcome something reads (k.stored).
 const SEED = 1337;
 const PATH = "modules/m/a.ts";
 const HEAD = `declare const save: () => Promise<void>
@@ -15,7 +17,11 @@ declare const like: () => PromiseLike<number>
 declare const n: () => number
 declare const g: (v: unknown) => void
 declare const h: (e: unknown) => void
-let kept: unknown
+declare const keep: (p: Promise<void>) => void
+let kept: Promise<void> | undefined
+export const settle = async (): Promise<void> => {
+  await kept
+}
 `;
 
 /** A leaf: its text, and whether it floats as a statement. */
@@ -29,7 +35,7 @@ const floating: fc.Arbitrary<Leaf> = fc.constantFrom(
 );
 const clean: fc.Arbitrary<Leaf> = fc.constantFrom(
   { text: "n()", floats: false },
-  { text: "g(save())", floats: false },
+  { text: "keep(save())", floats: false },
   { text: "(kept = save())", floats: false },
   { text: "save().then(g, h)", floats: false },
   { text: "save().catch(h)", floats: false },
@@ -115,7 +121,10 @@ describe("E1456 over generated statement forms", () => {
         const src = `${HEAD}declare const run: (${param}) => void\nexport function k() {\n  run(${fn})\n}\n`;
         const ds = e1456(src);
         expect(ds).toHaveLength(r.drops ? 1 : 0);
-        for (const d of ds) expect(d.message).toBe("async function given where its promise is dropped");
+        for (const d of ds)
+          expect(d.message).toBe(
+            "async function given where its promise is dropped: await the calls, or take a Handler",
+          );
       }),
       { seed: SEED, numRuns: 30 },
     );

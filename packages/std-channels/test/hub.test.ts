@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import type { Sink } from "../src/server/internal/Sink.ts";
 import { hubOf } from "../src/server/internal/hubOf.ts";
 import { join } from "../src/server/internal/join.ts";
+import { remoteSaves } from "../src/server/internal/remoteSaves.ts";
 import { reread } from "../src/server/internal/reread.ts";
 
 const sink = (caller: string, seen: unknown[]): Sink => ({
@@ -14,6 +15,7 @@ const sink = (caller: string, seen: unknown[]): Sink => ({
   caller,
   module: "m",
   post: () => undefined,
+  committed: () => undefined,
   saved: (store, head, read) => seen.push({ store, head, read }),
 });
 
@@ -54,6 +56,7 @@ test("a shared read reads ctx.storage once per key per save", async () => {
     caller: "",
     module: "m",
     post: () => undefined,
+    committed: () => undefined,
     saved: (_s, _h, read) => reads.push(read("keel.store.m.s"), read("keel.store.m.s")),
   });
   report(ctx, { kind: "save", store: "m.s", head: 1, from: 0 });
@@ -80,4 +83,31 @@ test("reread restores each store from its stored snapshot, and is false for one 
   expect(await reread([other], read)).toBe(false);
   await ctx.storage.set("keel.store.m.other", JSON.stringify({ state: { n: "x" } }));
   expect(await reread([other], read)).toBe(false);
+});
+
+test("a committed report hands each store key to every open sink, in the report's order, with one shared read", async () => {
+  const ctx = createCtx({ mode: "sim", seed: 1337 });
+  await ctx.storage.set("keel.store.m.a", "1");
+  const hub = hubOf(ctx);
+  const seen: string[] = [];
+  const reads: Promise<string | null | undefined>[] = [];
+  const taking = (name: string): Sink => ({
+    key: "k",
+    caller: name,
+    module: "m",
+    post: () => undefined,
+    saved: () => undefined,
+    committed: (store, key, read) => {
+      seen.push(`${name} ${store}`);
+      if (store === "m.a") reads.push(read(key));
+    },
+  });
+  const leaveA = join(ctx, hub, taking("x"));
+  const leaveB = join(ctx, hub, taking("y"));
+  remoteSaves(ctx, hub, ["keel.store.m.a", "other.key", "keel.store.m.b"]);
+  expect(seen).toEqual(["x m.a", "y m.a", "x m.b", "y m.b"]);
+  expect(reads[0]).toBe(reads[1]);
+  expect(await reads[0]).toBe("1");
+  leaveA();
+  leaveB();
 });

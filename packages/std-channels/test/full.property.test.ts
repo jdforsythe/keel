@@ -12,6 +12,7 @@ const sink = (caller: string, module = "m"): Sink => ({
   caller,
   module,
   post: () => undefined,
+  committed: () => undefined,
   saved: () => undefined,
 });
 const of = (sinks: Iterable<Sink>, module: string): Sink[] => [...sinks].filter((s) => s.module === module);

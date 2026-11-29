@@ -1,26 +1,7 @@
 import ts from "typescript";
+import { isResultType as isResult } from "./isResultType.ts";
 import { readsAt } from "./readsAt.ts";
 import { referencedSymbol } from "./referencedSymbol.ts";
-
-/** A keel `Result` by shape: a union whose every member has `ok`, one `value` and one `error`. */
-function isResult(t: ts.Type, checker: ts.TypeChecker): boolean {
-  if (!t.isUnion()) return false;
-  const hasOk = t.types.every((m) => checker.getPropertyOfType(m, "ok") !== undefined);
-  const hasValue = t.types.some((m) => checker.getPropertyOfType(m, "value") !== undefined);
-  const hasError = t.types.some((m) => checker.getPropertyOfType(m, "error") !== undefined);
-  return hasOk && hasValue && hasError;
-}
-
-/** Whether the declaration's statement exports it (`export const r = …`): its readers are elsewhere. */
-function exported(d: ts.VariableDeclaration): boolean {
-  const list = d.parent;
-  const stmt = ts.isVariableDeclarationList(list) ? list.parent : undefined;
-  return (
-    stmt !== undefined &&
-    ts.isVariableStatement(stmt) &&
-    (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Export) !== 0
-  );
-}
 
 /** The references of `name`'s binding in `sf`, its declaration aside. */
 function refsOf(name: ts.Identifier, sf: ts.SourceFile, checker: ts.TypeChecker): ts.Identifier[] {
@@ -35,39 +16,19 @@ function refsOf(name: ts.Identifier, sf: ts.SourceFile, checker: ts.TypeChecker)
   return out;
 }
 
-/** The property a reference is the object of (`r.ok` → `ok`), if any. */
-function member(ref: ts.Node): string | undefined {
-  const p = ref.parent;
-  return ts.isPropertyAccessExpression(p) && p.expression === ref ? p.name.text : undefined;
-}
-
 /**
- * Whether a reference to a bound `Result` reads its failure (k.failures Taking a failure): `r.error` read (Reading),
- * or `r` itself returned, given to a call or written where something reads it; `r.ok` and `r.value` read none.
+ * E1453 (k.failures Taking a failure): offsets of each `Result` no name holds whose failure nothing reads. An object
+ * pattern that binds no `error` (and no rest) is reported at the pattern; a `Result` read through `.ok` or `.value`
+ * (`(await load()).ok`) at the expression. A name that holds a `Result` is a place, k.stored's (`storedCarriers`): the
+ * expressions in `uses`, the uses of a place, are not judged here.
  */
-function readsFailure(ref: ts.Identifier, sf: ts.SourceFile, checker: ts.TypeChecker): boolean {
-  const m = member(ref);
-  if (m === "ok" || m === "value") return false;
-  if (m === "error") return readsAt(ref.parent, sf, checker);
-  return readsAt(ref, sf, checker);
-}
-
-/**
- * E1453 (k.failures Taking a failure): offsets of each `Result` whose failure nothing reads, flow-insensitive. A
- * binding (`const r = …`, not exported) that is read, but only through `r.ok` or `r.value`, is reported at its name;
- * an object pattern that binds no `error` (and no rest) at the pattern; a `Result` that is no binding, read through
- * `.ok` or `.value` (`(await load()).ok`), at the expression. A binding nothing reads is the unread-binding E1453
- * (`floatingPromises`), not reported here. A parameter is not judged: its `Result` was given to other code (k.failures
- * Sinks).
- */
-export function failuresNotRead(sf: ts.SourceFile, checker: ts.TypeChecker): number[] {
+export function failuresNotRead(sf: ts.SourceFile, checker: ts.TypeChecker, uses: ReadonlySet<ts.Node>): number[] {
   const out: number[] = [];
   const visit = (n: ts.Node): void => {
-    if (ts.isVariableDeclaration(n) && n.initializer !== undefined && !exported(n)) {
-      if (ts.isIdentifier(n.name) && isResult(checker.getTypeAtLocation(n.name), checker)) {
-        const refs = refsOf(n.name, sf, checker);
-        if (refs.length > 0 && !refs.some((r) => readsFailure(r, sf, checker))) out.push(n.name.getStart(sf));
-      } else if (ts.isObjectBindingPattern(n.name) && isResult(checker.getTypeAtLocation(n.initializer), checker)) {
+    if (ts.isVariableDeclaration(n) && n.initializer !== undefined && ts.isObjectBindingPattern(n.name)) {
+      let init: ts.Expression = n.initializer;
+      while (ts.isParenthesizedExpression(init)) init = init.expression;
+      if (!uses.has(init) && isResult(checker.getTypeAtLocation(n.initializer), checker)) {
         const named = n.name.elements.filter(
           (el) => el.dotDotDotToken !== undefined || (el.propertyName ?? el.name).getText(sf) === "error",
         );
@@ -80,7 +41,12 @@ export function failuresNotRead(sf: ts.SourceFile, checker: ts.TypeChecker): num
     if (ts.isPropertyAccessExpression(n) && (n.name.text === "ok" || n.name.text === "value")) {
       let e: ts.Expression = n.expression;
       while (ts.isParenthesizedExpression(e)) e = e.expression;
-      if (!ts.isIdentifier(e) && !ts.isPropertyAccessExpression(e) && isResult(checker.getTypeAtLocation(e), checker))
+      if (
+        !ts.isIdentifier(e) &&
+        !ts.isPropertyAccessExpression(e) &&
+        !uses.has(e) &&
+        isResult(checker.getTypeAtLocation(e), checker)
+      )
         out.push(n.expression.getStart(sf));
     }
     ts.forEachChild(n, visit);

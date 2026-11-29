@@ -4,7 +4,7 @@
 import { createCtx, observe } from "@keel/ctx";
 import type { CtxEvent } from "@keel/ctx";
 import type { Signal } from "@keel/reactive";
-import { s } from "@keel/schema";
+import { err, s } from "@keel/schema";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Boundary, If, mount } from "../src/index.ts";
@@ -274,5 +274,118 @@ describe("host op", () => {
     log.emits[0]?.({ at: 1 });
     await flush();
     expect(fell).toMatchObject([{ code: "keel.unexpected", data: { at: "h.c" } }]);
+  });
+});
+
+/** A code whose `mount` hands its `out` to the test. */
+const tasked = () => {
+  const outs: Parameters<HostStart<P, { at: number }>["start"]>[2][] = [];
+  const code: HostStart<P, { at: number }> = {
+    start(_node, _value, out) {
+      outs.push(out);
+      return { update: () => undefined, dispose: () => undefined };
+    },
+  };
+  return { outs, code };
+};
+
+describe("host op: out.task (k.host-work)", () => {
+  it("runs `work` in a microtask after the call, once, with the code's `signal`", async () => {
+    const step = frames();
+    const { outs, code } = tasked();
+    mount(() => chart(code, { points: [] }), root(), opts());
+    await flush();
+    step();
+    const seen: AbortSignal[] = [];
+    outs[0]?.task(async (signal) => {
+      seen.push(signal);
+    });
+    expect(seen).toEqual([]);
+    await flush();
+    expect(seen).toEqual([outs[0]?.signal]);
+  });
+
+  it("a rejection reaches the Boundary as `keel.unexpected` with `data.at` the host's id, and a failed `Result` with its code as the message", async () => {
+    const step = frames();
+    const fell: unknown[] = [];
+    const { outs, code } = tasked();
+    mount(
+      () =>
+        Boundary({
+          children: () => chart(code, { points: [] }),
+          fallback: (e) => {
+            fell.push(e);
+            return document.createElement("p");
+          },
+        }),
+      root(),
+      opts(),
+    );
+    await flush();
+    step();
+    outs[0]?.task(async () => err({ code: "orders.locked", message: "m", data: null }));
+    await flush();
+    expect(fell).toMatchObject([{ code: "keel.unexpected", message: "orders.locked", data: { at: "h.c" } }]);
+  });
+
+  it("under the root's Boundary alone a rejection is one ctx `error` event with `data.at` the host's id", async () => {
+    const step = frames();
+    const o = opts();
+    const events: CtxEvent[] = [];
+    observe(o.ctx, ["error"], (e) => events.push(e));
+    const { outs, code } = tasked();
+    mount(() => chart(code, { points: [] }), root(), o);
+    await flush();
+    step();
+    outs[0]?.task(async () => {
+      throw new Error("x");
+    });
+    await flush();
+    expect(events).toMatchObject([{ kind: "error", error: { code: "keel.unexpected", data: { at: "h.c" } } }]);
+  });
+
+  it("property: after `dispose`, any number of `out.task` calls run no work and report nothing", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 5 }), async (n) => {
+        const step = frames();
+        const o = opts();
+        const events: CtxEvent[] = [];
+        observe(o.ctx, ["error"], (e) => events.push(e));
+        const { outs, code } = tasked();
+        const off = mount(() => chart(code, { points: [] }), root(), o);
+        await flush();
+        step();
+        off();
+        let ran = 0;
+        for (let i = 0; i < n; i++)
+          outs[0]?.task(async () => {
+            ran += 1;
+            throw new Error("late");
+          });
+        await flush();
+        expect(ran).toBe(0);
+        expect(events).toEqual([]);
+        expect(outs[0]?.signal.aborted).toBe(true);
+      }),
+      { seed: SEED, numRuns: 10 },
+    );
+  });
+
+  it("work that rejects with the signal's reason after the element is removed reports nothing", async () => {
+    const step = frames();
+    const o = opts();
+    const events: CtxEvent[] = [];
+    observe(o.ctx, ["error"], (e) => events.push(e));
+    const { outs, code } = tasked();
+    const off = mount(() => chart(code, { points: [] }), root(), o);
+    await flush();
+    step();
+    outs[0]?.task(
+      (signal) => new Promise((_done, fail) => signal.addEventListener("abort", () => fail(signal.reason))),
+    );
+    await flush();
+    off();
+    await flush();
+    expect(events).toEqual([]);
   });
 });
