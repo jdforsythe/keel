@@ -1,0 +1,17 @@
+{
+  "skill": "keel-package-dev",
+  "runner": "claude",
+  "model": "default",
+  "passed": true,
+  "tokenEstimate": 411,
+  "maxTokens": 600,
+  "frontmatterOk": true,
+  "missing": [],
+  "tokens": {
+    "input": 40403,
+    "output": 631
+  },
+  "costUsd": 0.16096,
+  "durationMs": 12996,
+  "startedAt": "2026-11-29T04:46:12.313Z"
+}
