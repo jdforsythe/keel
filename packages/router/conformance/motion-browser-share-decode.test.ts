@@ -1,6 +1,6 @@
 // @vitest-environment node
 // k.head, Page transitions: "when such a new-page element is an `img`, the transition's update resolves once its `decode()` settles or 100 ms have passed, whichever is first, so it starts on a decoded image"
-// Seed: 1337 (no property: one shared image, two decode outcomes). Method: runtime-dom/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
+// Seed: 1337 (no property: one shared image, two decode outcomes). Method: ui/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
 // A push from `/` (`Image id="m.hero" share="hero"`) to `/b` (`Image id="m.b.hero" share="hero"`). The probe wraps `HTMLImageElement.prototype.decode`
 // (recording the element and the page time of each call) and the update `startViewTransition` is given (the page time it resolves).
 // `window.__kDecode = 'never'` makes decode never settle: the update resolves no earlier than 100 ms after the call (2 ms below for the page
@@ -9,14 +9,7 @@
 import { fixedTime } from "@keel/tooling/test-time";
 import type { Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BOUND,
-  type Probe,
-  type Run,
-  buildMotion,
-  probe,
-  withPage,
-} from "../../runtime-dom/conformance/motion-browser-app.ts";
+import { BOUND, type Probe, type Run, buildMotion, probe, withPage } from "../../ui/conformance/motion-browser-app.ts";
 import { cleanup, reasons } from "../../testing/conformance/e2e-support.ts";
 
 let built: { dir: string; run: Run } | undefined;

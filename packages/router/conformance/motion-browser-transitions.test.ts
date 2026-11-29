@@ -1,26 +1,18 @@
 // @vitest-environment node
-// Spec: k.head, clause "In Chromium, with `view.page` and `view.share`, a push from a page whose `Image share=\"recipe.7\"` is in the viewport to one holding `Image share=\"recipe.7\"` calls `startViewTransition` once, the two images share one `view-transition-name` during it and neither has a `style` attribute; with `transition: false`, or under emulated reduced motion, it is not called."
+// Spec: k.head, clause "In Chromium, with `view.page` and `view.share`, a push from a page whose `Image share=\"recipe.7\"` is in the viewport to one holding `Image share=\"recipe.7\"` calls `startViewTransition` once, the two images share one `view-transition-name` during it and neither has a `style` attribute; with `pageTransition: false`, or under emulated reduced motion, it is not called."
 // k.head, Page transitions: "(`back`'s under `:root:active-view-transition-type(back)`, on a move to an earlier entry, typed `back`; where `ViewTransition.prototype` has no `types` the router passes `startViewTransition` the update alone, so no type is active and `page`'s own play)"
-// Seed: 1337 (no property: two routes, three moves). Method: runtime-dom/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
+// Seed: 1337 (no property: two routes, three moves). Method: ui/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
 // The fixture's tokens hold `view.page` (with `out`, `in` and `back`) and `view.share`; `/` holds `Image id="m.hero" share="hero"` and the link `m.to.b`,
 // `/b` holds `Image id="m.b.hero" share="hero"`. The clause's `recipe.7` is the fixture's `hero`: the value's form is the only thing it names.
 // A call is read through the probe's wrapper of `Document.prototype.startViewTransition`: its argument's form (the update alone, or an object
 // and its `types`), and each shared element's computed `view-transition-name` and `style` attribute when the update starts (the old page) and
 // once it has resolved (the new page). "Carry the type for back and none otherwise": a push and a forward move pass no `back` type.
 // The callback form: an init script deletes `ViewTransition.prototype.types` before any script of the app runs, as on a platform without types.
-// Not asserted: the `transition: false` half (the fixture's link takes no such option; the spec names where `transition` is given, a navigation,
-// but not the form a `Link` takes it in).
+// The `pageTransition: false` half is a click on the fixture's `m.to.b.cut`, a `Link` to `/b` with `pageTransition={false}` (k.router Links).
 import { fixedTime } from "@keel/tooling/test-time";
 import type { Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BOUND,
-  type Probe,
-  type Run,
-  buildMotion,
-  probe,
-  withPage,
-} from "../../runtime-dom/conformance/motion-browser-app.ts";
+import { BOUND, type Probe, type Run, buildMotion, probe, withPage } from "../../ui/conformance/motion-browser-app.ts";
 import { cleanup, reasons } from "../../testing/conformance/e2e-support.ts";
 
 let built: { dir: string; run: Run } | undefined;
@@ -105,6 +97,18 @@ describe("k.head Page transitions in Chromium", () => {
         await page.evaluate(() => history.back());
         const got = await landed(page, "m.home", 2);
         expect(got.calls.map((c) => c.form)).toEqual(["fn", "fn"]);
+      });
+    },
+    fixedTime(60_000),
+  );
+
+  it(
+    "with `pageTransition: false` `startViewTransition` is not called, and the push commits",
+    async () => {
+      await withPage(dirOf(), "/", {}, async (page) => {
+        await click(page, "m.to.b.cut");
+        const got = await landed(page, "m.b", 0);
+        expect(got.calls).toEqual([]);
       });
     },
     fixedTime(60_000),

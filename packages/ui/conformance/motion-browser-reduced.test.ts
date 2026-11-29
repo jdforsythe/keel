@@ -1,7 +1,7 @@
 // @vitest-environment node
 // k.motion, Choice: "`reduced()`, true when `motion()` is `reduce` or the platform prefers reduced motion (`prefers-reduced-motion: reduce`, followed as it changes)."
 // k.motion, CSS: "Reduced motion is `@media (prefers-reduced-motion: reduce)` and `:root[data-k-motion=\"reduce\"]` (Choice)"; k.runtime Exit: "one with no animation running (reduced motion with no reduced form, ...) is removed in that commit"; k.head Page transitions: "It is a cut ... under reduced motion".
-// Seed: 1337 (no property: the preference's three states in one session). Method: runtime-dom/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
+// Seed: 1337 (no property: the preference's three states in one session). Method: motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
 // The fixture's exits use `fade` (no `reduced`) at `slow`, a single value (0ms under reduced motion), so under reduced motion no exit animation runs.
 // "No transition runs" is read as no `startViewTransition` call (the probe's wrapper); "the exit closes in the commit" as: after the click and 50
 // microtasks (no frame), the note is out of the document and the dialog is closed, not displayed and without `data-k-exiting`. "Takes effect":
@@ -9,14 +9,7 @@
 import { fixedTime } from "@keel/tooling/test-time";
 import type { Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BOUND,
-  type K,
-  type Run,
-  buildMotion,
-  probe,
-  withPage,
-} from "../../runtime-dom/conformance/motion-browser-app.ts";
+import { BOUND, type K, type Run, buildMotion, probe, withPage } from "./motion-browser-app.ts";
 import { cleanup, reasons } from "../../testing/conformance/e2e-support.ts";
 
 let built: { dir: string; run: Run } | undefined;

@@ -1,14 +1,14 @@
 // @vitest-environment node
-// k.motion, Choice: "the head script (k.schemes First paint) sets it from the cookie, shipping also where a `set` call's argument is not an object literal leaving `motion` out, or the tokens hold `keyframes`, `view` or a motion pair."
+// k.motion, Choice: "the head script (k.schemes First paint) sets it from the cookie; it ships whenever the tokens hold any `motion`, `keyframes` or `view` token, a single `motion` value too (`0ms` under `reduce`), whatever the code calls."
 // k.schemes, First paint: "a classic script of at most 300 bytes that sets the attributes from the cookies before the body is parsed"
-// Seed: 1337 (no property: the cookie's two states). Method: runtime-dom/conformance/motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
-// The fixture is a `client` deployable whose tokens hold `keyframes` and `view`, so its `index.html` ships the head script.
+// Seed: 1337 (no property: the cookie's two states). Method: motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
+// The fixture is a `client` deployable whose tokens hold `motion`, `keyframes` and `view` tokens, so its `index.html` ships the head script.
 // "Before the body is parsed" is read through the probe: a mutation observer made before any document script runs reads `<html>`'s
 // `data-k-motion` in the first callback that sees `<body>` inserted; no deferred or module script (the app's entry) has run by then,
 // so only a head script can have set it; the case also reads that no `main` was rendered by then.
 import { fixedTime } from "@keel/tooling/test-time";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Run, buildMotion, probe, withPage } from "../../runtime-dom/conformance/motion-browser-app.ts";
+import { type Run, buildMotion, probe, withPage } from "./motion-browser-app.ts";
 import { cleanup, reasons } from "../../testing/conformance/e2e-support.ts";
 
 let built: { dir: string; run: Run } | undefined;

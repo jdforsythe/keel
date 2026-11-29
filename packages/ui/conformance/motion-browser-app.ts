@@ -1,5 +1,5 @@
 // The motion browser fixture (not a test file), shared by the Chromium cases of k.runtime Motion, k.head Page transitions and
-// k.motion Choice. Seed 1337. A project of one `client` deployable `web` over module `m` (e2e-support.ts's `project`, `@keel/*`
+// k.motion Choice. It lives in ui's conformance because the app it builds is written with `@keel/ui`. Seed 1337. A project of one `client` deployable `web` over module `m` (e2e-support.ts's `project`, `@keel/*`
 // linked), built once per file by the real `keel build`, its `dist/web/` hosted per case on `127.0.0.1` and opened in Chromium.
 // Why not `@keel/testing/e2e`'s page verbs: they take Keel ids and read roles, names, text and a few computed styles; they emulate
 // no media and read no attribute, animation or platform call, and a project's e2e file may not query the DOM (E1701, which `keel
@@ -7,8 +7,9 @@
 // `playwright-core` (the package `keel test --e2e` drives, a root devDependency): its context emulates `prefers-reduced-motion`,
 // an init script (PROBE) records the platform calls, and `evaluate` reads attributes and animations.
 // Each case has its own bound (its `it` timeout) and its own host and browser, both closed in a `finally` when the case ends.
-// Times are read in the page from `performance.now()` (the page's clock) and asserted against the bound the clause states, with
-// the tolerance named where each case asserts it; no case sleeps: every wait is a `waitForFunction` or a frame loop with a limit.
+// Times are read in the page by the probe's `now()` (the page's own clock, `performance.now()`), returned from `evaluate`, and
+// asserted against the bound the clause states, with the tolerance named where each case asserts it; the test process reads no
+// clock. No case sleeps: every wait is a `waitForFunction` or a frame loop with a limit.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
@@ -37,29 +38,41 @@ export const tokens = defineTokens({
 `;
 
 const CONTRACT = `import { contract } from '@keel/router/contract'
-export const m = contract('m', { 'm.home': { path: '/' }, 'm.b': { path: '/b' } })
+export const m = contract('m', { 'm.home': { path: '/' }, 'm.b': { path: '/b' }, 'm.c': { path: '/c' } })
 `;
 
 const ROUTES = `import { manifest } from '@keel/router'
 import Home from './Home.tsx'
 import B from './B.tsx'
+import { deny } from './deny.guard.ts'
 import { m } from './m.contract.ts'
 export const routes = manifest(m, {
   'm.home': { component: Home, title: () => 'Home' },
   'm.b': { component: B, title: () => 'B' },
+  'm.c': { component: B, title: () => 'C', guard: deny },
 })
+`;
+
+/** `deny`: a guard that always denies, redirecting to `m.b`; `m.c` is under it. */
+const DENY = `import { guard } from '@keel/router'
+import { err, keelError } from '@keel/schema'
+export const deny = guard({ redirect: 'm.b' }, async () => err(keelError.denied.make({}, 'No')))
 `;
 
 /**
  * Home: `m.toggle` removes and restores `m.note` (an `If` branch with `exit` fade, 1000 ms, its text `m.note.t` the signal `label`,
- * which `m.relabel` sets to `Changed`); `m.open` opens the dialog `m.dlg`
+ * which `m.relabel` sets to `Changed`, and an `Input` `m.n` named `n`); `m.rows` holds a `For` over the signal `rows`
+ * (`a`, `b`, `c`), each row a `Box` with that `exit` and its item as text, and `m.rows.ac`, `m.rows.acd` and `m.rows.cad` set
+ * `rows` to `a c`, `a c d` and `c a d`; the items are `{ id }` keyed `id`, as E1001 refuses a `For` with no `key` field; `m.open` opens the dialog `m.dlg`
  * (`enter` appear and `exit` fade, 1000 ms), whose `m.dlg.close` closes it; `m.hero` is an `Image share="hero"`; `m.to.b` a
- * link to `/b`.
+ * link to `/b` and `m.to.b.cut` one with `pageTransition={false}`; `m.go.c` calls `navigate` to `/c` (whose guard redirects to
+ * `/b`) with `pageTransition: false`, and `m.go.c.plain` with no `pageTransition`.
  */
-const HOME = `import { If } from '@keel/runtime-dom'
+const HOME = `import { For, If } from '@keel/runtime-dom'
 import { signal } from '@keel/reactive'
+import { navigate } from '@keel/router'
 import { type Infer, s } from '@keel/schema'
-import { Box, Button, Heading, Image, Link, Text } from '@keel/ui'
+import { Box, Button, Heading, Image, Input, Link, Text } from '@keel/ui'
 import { Part } from '@keel/ui/aria'
 import { m } from './m.contract.ts'
 export const Props = s.object({})
@@ -67,6 +80,7 @@ export default function Home(_props: Infer<typeof Props>) {
   const when = signal(true)
   const open = signal(false)
   const label = signal('Note')
+  const rows = signal([{ id: 'a' }, { id: 'b' }, { id: 'c' }])
   return (
     <Box as="main" id="m.home" direction="column">
       <Heading id="m.home.title" level={1}>Home</Heading>
@@ -75,10 +89,19 @@ export default function Home(_props: Infer<typeof Props>) {
         {() => (
           <Box id="m.note" exit={{ name: 'fade', duration: 'slow', ease: 'out' }}>
             <Text id="m.note.t">{label.get()}</Text>
+            <Input id="m.n" name="n" label="N" />
           </Box>
         )}
       </If>
       <Button id="m.relabel" onClick={() => label.set('Changed')}>Relabel</Button>
+      <Box id="m.rows" direction="column">
+        <For each={rows.get()} key="id">
+          {(r) => <Box exit={{ name: 'fade', duration: 'slow', ease: 'out' }}>{r.id}</Box>}
+        </For>
+      </Box>
+      <Button id="m.rows.ac" onClick={() => rows.set([{ id: 'a' }, { id: 'c' }])}>AC</Button>
+      <Button id="m.rows.acd" onClick={() => rows.set([{ id: 'a' }, { id: 'c' }, { id: 'd' }])}>ACD</Button>
+      <Button id="m.rows.cad" onClick={() => rows.set([{ id: 'c' }, { id: 'a' }, { id: 'd' }])}>CAD</Button>
       <Button id="m.open" onClick={() => open.set(true)}>Open</Button>
       <Part
         id="m.dlg"
@@ -97,6 +120,9 @@ export default function Home(_props: Infer<typeof Props>) {
       />
       <Image id="m.hero" src="/keel-mark.svg" alt="Hero" share="hero" />
       <Link id="m.to.b" to={m.href('m.b')}>To B</Link>
+      <Link id="m.to.b.cut" to={m.href('m.b')} pageTransition={false}>To B, cut</Link>
+      <Button id="m.go.c" onClick={() => navigate(m.href('m.c'), { pageTransition: false })}>To C, cut</Button>
+      <Button id="m.go.c.plain" onClick={() => navigate(m.href('m.c'))}>To C</Button>
     </Box>
   )
 }
@@ -130,17 +156,20 @@ const MARK =
  * `data-k-motion` when the parser has inserted `<body>`, read in the first mutation callback that sees it, before any deferred
  * or module script runs) and `bodyMain` (whether a `main` was rendered by then). `flush()` awaits 50 microtasks and no task: a commit's own microtasks, no frame. `watch(el, t0)`
  * reads `el` once now and then once per animation frame (at most 600, 10 s at 60 Hz) until it is out of the document or has no
- * `data-k-exiting`, resolving each frame's time since `t0`, `connected`, `exiting`, `inert` and computed `display`.
+ * `data-k-exiting`, resolving each frame's time since `t0`, `connected`, `exiting`, `inert`, computed `display` and `position`, and
+ * `getBoundingClientRect()`'s `x`, `y`, `width` and `height`. `now()` is the page's clock, `performance.now()`.
  */
 export const PROBE = `(() => {
   const k = { calls: [], closes: [], decodes: [], bodyMotion: undefined }
+  k.now = () => performance.now()
   k.flush = async () => { for (let i = 0; i < 50; i++) await Promise.resolve() }
   k.shares = () => Array.from(document.querySelectorAll('[data-k-share]')).map((e) => ({ id: e.id, share: e.getAttribute('data-k-share'), name: getComputedStyle(e).viewTransitionName, style: e.hasAttribute('style') }))
   k.watch = (el, t0) => new Promise((resolve) => {
     const frames = []
     const step = () => {
       const on = el.isConnected
-      const f = { t: performance.now() - t0, connected: on, exiting: el.hasAttribute('data-k-exiting'), inert: el.inert, display: on ? getComputedStyle(el).display : 'none' }
+      const r = el.getBoundingClientRect()
+      const f = { t: performance.now() - t0, connected: on, exiting: el.hasAttribute('data-k-exiting'), inert: el.inert, display: on ? getComputedStyle(el).display : 'none', position: on ? getComputedStyle(el).position : '', rect: { x: r.x, y: r.y, width: r.width, height: r.height } }
       frames.push(f)
       if (!on || !f.exiting || frames.length > 600) resolve(frames)
       else requestAnimationFrame(step)
@@ -192,6 +221,7 @@ export const motionApp = (): Tree => ({
   "modules/m/module.ts": manifest("m"),
   "modules/m/m.contract.ts": CONTRACT,
   "modules/m/routes.ts": ROUTES,
+  "modules/m/deny.guard.ts": DENY,
   "modules/m/Home.tsx": HOME,
   "modules/m/B.tsx": B,
 });
@@ -311,15 +341,19 @@ export const probe = async (page: Page): Promise<Probe> => {
   return got;
 };
 
+export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 export type Frame = {
   readonly t: number;
   readonly connected: boolean;
   readonly exiting: boolean;
   readonly inert: boolean;
   readonly display: string;
+  readonly position: string;
+  readonly rect: Rect;
 };
 /** `window.__k` as the probe writes it (a type only: page code reads it with `const k: K = Reflect.get(window, "__k")`). */
 export type K = Probe & {
+  now(): number;
   flush(): Promise<void>;
   watch(el: Element, t0: number): Promise<Frame[]>;
 };
