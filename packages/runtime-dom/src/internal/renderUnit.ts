@@ -9,6 +9,7 @@ import { createOwner } from "./createOwner.ts";
 import { disposeOwner } from "./disposeOwner.ts";
 import { heldOf } from "./heldOf.ts";
 import { made } from "./made.ts";
+import { motionHook } from "./motionHook.ts";
 import { nodesOf } from "./nodesOf.ts";
 import { partsOf } from "./partsOf.ts";
 import { placed } from "./placed.ts";
@@ -28,7 +29,8 @@ import { withCx } from "./withCx.ts";
  * a structural op anchored at it rendered there (owned below this unit, `unitOwners`): those go with it when the
  * unit is moved, re-rendered or disposed. A fragment a resumed island's `children` returned stands for the held
  * content: the unit's nodes are those held nodes, wherever they are; one `frag` returned while resuming stands for its
- * parts, already in place.
+ * parts, already in place. `motion`, given by an op whose content may enter and exit (k.runtime Motion), is the unit's
+ * place among the rows one commit inserted, or -1 for one its op's first run rendered, which does not enter.
  */
 export function renderUnit(
   parent: Owner,
@@ -38,6 +40,7 @@ export function renderUnit(
   claim: Claim | null,
   at: string,
   onRendered?: () => void,
+  motion?: number,
 ): Unit {
   let nodes = (): Node[] => [];
   let owner: Owner | null = null;
@@ -56,7 +59,8 @@ export function renderUnit(
     const gone = all();
     if (owner !== null) disposeOwner(owner);
     owner = null;
-    for (const n of gone) n.parentNode?.removeChild(n);
+    const kept = motion === undefined ? undefined : motionHook.exit?.(gone, parent.root);
+    for (const n of gone) if (kept?.has(n) !== true) n.parentNode?.removeChild(n);
     nodes = () => [];
   };
   const e = effect(
@@ -95,7 +99,10 @@ export function renderUnit(
       placed(start, top);
       nodes = held === undefined ? () => top : () => nodesOf(held.nodes ?? []);
       if (held === undefined) for (const n of top) unitOwners.set(n, o);
-      if (hydrate === null) anchor.parentNode?.insertBefore(out, anchor);
+      if (hydrate === null) {
+        anchor.parentNode?.insertBefore(out, anchor);
+        if (motion !== undefined && motion >= 0) motionHook.enter?.(top, motion, parent.root);
+      }
       onRendered?.();
     },
     { writes: catcher === null ? [] : [catcher.state] },

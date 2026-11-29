@@ -1,0 +1,224 @@
+// @vitest-environment happy-dom
+// Enter, exit and stagger (k.runtime Motion), with the platform's animations stood in for. Property seed: 1337.
+import { createCtx } from "@keel/ctx";
+import * as fc from "fast-check";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mount } from "../src/index.ts";
+import { leave, motionOn } from "../src/motion/index.ts";
+import { clone, cond, list, template } from "../src/ops/index.ts";
+import { SEED, rootSignal } from "./support.ts";
+import { testCtx } from "./testCtx.ts";
+
+const BOX = template("<div><!----></div>");
+const UL = template("<ul><!----></ul>");
+
+/** A stand-in animation: `finished` settles when the test calls `end`. */
+interface Running {
+  readonly finished: Promise<void>;
+  readonly end: () => void;
+}
+const running = new Map<Element, Running>();
+const startOf = (el: Element): Running | undefined => running.get(el);
+
+beforeEach(() => {
+  running.clear();
+  // happy-dom runs no CSS: an element whose motion class meets its attribute has one animation until `end`.
+  Reflect.defineProperty(Element.prototype, "getAnimations", {
+    configurable: true,
+    value(this: Element) {
+      const on = [...this.classList].some(
+        (c) =>
+          (c.startsWith("k-exit-") && this.hasAttribute("data-k-exiting")) ||
+          (c.startsWith("k-enter-") && this.hasAttribute("data-k-entering")),
+      );
+      if (!on) return [];
+      let r = running.get(this);
+      if (r === undefined) {
+        let end = (): void => {};
+        const finished = new Promise<void>((resolve) => {
+          end = resolve;
+        });
+        r = { finished, end };
+        running.set(this, r);
+      }
+      return [r];
+    },
+  });
+  motionOn();
+});
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "getAnimations");
+});
+
+const anchorOf = (el: Element): Node => {
+  const a = el.lastChild;
+  if (a === null) throw new Error("no anchor");
+  return a;
+};
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+};
+
+/** An `If` over `when` whose branch is `div#note.<cls>` holding `span#note.t[data-k]`. */
+function noteApp(when: { get(): boolean }, cls: string, ctx = createCtx({})) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const dispose = mount(
+    () => {
+      const box = clone(BOX);
+      cond(
+        anchorOf(box),
+        () => when.get(),
+        () => {
+          const d = document.createElement("div");
+          d.id = "note";
+          d.className = cls;
+          const t = document.createElement("span");
+          t.id = "note.t";
+          t.setAttribute("data-k", "x");
+          d.append(t);
+          return d;
+        },
+      );
+      return box;
+    },
+    host,
+    { ctx },
+  );
+  return {
+    host,
+    note: () => host.querySelector(".".concat(cls.split(" ")[0] ?? "")),
+    dispose: () => {
+      dispose();
+      host.remove();
+    },
+  };
+}
+
+describe("exit", () => {
+  it("keeps a removed root element with `exit` in place, inert and id-less, until its animation ends", async () => {
+    const when = rootSignal(true);
+    const app = noteApp(when, "k-exit-a");
+    const el = app.note();
+    expect(el?.hasAttribute("data-k-exiting")).toBe(false);
+    when.set(false);
+    expect(el?.isConnected).toBe(true);
+    expect(el?.hasAttribute("inert")).toBe(true);
+    expect(el?.hasAttribute("data-k-exiting")).toBe(true);
+    expect(app.host.querySelectorAll("[id],[data-k]").length).toBe(0);
+    if (el === null || el === undefined) throw new Error("no note");
+    startOf(el)?.end();
+    await flush();
+    expect(el.isConnected).toBe(false);
+    app.dispose();
+  });
+
+  it("removes in the commit an element with no `exit`, under a sim ctx, and while a navigation commits", () => {
+    const plain = rootSignal(true);
+    const a = noteApp(plain, "k-p-2");
+    const el = a.note();
+    plain.set(false);
+    expect(el?.isConnected).toBe(false);
+    a.dispose();
+
+    const sim = rootSignal(true);
+    const b = noteApp(sim, "k-exit-a", testCtx);
+    const simEl = b.note();
+    sim.set(false);
+    expect(simEl?.isConnected).toBe(false);
+    b.dispose();
+
+    const nav = rootSignal(true);
+    const c = noteApp(nav, "k-exit-a");
+    const navEl = c.note();
+    leave(() => nav.set(false));
+    expect(navEl?.isConnected).toBe(false);
+    c.dispose();
+  });
+
+  it("over any toggle sequence, at most one element holds the id `note` and it is the live branch (property)", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.boolean(), { minLength: 1, maxLength: 10 }),
+        fc.array(fc.boolean()),
+        async (steps, ends) => {
+          const when = rootSignal(true);
+          const app = noteApp(when, "k-exit-a");
+          let i = 0;
+          for (const v of steps) {
+            when.set(v);
+            if (ends[i++] === true) for (const r of running.values()) r.end();
+            await flush();
+            const ids = app.host.querySelectorAll("#note");
+            expect(ids.length).toBe(v ? 1 : 0);
+            for (const e of app.host.querySelectorAll("[data-k-exiting]")) expect(e.hasAttribute("inert")).toBe(true);
+          }
+          app.dispose();
+          running.clear();
+        },
+      ),
+      { seed: SEED, numRuns: 30 },
+    );
+  });
+});
+
+describe("enter", () => {
+  it("does not play on the op's first run, and plays on a later insert until the animation ends", async () => {
+    const when = rootSignal(true);
+    const app = noteApp(when, "k-enter-a");
+    expect(app.note()?.hasAttribute("data-k-entering")).toBe(false);
+    when.set(false);
+    when.set(true);
+    const el = app.note();
+    expect(el?.hasAttribute("data-k-entering")).toBe(true);
+    if (el === null || el === undefined) throw new Error("no note");
+    startOf(el)?.end();
+    await flush();
+    expect(el.hasAttribute("data-k-entering")).toBe(false);
+    app.dispose();
+  });
+
+  it("a branch the first run skipped enters when it first renders", () => {
+    const when = rootSignal(false);
+    const app = noteApp(when, "k-enter-a");
+    when.set(true);
+    expect(app.note()?.hasAttribute("data-k-entering")).toBe(true);
+    app.dispose();
+  });
+
+  it("numbers the rows one commit inserts into a `For`, from 0, at most 11", () => {
+    const items = rootSignal<number[]>([0, 1]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const dispose = mount(
+      () => {
+        const ul = clone(UL);
+        list(
+          anchorOf(ul),
+          () => items.get(),
+          (i) => i,
+          () => {
+            const li = document.createElement("li");
+            li.className = "k-enter-a";
+            return li;
+          },
+        );
+        return ul;
+      },
+      host,
+      { ctx: createCtx({}) },
+    );
+    const rows = (): Element[] => [...host.querySelectorAll("li")];
+    expect(rows().filter((r) => r.hasAttribute("data-k-entering")).length).toBe(0);
+    items.set(Array.from({ length: 16 }, (_, i) => i));
+    const fresh = rows().slice(2);
+    expect(fresh.map((r) => r.getAttribute("data-k-stagger"))).toEqual([
+      null,
+      ...Array.from({ length: 13 }, (_, i) => String(Math.min(i + 1, 11))),
+    ]);
+    expect(fresh.every((r) => r.hasAttribute("data-k-entering"))).toBe(true);
+    expect(rows()[0]?.hasAttribute("data-k-entering")).toBe(false);
+    dispose();
+    host.remove();
+  });
+});

@@ -46,6 +46,8 @@ export function list<T>(
   let pending = 0;
   let hydrate = claim;
   let emptyUnit: Unit | null = null;
+  // Rows the op's first run renders do not enter; later, the n-th new row of a run is n (k.runtime Motion).
+  let first = true;
   // Rows' nodes are the contiguous run before `end`. One forward pass from its first node: a node already in place
   // stays, any other is moved before it, so new rows (rendered before `end`) move into place and do not displace
   // the rows they precede. Rows claimed while resuming are in place already, and an op inside one may not have
@@ -91,14 +93,18 @@ export function list<T>(
           );
         }
       } else if (h !== null && m.size === 0) consumed(h);
-      for (const [k, first] of m) {
+      let fresh = 0;
+      const ranBefore = !first;
+      first = false;
+      for (const [k, slot] of m) {
         if (rows.has(k)) continue;
+        const enter = ranBefore ? fresh++ : -1;
         const row: Row = { unit: null, rendered: false };
         rows.set(k, row);
         pending++;
         const row$ = (): Unit => {
-          let item = first.item;
-          let index = first.index;
+          let item = slot.item;
+          let index = slot.index;
           return renderUnit(
             parent,
             parent.catcher,
@@ -128,6 +134,7 @@ export function list<T>(
               }
               if (h === null) place();
             },
+            enter,
           );
         };
         row.unit = home.run(row$);

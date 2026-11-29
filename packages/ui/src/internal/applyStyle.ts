@@ -1,3 +1,4 @@
+import { motionOn } from "@keel/runtime-dom/motion";
 import { attr } from "@keel/runtime-dom/ops";
 import { bound } from "./bound.ts";
 import { classesOf } from "./classesOf.ts";
@@ -12,6 +13,12 @@ const SHARE = /^[a-z][A-Za-z0-9.-]{0,63}$/;
 const shareOf = (v: unknown): string | null => {
   const s = readToken(v);
   return s !== undefined && SHARE.test(s) ? s : null;
+};
+/** An `enter` or `exit` class turns on the runtime's enter and exit (k.runtime Motion). */
+const MOVES = /(^| )k-(enter|exit)-/;
+const classes = (c: string): string => {
+  if (MOVES.test(c)) motionOn();
+  return c;
 };
 
 /**
@@ -31,11 +38,11 @@ export function applyStyle(el: Element, props: Readonly<Record<string, unknown>>
     attr(el, "class", () => {
       // Read in the binding, so a getter's reads track here and not in the render around it.
       if ([...styleProps, "states", "paused"].some((k) => holdsReadable(props[k]))) bound(el);
-      const c = [...lead, ...classesOf(props)].join(" ");
+      const c = classes([...lead, ...classesOf(props)].join(" "));
       return c === "" ? null : c;
     });
     return;
   }
-  const c = [...lead, ...classesOf(props)].join(" ");
+  const c = classes([...lead, ...classesOf(props)].join(" "));
   if (c !== "") el.setAttribute("class", c);
 }

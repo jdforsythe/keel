@@ -1,5 +1,6 @@
 import { owner } from "@keel/reactive";
 import { kernelEffect as effect } from "@keel/reactive/internal";
+import { playMotion } from "@keel/runtime-dom/motion";
 import { on, prop } from "@keel/runtime-dom/ops";
 import type { Value } from "@keel/runtime-dom/ops";
 import { appendChildren } from "../internal/appendChildren.ts";
@@ -212,6 +213,8 @@ export function Part(props: PartProps): Node {
     return make("dialog", (el) => {
       fill(el);
       bound(el);
+      // Enter after `showModal()`, exit before `close()`, the page modal for its length (k.runtime Motion).
+      const play = playMotion();
       let shown = false;
       let back: Element | null = null;
       // `returnFocus` names the trigger (a click may leave focus on `body`); gone, the element focused at open, else
@@ -236,6 +239,7 @@ export function Part(props: PartProps): Node {
           if (open) {
             back = el.ownerDocument.activeElement;
             el.showModal();
+            play(el, "enter", () => {});
             const first = el.querySelector(FOCUSABLE);
             if (first instanceof HTMLElement) first.focus();
             else {
@@ -243,8 +247,17 @@ export function Part(props: PartProps): Node {
               el.focus();
             }
           } else {
-            if (el.open) el.close();
+            const to = back;
             restore();
+            play(el, "exit", () => {
+              if (el.open && !shown) el.close();
+              // A modal dialog keeps focus from the page while it is open: focus that could not leave goes now.
+              const a = el.ownerDocument.activeElement;
+              if (a === null || a === el.ownerDocument.body || el.contains(a)) {
+                back = to;
+                restore();
+              }
+            });
           }
         });
       });
