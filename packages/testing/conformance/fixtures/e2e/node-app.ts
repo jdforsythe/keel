@@ -49,14 +49,14 @@ export const PAGES = {
       '  return (\n    <Box as="main">\n      <Text id="shop.row.a">A</Text>\n      <Text id="shop.rows">Rows</Text>\n      <Text id="shop.row.b">B</Text>\n    </Box>\n  )\n',
     ),
   },
-  /** A button that opens an event stream (`GET /api/a/ticks`, which never ends) and nothing else in flight. */
+  /** A button that opens an event stream (`GET /api/a/ticks`, which never ends) and nothing else in flight; a failed tick is returned to the `Handler`. */
   stream: {
     name: "stream",
     path: "/stream",
     source: comp(
       `${UI}${CTX}import { signal } from '@keel/reactive'\nimport { client } from './client.ts'\n`,
       "Stream",
-      '  const last = signal(0)\n  const open = async () => {\n    for await (const tick of client.ticks({}, ctx)) {\n      if (tick.ok) last.set(tick.value)\n    }\n  }\n  return (\n    <Box as="main">\n      <Button id="a.stream.open" onClick={open}>Open</Button>\n      <Text id="a.stream.last">{String(last.get())}</Text>\n    </Box>\n  )\n',
+      '  const last = signal(0)\n  const open = async () => {\n    for await (const tick of client.ticks({}, ctx)) {\n      if (!tick.ok) return tick\n      last.set(tick.value)\n    }\n  }\n  return (\n    <Box as="main">\n      <Button id="a.stream.open" onClick={open}>Open</Button>\n      <Text id="a.stream.last">{String(last.get())}</Text>\n    </Box>\n  )\n',
       EMPTY,
       "_props: Infer<typeof Props>, ctx: Ctx",
     ),
