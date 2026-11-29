@@ -1,5 +1,5 @@
-// Spec: k.motion, clause "E1828: an `animate` with no `timeline` playing over 5 s (`'infinite'`, or `delay + iterations × duration` over 5,000 ms at full values, at the base values or under any theme) whose element has no `paused` bound to a signal or computed."
-// Spec: k.motion, clause "E1829: a `transition` listing `shift`, `scale` or `rotate` whose `duration` has a `reduced` above `0ms` at the base values or under any theme: `<prop> moves for <t> under reduced motion; give \"<duration>\" reduced 0ms`."
+// k.motion, clause "E1828: an `animate` with no `timeline` playing over 5 s (`'infinite'`, or `delay + iterations × duration` over 5,000 ms at full values, at the base values or under any theme) whose element has no `paused` bound to a signal or computed."
+// k.motion, clause "E1829: a `transition` listing `shift`, `scale` or `rotate` whose `duration` has a `reduced` above `0ms` at the base values or under any theme: `<prop> moves for <t> under reduced motion; give \"<duration>\" reduced 0ms`."
 // Seed: 1337 (properties over the iteration count and the delay).
 // Assumed: a theme's `motion` entry is written as the k.motion Conformance clause for themes writes it (`themes: { calm: { motion: { b: '400ms' } } }`), and a `delay` names a `motion` token as `duration` does; `brandTokens` has `fast` as `120ms`.
 import fc from "fast-check";

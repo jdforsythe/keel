@@ -1,5 +1,5 @@
-// Spec: k.head, clause "One value on two elements of one render is E1831 in dev and in the harness, and at `pnpm keel check` when both are literals of one file; elsewhere the platform skips the transition and the navigation commits as a cut."
-// Spec: k.aria, clause "E1831 `share \"<value>\" on two elements: <id>, <id>; give each its own value`."
+// k.head, Page transitions: "One value on two elements of one render is E1831 in dev and in the harness, and at `pnpm keel check` when both are literals of one file; elsewhere the platform skips the transition and the navigation commits as a cut."
+// k.aria, clause "E1831 `share \"<value>\" on two elements: <id>, <id>; give each its own value`."
 // Seed: 1337 (property over the share value's form).
 // Assumed: `view.share` is in the tokens (`share` with none is E1801); the two ids are the elements' `id` props, in source order.
 import fc from "fast-check";

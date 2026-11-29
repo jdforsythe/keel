@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Spec: k.motion, clause "`frames(ctx, step)` (`@keel/ui`) calls `step(dt, reduced)`, `dt` the ms since the last call and `reduced` what `reduced()` is, once per frame: the platform's animation frame in a browser, each 16 ms of `ctx.clock` under a sim ctx (`advance(160)` is 10 calls). ... It runs whatever `reduced` says; a step honours it by showing the end state."
+// k.motion, clause "`frames(ctx, step)` (`@keel/ui`) calls `step(dt, reduced)`, `dt` the ms since the last call and `reduced` what `reduced()` is, once per frame: the platform's animation frame in a browser, each 16 ms of `ctx.clock` under a sim ctx (`advance(160)` is 10 calls). ... It runs whatever `reduced` says; a step honours it by showing the end state."
 // Seed: 1337 (property over the picks made between frames).
 // Assumed: the document and cookie are happy-dom's, as motion-appearance.test.ts runs them; `reduced` is read at each call, so a pick between two frames shows in the next call.
 import { createCtx } from "@keel/ctx";

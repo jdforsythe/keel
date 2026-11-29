@@ -1,4 +1,4 @@
-// Spec: k.motion, clause "`view` | `{ page?, share? }`: `page` is `{ duration, ease, out?, in?, back? }`, `back` is `{ out, in }`, `share` is `{ duration, ease }`; `duration` names a `motion` token (`page`'s at most 1000 ms, as the page takes no pointer input for its length), `ease` an `ease` token, `out` and `in` `keyframes`."
+// k.motion, clause "`view` | `{ page?, share? }`: `page` is `{ duration, ease, out?, in?, back? }`, `back` is `{ out, in }`, `share` is `{ duration, ease }`; `duration` names a `motion` token (`page`'s at most 1000 ms, as the page takes no pointer input for its length), `ease` an `ease` token, `out` and `in` `keyframes`."
 // Seed: 1337 (property over the page duration in ms).
 // A refusal's rule and path are read from `error.data.issues`; "a format error" is read as rule `format` at a path that begins `view.page` (the spec fixes the rule and the group, not the remainder of the path).
 import fc from "fast-check";

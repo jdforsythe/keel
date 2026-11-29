@@ -1,4 +1,4 @@
-// Spec: k.motion, clause "Reduced motion is `@media (prefers-reduced-motion: reduce)` and `:root[data-k-motion=\"reduce\"]` (Choice); a theme's motion values take their `reduced` the same way inside its layer."
+// k.motion, clause "Reduced motion is `@media (prefers-reduced-motion: reduce)` and `:root[data-k-motion=\"reduce\"]` (Choice); a theme's motion values take their `reduced` the same way inside its layer."
 // Seed: 1337 (property over the theme's full and reduced values).
 // Assumed: "inside its layer" is a rule within `@layer keel.theme` and within `@media (prefers-reduced-motion: reduce)` whose selector is `:root[data-k-theme="calm"]`; the spec names no selector for the attribute form of a theme's reduced values, so only the media form is asserted.
 import fc from "fast-check";

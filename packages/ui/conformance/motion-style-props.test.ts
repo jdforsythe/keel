@@ -76,7 +76,7 @@ describe("k.aria Motion: animate with a timeline", () => {
     expect(within(c, "animation-range:entry")).toBe(true);
   });
 
-  test("a time-driven `animate` declares `animation` with `animation-name:var(--k-keyframes-grow)` and no `animation-timeline` (property over iterations)", () => {
+  test("a time-driven `animate` declares `animation-name:var(--k-keyframes-grow)` and no `animation-timeline` (property over iterations)", () => {
     fc.assert(
       fc.property(fc.oneof(fc.integer({ min: 1, max: 100 }), fc.constant("infinite")), (iterations) => {
         const { classes, css: c } = css(tokens, [

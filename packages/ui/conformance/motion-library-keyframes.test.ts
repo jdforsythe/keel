@@ -1,4 +1,4 @@
-// Spec: k.motion, clause "A library's names keep their id: `acme.rise` is `@keyframes k-acme-rise`."
+// k.motion, clause "A library's names keep their id: `acme.rise` is `@keyframes k-acme-rise`."
 // Seed: 1337 (property over the library id and name).
 // Assumed: the library's keyframes are keyed `acme.rise` in the tokens a project holds (k.looks: a name may be `<id>.<name>`), and `--k-keyframes-acme-rise` holds `k-acme-rise` as `--k-keyframes-<k>` holds `k-<k>`.
 import fc from "fast-check";
