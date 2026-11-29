@@ -1887,7 +1887,7 @@ const ROWS: readonly Row[] = [
   [
     "E1830",
     "an animation that flashes more than 3 times a second",
-    "WCAG 2.3.1, judged on what tokens say, the reduced form too, under each theme: frame pairs whose bg luminance or opacity change sharply, counted per second, the element taken as large. It cannot judge a red flash, the flashing area, video, a Host's drawing or a class code toggles.",
+    "WCAG 2.3.1, judged on tokens, the reduced form and each theme too: frame pairs whose bg luminance or opacity change sharply, per second, the element taken as large. It cannot judge a red flash, the flashing area, video, a Host's drawing or a class code toggles.",
     "animate={{ name: 'blink', duration: 'd', iterations: 'infinite' }} -> the duration the message names, or direction: 'alternate'",
     "k.motion",
   ],
