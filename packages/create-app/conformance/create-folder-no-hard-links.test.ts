@@ -1,7 +1,7 @@
-// Spec: k.create-folder, clause "A run's `.keel-create` lists `.keel-create.part`, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; `.keel-create.part` and no other entry the run made, where a second run exits 0 and leaves no `.keel-create.part`; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. On a volume with hard links, no `.keel-create` is ever seen empty or missing a path of the plan. Where the volume refuses hard links, `create-app` exits 0 and writes the project, and a kill may also leave an empty `.keel-create` and no other entry the run made, where a second run is E1366, and removing `.keel-create` leaves the folder as it was."
+// Spec: k.create-folder, clause "A run's `.keel-create` lists the run's own part name, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; one part file and no other entry the run made, where a second run exits 0 and leaves no part file; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. On a volume with hard links no `.keel-create` is ever seen empty or missing a path of the plan, with one run or two at once. Where the volume refuses hard links, `create-app` exits 0 and writes the project, and a kill may also leave an empty `.keel-create` and no other entry the run made, where a second run is E1366, and removing `.keel-create` leaves the folder as it was."
 // This file covers the clause's last sentence; the rest is create-folder-marker-kill-sweep.test.ts.
-// k.create-folder, Rules "E1366 `.keel-create` left by a stopped run lists its paths, or none when empty (fix: remove them and it, or the folder)"
-// Seed 1337 (recorded; the kill moments are a fixed list, not drawn).
+// k.create-folder, Rules "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)"
+// Seed 1337 (recorded; the kill moments are a fixed list, not drawn). A part name is `.keel-create.<token>.part`, `<token>` 16 lower-case hex digits (PART_NAME).
 // A volume that refuses hard links is a FAT image made and attached with macOS `hdiutil` (no root needed), so those cases run on macOS only; elsewhere the spec names no
 // way for a test to make the link fail, and they are skipped. The planted empty `.keel-create` (the state a kill between the in-place create and its write leaves) is judged on
 // the FAT volume and on the OS temp folder: the next run's code and exit and the sweep's result are the folder's, whatever made the state.
@@ -16,12 +16,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   BIN,
   MAX_POLLS,
+  PART_NAME,
   PNPM,
   SEED,
   cleanAll,
   clientSet,
   entries,
   envOf,
+  isPart,
   put,
   run,
   sandbox,
@@ -32,7 +34,6 @@ void SEED;
 const T = testTime(180_000);
 const HDIUTIL = fixedTime(60_000);
 const MARKER = ".keel-create";
-const PART = ".keel-create.part";
 const MAC = process.platform === "darwin";
 
 const isOs = (path: string): boolean => path.split("/").some((n) => n.startsWith("._"));
@@ -139,13 +140,13 @@ function waitFor(folder: string, before: readonly string[], moment: Moment): voi
       if (moment.at === "part") return;
       let made = 0;
       try {
-        made = ents(folder).filter((e) => e !== MARKER && e !== PART && !before.includes(e)).length;
+        made = ents(folder).filter((e) => e !== MARKER && !isPart(e) && !before.includes(e)).length;
       } catch {
         // an entry vanished while it was listed: count again on the next poll
       }
       if (made >= moment.n) return;
     } else if (marked) return;
-    else if (moment.at === "part" && existsSync(join(folder, PART))) return;
+    else if (moment.at === "part" && ents(folder).some(isPart)) return;
     pause(1);
   }
 }
@@ -180,7 +181,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
   });
 
   it.skipIf(!MAC)(
-    "Where the volume refuses hard links, `create-app` exits 0 and writes the project, in a new folder and with `--existing`, and leaves no `.keel-create` or `.keel-create.part`",
+    "Where the volume refuses hard links, `create-app` exits 0 and writes the project, in a new folder and with `--existing`, and leaves no `.keel-create` or part file",
     async () => {
       const ref = sandbox();
       const r0 = await run(["shop"], ref);
@@ -193,7 +194,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
       expect(r.status, r.out).toBe(0);
       expect(files(join(cwd, "shop"))).toEqual(want);
       expect(ents(join(cwd, "shop"))).not.toContain(MARKER);
-      expect(ents(join(cwd, "shop"))).not.toContain(PART);
+      expect(ents(join(cwd, "shop")).filter(isPart)).toEqual([]);
 
       const ex = fatBox();
       existingSetup(ex);
@@ -205,7 +206,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
       expect([...got.keys()].sort()).toEqual([...clientSet(), "notes.txt", "sub/deep.txt"].sort());
       for (const [k, v] of want) expect(got.get(k), k).toBe(v);
       expect(ents(join(ex, "shop"))).not.toContain(MARKER);
-      expect(ents(join(ex, "shop"))).not.toContain(PART);
+      expect(ents(join(ex, "shop")).filter(isPart)).toEqual([]);
     },
     T,
   );
@@ -220,13 +221,14 @@ describe("k.create-folder: a volume that refuses hard links", () => {
   );
 
   it(
-    "E1366 `.keel-create` left by a stopped run lists its paths, or none when empty (fix: remove them and it, or the folder): an empty `.keel-create` in a folder is E1366, exit 1, and removing it leaves the folder as it was",
+    "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder): an empty `.keel-create` in a folder is E1366, exit 1, and removing it leaves the folder as it was",
     async () => {
       await plantedEmpty(sandbox(), () => undefined, []);
       await plantedEmpty(sandbox(), existingSetup, ["--existing"]);
       const cwd = sandbox();
       put(cwd, "shop/.keel-create", "");
       const r = await run(["shop"], cwd);
+      expect(r.out).toContain("create-app");
       expect(r.out).toMatch(/remove/);
       expect(r.out).toMatch(/folder/);
     },
@@ -234,7 +236,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
   );
 
   it.skipIf(!MAC)(
-    "after a `kill -9` at any moment of the writes in a new folder on a volume that refuses hard links, the folder holds no entry the run made, `.keel-create.part` alone, a `.keel-create` listing each file of the plan and every entry the run made, or an empty `.keel-create` alone; in each, what a second run and the sweep do is the clause's",
+    "after a `kill -9` at any moment of the writes in a new folder on a volume that refuses hard links, the folder holds no entry the run made, one part file alone, a `.keel-create` listing its own part name first, each file of the plan and every entry the run made, or an empty `.keel-create` alone; in each, what a second run and the sweep do is the clause's",
     async () => {
       const plan = clientSet();
       const seen = { nothing: 0, part: 0, marker: 0, empty: 0, finished: 0 };
@@ -261,7 +263,7 @@ describe("k.create-folder: a volume that refuses hard links", () => {
             expect(made, `an entry beside an empty ${MARKER}: ${where}`).toEqual([MARKER]);
           } else {
             seen.marker += 1;
-            expect(paths[0], where).toBe(PART);
+            expect(paths[0], where).toMatch(PART_NAME);
             for (const f of plan) expect(paths, `${f} is not listed: ${where}`).toContain(f);
             for (const e of made.filter((x) => x !== MARKER))
               expect(paths, `${e} remains but is not listed: ${where}`).toContain(e);
@@ -278,15 +280,19 @@ describe("k.create-folder: a volume that refuses hard links", () => {
           expect(ents(folder), where).toEqual(before);
           const next = await run(["shop"], cwd);
           expect(next.status, `${where}\nrun after the sweep: ${next.out}`).toBe(0);
-        } else if (made.includes(PART)) {
+        } else if (made.some(isPart)) {
           seen.part += 1;
-          expect(made, `an entry beside ${PART}: ${where}`).toEqual([PART]);
+          expect(made.filter(isPart), `not one part file: ${where}`).toHaveLength(1);
+          expect(
+            made.filter((e) => !isPart(e)),
+            `an entry beside the part file: ${where}`,
+          ).toEqual([]);
           const next = await run(["shop"], cwd);
           expect(next.status, `${where}\nsecond run: ${next.out}`).toBe(0);
-          expect(ents(folder), where).not.toContain(PART);
+          expect(ents(folder).filter(isPart), where).toEqual([]);
         } else {
           seen.nothing += 1;
-          expect(made, `an entry of the run with no marker or ${PART}: ${where}`).toEqual([]);
+          expect(made, `an entry of the run with no marker or part file: ${where}`).toEqual([]);
           const next = await run(["shop"], cwd);
           expect(next.status, `${where}\nsecond run: ${next.out}`).toBe(0);
         }

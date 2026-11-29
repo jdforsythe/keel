@@ -20,14 +20,14 @@
 // Spec: k.create, clause "`@keel/create-app`'s `skills/<name>/SKILL.md` equal `keel docs <name>` of `@keel/cli` at the same version, byte for byte."
 // Spec: k.create, clause "From the packed tarballs, in an empty folder, `client`, `static` and `node` each after its install pass `keel check`, `keel test` and `keel build`, `--library` passes `keel check`, `keel test`, `keel pack` and then `keel pack --frozen`, and in each `keel docs --sync` writes nothing."
 // k.create-folder, Not done "It starts no process (no install, no `git init`), opens no connection, reads no environment value but `npm_config_user_agent`, `KEEL_AGENT` and `CI`, writes only inside the folder (and the folders above it that it makes), and reads outside it only its own package and, in each folder above it, `package.json`, `pnpm-workspace.yaml`, `node_modules/@keel/cli/package.json` (Workspace) and whether `.git` exists (for `git init -b main`)."
-// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds `.keel-create.part`; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
-// Spec: k.create-folder, clause "A folder holding only a file `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and a file `.keel-create.part`, whoever wrote it, the same. A folder holding a folder `.keel-create.part` is E1360, and with `--existing` E1361 naming `.keel-create.part/`; nothing is written."
+// Spec: k.create-folder, clause "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file; a SIGTERM delivered after the first file is written leaves the folder as it was, exit 143."
+// Spec: k.create-folder, clause "A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same. A part name that is a folder, or a symbolic link to a file or to nothing, is E1360, and with `--existing` E1361 naming it (`/`-ended for a folder); nothing is written. A file `.keel-create.part` is E1360, and with `--existing` it is left as it is."
 // k.create-folder, Rules "E1360 the folder holds files (fix: name a new folder, or add `--existing`)"
 // k.create-folder, Rules "E1361 `--existing` and a file the project writes exists (fix: move it aside, or use a new folder)"
 // k.create, Rules "E1363 the workspace has `@keel/cli` at another version (fix: `pnpm create @keel/app@<that version>`)"
 // k.create, Rules "W1364 the workspace's package globs leave the folder out (fix: add it to them)."
 // k.create-folder, Rules "E1365 a write failed; this run's files are removed (fix by its cause: the folder's permission, disk space, or the path)"
-// k.create-folder, Rules "E1366 `.keel-create` left by a stopped run lists its paths, or none when empty (fix: remove them and it, or the folder)"
+// k.create-folder, Rules "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)"
 // k.create-folder, Rules "E1367 interrupted; this run's files are removed (fix: run it again)."
 // ASSUMPTIONS and limits (spec silent or untestable, readings asserted):
 // - "starts no process", "opens no connection": the spec states one seam, Node's permission model (the permission-model clause: no child process or worker granted). The
@@ -39,7 +39,19 @@
 // - E1365 needs a write that fails: the folder holds an empty `public/` with mode 0555 (a user that bypasses file modes, such as root, cannot fail it).
 // - compact has no ANSI escape: the output holds no ESC (U+001B) character.
 // - `create <path>` lines are sorted by plain string order of the path.
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync } from "node:fs";
+// - A part name is `.keel-create.<token>.part` with `<token>` 16 lower-case hex digits (PART_NAME); planted part names are drawn with seed 1337. A symbolic link at a part name
+//   points outside the folder or at nothing; "nothing is written" compares every entry, a link by its target, a file by its bytes.
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  symlinkSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
@@ -47,6 +59,7 @@ import { testTime } from "@keel/tooling/test-time";
 import {
   KEEL_BIN,
   NODE_EXTRA,
+  PART_NAME,
   PNPM,
   REPO,
   SEED,
@@ -55,9 +68,11 @@ import {
   createVersion,
   entries,
   envOf,
+  isPart,
   keel,
   link,
   nodeSet,
+  partOf,
   put,
   readJson,
   records,
@@ -77,6 +92,18 @@ const perm =
   "Run as `node --permission` with reads granted to its own package, the folder and its contents, and in each folder above the folder `package.json`, `pnpm-workspace.yaml`, `node_modules/@keel/cli/package.json` and `.git`; writes to the folder and its contents; no addon, child process or worker: `create-app shop` exits 0 and writes the project, for each kind and inside a workspace, and those flags refuse a write beside the folder and a child process; from Node 25 a connection too, and on every Node the bin's `@keel/*` reach names no process or network API (structure-lint S0019).";
 const SLOW = testTime(300_000);
 const keys = (m: Map<string, string>): string[] => sorted([...m.keys()]);
+/** Part names drawn with seed 1337: 16 lower-case hex digits each. */
+const PARTS = fc.sample(fc.stringMatching(/^[0-9a-f]{16}$/), { seed: SEED, numRuns: 6 }).map(partOf);
+const part = (i: number): string => PARTS[i % PARTS.length] ?? partOf("0123456789abcdef");
+/** Every entry under `dir` with what it holds: a link its target (never followed), a file its bytes, a folder nothing. What "nothing is written" compares. */
+const snapshot = (dir: string): string[] =>
+  entries(dir).map((e) => {
+    const full = join(dir, e);
+    const st = lstatSync(full);
+    if (st.isSymbolicLink()) return `${e} -> ${readlinkSync(full)}`;
+    if (st.isDirectory()) return e;
+    return `${e} = ${JSON.stringify(readFileSync(full, "utf8"))}`;
+  });
 
 describe("create-app: it asks nothing", () => {
   it(
@@ -370,22 +397,21 @@ describe("create-app: the folder", () => {
   );
 
   it(
-    "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds `.keel-create.part`",
+    "A folder holding `.keel-create` is E1366 naming it, with or without `--existing`, whether or not it also holds a part file",
     async () => {
       for (const flags of [[], ["--existing"]]) {
-        for (const part of [false, true]) {
+        for (const [i, withPart] of [false, true].entries()) {
           const cwd = sandbox();
-          put(cwd, "shop/.keel-create", ".keel-create.part\npackage.json\n");
-          if (part) put(cwd, "shop/.keel-create.part", ".keel-create.part\npackage.json\n");
-          const before = entries(join(cwd, "shop"));
-          const beforeTree = tree(join(cwd, "shop"));
-          const where = `${flags.join(" ")} with .keel-create.part: ${part}`;
+          const name = part(i);
+          put(cwd, "shop/.keel-create", `${name}\npackage.json\n`);
+          if (withPart) put(cwd, `shop/${name}`, `${name}\npackage.json\n`);
+          const before = snapshot(join(cwd, "shop"));
+          const where = `${flags.join(" ")} with a part file: ${withPart}`;
           const r = await run(["shop", ...flags], cwd);
           expect(r.status, `${where} ${r.out}`).toBe(1);
           expect(r.out, where).toContain("E1366");
           expect(r.out, where).toContain(".keel-create");
-          expect(entries(join(cwd, "shop")), where).toEqual(before);
-          expect(tree(join(cwd, "shop")), where).toEqual(beforeTree);
+          expect(snapshot(join(cwd, "shop")), where).toEqual(before);
         }
       }
     },
@@ -393,25 +419,27 @@ describe("create-app: the folder", () => {
   );
 
   it(
-    "A folder holding only a file `.keel-create.part` is not E1360: `create-app` exits 0, writes the project and leaves no `.keel-create.part`; with `--existing`, in a folder holding files and a file `.keel-create.part`, whoever wrote it, the same.",
+    "A folder holding only part files is not E1360: `create-app` exits 0, writes the project and leaves no part file; with `--existing`, in a folder holding files and a part file, whoever wrote it, the same.",
     async () => {
-      // The `.part` a killed run leaves is empty or partly written, and a user's own file of that name holds anything: each is judged.
-      for (const text of ["", ".keel-create.part\npackage.js", "my own notes, not the tool's\n"]) {
+      // A part file a killed run leaves is empty or partly written, and a user's own file of that name holds anything: each is judged, one part file and two.
+      const texts = ["", `${part(0)}\npackage.js`, "my own notes, not the tool's\n"];
+      for (const [i, text] of texts.entries()) {
+        const names = i === 1 ? [part(i), part(i + 1)] : [part(i)];
+        const where = `${names.join(", ")} holding ${JSON.stringify(text)}`;
         const cwd = sandbox();
-        put(cwd, "shop/.keel-create.part", text);
+        for (const n of names) put(cwd, `shop/${n}`, text);
         const r = await run(["shop"], cwd);
-        const where = `.keel-create.part holding ${JSON.stringify(text)}`;
         expect(r.status, `${where} ${r.out}`).toBe(0);
         expect(r.out, where).not.toContain("E1360");
         expect(keys(tree(join(cwd, "shop"))), where).toEqual(clientSet());
         const left = entries(join(cwd, "shop"));
-        expect(left, where).not.toContain(".keel-create.part");
+        expect(left.filter(isPart), where).toEqual([]);
         expect(left, where).not.toContain(".keel-create");
 
         const ex = sandbox();
         put(ex, "shop/notes.txt", "keep\n");
         put(ex, "shop/sub/deep.txt", "deep\n");
-        put(ex, "shop/.keel-create.part", text);
+        for (const n of names) put(ex, `shop/${n}`, text);
         const e = await run(["shop", "--existing"], ex);
         expect(e.status, `--existing ${where} ${e.out}`).toBe(0);
         const t = tree(join(ex, "shop"));
@@ -419,7 +447,7 @@ describe("create-app: the folder", () => {
         expect(t.get("sub/deep.txt"), where).toBe("deep\n");
         expect(keys(t), where).toEqual(sorted([...clientSet(), "notes.txt", "sub/deep.txt"]));
         const exLeft = entries(join(ex, "shop"));
-        expect(exLeft, where).not.toContain(".keel-create.part");
+        expect(exLeft.filter(isPart), where).toEqual([]);
         expect(exLeft, where).not.toContain(".keel-create");
       }
     },
@@ -427,37 +455,87 @@ describe("create-app: the folder", () => {
   );
 
   it(
-    "A folder holding a folder `.keel-create.part` is E1360, and with `--existing` E1361 naming `.keel-create.part/`; nothing is written.",
+    "A part name that is a folder, or a symbolic link to a file or to nothing, is E1360, and with `--existing` E1361 naming it (`/`-ended for a folder); nothing is written.",
     async () => {
-      for (const inside of [false, true]) {
-        const where = `a folder .keel-create.part${inside ? " holding a file" : ", empty"}`;
+      type Form = { what: string; folder: boolean; make: (cwd: string, name: string) => void };
+      const forms: Form[] = [
+        {
+          what: "an empty folder",
+          folder: true,
+          make: (cwd, n) => mkdirSync(join(cwd, "shop", n), { recursive: true }),
+        },
+        { what: "a folder holding a file", folder: true, make: (cwd, n) => put(cwd, `shop/${n}/kept.txt`, "kept\n") },
+        {
+          what: "a symbolic link to a file outside the folder",
+          folder: false,
+          make: (cwd, n) => {
+            put(cwd, "outside.txt", "outside\n");
+            symlinkSync(join(cwd, "outside.txt"), join(cwd, "shop", n));
+          },
+        },
+        {
+          what: "a symbolic link to nothing",
+          folder: false,
+          make: (cwd, n) => symlinkSync(join(cwd, "missing.txt"), join(cwd, "shop", n)),
+        },
+      ];
+      for (const [i, form] of forms.entries()) {
+        const name = part(i);
+        const where = `${name} as ${form.what}`;
         const cwd = sandbox();
-        mkdirSync(join(cwd, "shop/.keel-create.part"), { recursive: true });
-        if (inside) put(cwd, "shop/.keel-create.part/kept.txt", "kept\n");
-        const before = entries(join(cwd, "shop"));
-        const beforeTree = tree(join(cwd, "shop"));
+        mkdirSync(join(cwd, "shop"));
+        form.make(cwd, name);
+        const before = snapshot(cwd);
         const r = await run(["shop"], cwd);
         expect(r.status, `${where} ${r.out}`).toBe(1);
         expect(r.out, where).toContain("E1360");
-        expect(entries(join(cwd, "shop")), where).toEqual(before);
-        expect(tree(join(cwd, "shop")), where).toEqual(beforeTree);
+        expect(snapshot(cwd), where).toEqual(before);
 
         const ex = sandbox();
         put(ex, "shop/notes.txt", "keep\n");
-        mkdirSync(join(ex, "shop/.keel-create.part"), { recursive: true });
-        if (inside) put(ex, "shop/.keel-create.part/kept.txt", "kept\n");
-        const exBefore = entries(join(ex, "shop"));
-        const exTree = tree(join(ex, "shop"));
+        form.make(ex, name);
+        const exBefore = snapshot(ex);
         const e = await run(["shop", "--existing"], ex);
         expect(e.status, `--existing ${where} ${e.out}`).toBe(1);
         expect(e.out, where).toContain("E1361");
-        expect(e.out, where).toContain(".keel-create.part/");
+        expect(e.out, where).toContain(form.folder ? `${name}/` : name);
         const json = await run(["shop", "--existing", "--format=json"], ex);
         const e1361 = records(json.stdout).filter((x) => x.code === "E1361");
         expect(e1361, `--existing ${where} ${json.out}`).toHaveLength(1);
-        expect(JSON.stringify(e1361[0]), where).toContain(".keel-create.part/");
-        expect(entries(join(ex, "shop")), where).toEqual(exBefore);
-        expect(tree(join(ex, "shop")), where).toEqual(exTree);
+        const named = JSON.stringify(e1361[0]);
+        if (form.folder) expect(named, where).toContain(`${name}/`);
+        else {
+          expect(named, where).toContain(name);
+          expect(named, where).not.toContain(`${name}/`);
+        }
+        expect(snapshot(ex), where).toEqual(exBefore);
+      }
+    },
+    T,
+  );
+
+  it(
+    "A file `.keel-create.part` is E1360, and with `--existing` it is left as it is.",
+    async () => {
+      expect(PART_NAME.test(".keel-create.part")).toBe(false);
+      for (const text of ["", ".keel-create.part\npackage.json\n", "my own notes\n"]) {
+        const where = `.keel-create.part holding ${JSON.stringify(text)}`;
+        const cwd = sandbox();
+        put(cwd, "shop/.keel-create.part", text);
+        const before = snapshot(cwd);
+        const r = await run(["shop"], cwd);
+        expect(r.status, `${where} ${r.out}`).toBe(1);
+        expect(r.out, where).toContain("E1360");
+        expect(snapshot(cwd), where).toEqual(before);
+
+        const ex = sandbox();
+        put(ex, "shop/.keel-create.part", text);
+        const e = await run(["shop", "--existing"], ex);
+        expect(e.status, `--existing ${where} ${e.out}`).toBe(0);
+        const t = tree(join(ex, "shop"));
+        expect(t.get(".keel-create.part"), where).toBe(text);
+        expect(keys(t), where).toEqual(sorted([...clientSet(), ".keel-create.part"]));
+        expect(entries(join(ex, "shop")).filter(isPart), where).toEqual([]);
       }
     },
     T,
@@ -470,6 +548,7 @@ describe("create-app: the folder", () => {
       const held = await runHeld(["shop"], cwd);
       expect(held.stalled, "the bin never reached a second file write the preload could hold").toBe(true);
       const marker = tree(join(cwd, "shop")).get(".keel-create") ?? "";
+      expect(marker.split("\n")[0], "the marker's first line").toMatch(PART_NAME);
       for (const path of clientSet()) expect(marker, path).toContain(path);
       const ended = await held.finish("SIGKILL");
       expect(ended.status).not.toBe(0);
@@ -483,6 +562,30 @@ describe("create-app: the folder", () => {
       expect(existing.status).toBe(1);
       expect(existing.out).toContain("E1366");
       expect(entries(join(cwd, "shop"))).toEqual(left);
+    },
+    T,
+  );
+
+  it(
+    "E1366 `.keel-create` of another run, stopped or still running, lists its paths, or none when empty (fix: make sure no `create-app` runs in the folder, then remove them and it, or the folder)",
+    async () => {
+      // "lists its paths, or none when empty" says what `.keel-create` holds, not what the diagnostic prints: the case asserts the code, the fix's words and that nothing changes.
+      const listed = [part(0), "package.json", "modules/app/module.ts", "modules/app/", "modules/"];
+      for (const flags of [[], ["--existing"]]) {
+        const cwd = sandbox();
+        put(cwd, "shop/.keel-create", `${listed.join("\n")}\n`);
+        put(cwd, "shop/package.json", "{}\n");
+        put(cwd, "shop/modules/app/module.ts", "x\n");
+        const before = snapshot(cwd);
+        const where = flags.join(" ");
+        const r = await run(["shop", ...flags], cwd);
+        expect(r.status, `${where} ${r.out}`).toBe(1);
+        expect(r.out, where).toContain("E1366");
+        expect(r.out, where).toContain("create-app");
+        expect(r.out, where).toMatch(/remove/);
+        expect(r.out, where).toMatch(/folder/);
+        expect(snapshot(cwd), where).toEqual(before);
+      }
     },
     T,
   );

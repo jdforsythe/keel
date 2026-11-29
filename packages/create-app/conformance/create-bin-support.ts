@@ -61,6 +61,13 @@ function chmodTree(dir: string): void {
   }
 }
 
+/** A part name (k.create-folder Folder): `.keel-create.<token>.part`, `<token>` 16 lower-case hex digits. `.keel-create.part` is not one. */
+export const PART_NAME = /^\.keel-create\.[0-9a-f]{16}\.part$/;
+/** Whether an entry of a folder's top level (as `entries` lists it, a folder `/`-ended) is a part file. */
+export const isPart = (entry: string): boolean => PART_NAME.test(entry);
+/** A part name with the given token. */
+export const partOf = (token: string): string => `.keel-create.${token}.part`;
+
 export const put = (root: string, path: string, text: string): void => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
