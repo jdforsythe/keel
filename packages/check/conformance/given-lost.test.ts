@@ -2,7 +2,9 @@
 // Spec: k.given, clause "With `rr` typed `() => Result<number, KeelError<'m.t', null>>` and `prr` its `async` twin: `ignore(rr())` is one E1453 at the argument, message `Result given where its type is lost: read its error, or type the parameter as a Result`; `const ps: Promise<unknown>[] = []` with `ps.push(prr())` and `await Promise.all(ps)` is one E1453 at `prr`, that message, and no E1456."
 // Spec: k.given, clause "`function f(): unknown { return save() }` is one E1456 at `save`; `function keep(p: Promise<void>) { return p }` with `await keep(save())` is none."
 // Spec: k.given, clause "`signal<Promise<void> | null>(null).set(save())` and `use([save()].length)` are one E1456 each, at `signal` and at `[`, message `promise not awaited, returned or passed on`."
-// k.given Lost "A value that keeps a carrier and is no use of a place (a call, a `new`, a literal holding one), where the type it meets keeps none, is reported at the value: `unknown`, `any`, `object`, a type parameter the result does not carry, `Promise<unknown>` for a promise of a `Result`."
+// k.given Lost "A value that keeps a carrier and is no use of a place (a call or `new` whose result is direct or has a `Result` in a direct property, a literal holding one), where the type it meets keeps none, is reported at the value: `unknown`, `any`, `object`, a type parameter the result does not carry, `Promise<unknown>` for a promise of a `Result`."
+// k.given Lost "So is one that still keeps a `Result` where an expression statement ends, bare or awaited (…, a call whose result holds one in a direct property): E1453 at the expression, the discarded message."
+// Reading: `r1` is typed `() => { id: number; r: R }`, a call whose result has a `Result` in a direct property. Given to `unknown`, returned under `unknown`, stored under `unknown` and left as a statement, it is refused at the value with each position's message; returned to a caller that reads `r`, or given to a parameter typed to keep it that reads `r`, it is none.
 // Seed 1337 (the property below). The type pass is on. `ignore` and `hand` are functions of `modules/m/h.ts`, as the clause places them; each statement is in an exported `async function f()` of `modules/m/a.ts`, and the two function declarations of the third clause are top-level statements there.
 // "At the argument" is the first character of the argument: `save`, `rr`, and `Promise` for `Promise.all([save()])`.
 // Beyond the clauses, from k.given Lost's list of types that keep none: `object`, a parameter written `any`, and an array with no written type, whose `push` takes `any`.
@@ -11,14 +13,17 @@ import { describe, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
 import {
   A,
+  DISCARDED,
   LOST,
+  R,
   RESULT_LOST,
+  RESULT_RETURNED_LOST,
   RESULT_STORED_LOST,
   RETURNED_LOST,
-  STORED_LOST,
   SEED,
   SIGNAL,
   STATEMENT,
+  STORED_LOST,
   TAKEN,
   expectDiags,
   expectNone,
@@ -162,6 +167,71 @@ describe("k.given Lost: a promise or a `Result` given where the type it meets ke
           expectNone(proj(inFn(`await ${c}(save())`, imp), A, [keeps]), `${c} keeps`);
         }),
         { seed: SEED, numRuns: 6 },
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  const R1 = `declare const r1: () => { id: number; r: ${R} }\n`;
+  test(
+    `a call whose result has a \`Result\` in a direct property, \`r1\` typed \`() => { id: number; r: R }\`: \`ignore(r1())\` is one E1453 at the argument, message \`${RESULT_LOST}\``,
+    () => {
+      expectDiags(proj(inFn("ignore(r1())", `${IMPORT_H}${R1}`), A, [H]), [want("E1453", "r1())", RESULT_LOST)]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    `that call returned from a function typed to return \`unknown\`, \`function g(): unknown { return r1() }\`, is one E1453 at \`r1\`, message \`${RESULT_RETURNED_LOST}\``,
+    () => {
+      expectDiags(proj(top("export function g(): unknown { return r1() }", R1)), [
+        want("E1453", "r1() }", RESULT_RETURNED_LOST),
+      ]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    `that call stored in a name written \`unknown\`, \`let x: unknown = r1()\` with \`use(x)\`, is one E1453 at \`r1\`, message \`${RESULT_STORED_LOST}\`, and the name is no place`,
+    () => {
+      expectDiags(proj(inFn("let x: unknown = r1()\nuse(x)", R1)), [want("E1453", "r1()", RESULT_STORED_LOST)]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    `that call as a statement, \`r1()\`, is one E1453 at \`r1\`, message \`${DISCARDED}\``,
+    () => {
+      expectDiags(proj(inFn("r1()", R1)), [want("E1453", "r1()", DISCARDED)]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "that call returned to a caller that reads the `Result`, `function g() { return r1() }` with `const o = g()` and `return o.r.ok ? null : o.r.error`, is none",
+    () => {
+      expectNone(
+        proj(
+          top(
+            "function g() { return r1() }\nexport function h() {\n  const o = g()\n  return o.r.ok ? null : o.r.error\n}",
+            R1,
+          ),
+        ),
+      );
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "that call given to a parameter typed to keep it, `take(r1())` with `function take(o: { id: number; r: R }) { return o.r.ok ? null : o.r.error }`, is none",
+    () => {
+      expectNone(
+        proj(
+          inFn(
+            "use(take(r1()))",
+            `${R1}function take(o: { id: number; r: ${R} }) { return o.r.ok ? null : o.r.error }\n`,
+          ),
+        ),
       );
     },
     CHECK_CASE_BOUND,

@@ -7,6 +7,9 @@
 // k.given Not held "a property typed as a collection of carriers (`writes: Map<string, Promise<void>>`) in an object-typed parameter"
 // k.given Not held "a carrier given to code check does not read (a kernel package, a plain npm package) whose parameter is typed to keep it: that code holds it;"
 // k.given Not held "a parameter a function hands only to itself, or two functions only to each other."
+// k.stored Not held "a carrier past Keeps' five levels: a type that grows as it expands has no last level;"
+// k.stored Keeps "each reading goes five object types of one declaration deep at most."; k.given Containers "A name whose written type keeps a carrier and whose initializer is an object literal with a property that meets a type keeping one (`const cfg: { writes: Map<string, R> } = { writes: new Map() }`) is a place, as the unwritten form is."
+// Reading: the probe for the five levels is Containers' `cfg`, with `writes` replaced by `deep`, an `interface Box<T> { v: T }` nesting of `R[]`, filled with `rr()` by `push` and read only through `length`. Five `Box`es deep the written type keeps the carrier, so `cfg` is a place with no read (one E1453); six deep it keeps none, `cfg` is no place, and the `push` meets `R`, which keeps it: nothing is refused.
 // Each case here is a failure check does not see. It is asserted as no E1456 and no E1453 so the edge of the rule is pinned: a change that starts to refuse one of these changes this file.
 // k.given Not held "a store's state (k.store) that holds a `Result`, `last: s.result(s.number(), Locked)` written by a transaction's `st.last = r` and read by no selector".
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text after the declarations of stored-support.ts.
@@ -14,10 +17,25 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { check } from "@keel/check";
+import { testTime } from "@keel/tooling/test-time";
 import fc from "fast-check";
 import { afterAll, describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
-import { A, type Files, R, SEED, expectNone, file, inFn, manifest, proj, top } from "./stored-support.ts";
+import {
+  A,
+  type Files,
+  NOT_READ,
+  R,
+  SEED,
+  expectDiags,
+  expectNone,
+  file,
+  inFn,
+  manifest,
+  proj,
+  top,
+  want,
+} from "./stored-support.ts";
 
 const LOCKED = file(
   "modules/m/Locked.schema.ts",
@@ -48,6 +66,18 @@ const onDisk = (files: Files): string => {
   put("node_modules/plainhold/index.d.ts", "export declare function hold(p: Promise<void>): void\n");
   for (const f of files) put(f.path, f.source);
   return root;
+};
+/** `cfg` holds `R[]` inside `depth` `Box`es: filled by `push`, read only through `length`. */
+const deepCfg = (depth: number): Files => {
+  const vs = ".v".repeat(depth);
+  const type = `${"Box<".repeat(depth)}${R}[]${">".repeat(depth)}`;
+  const value = `${"{ v: ".repeat(depth)}[]${" }".repeat(depth)}`;
+  return proj(
+    inFn(
+      `const cfg: { deep: ${type} } = { deep: ${value} }\ncfg.deep${vs}.push(rr())\nuse(cfg.deep${vs}.length)`,
+      "interface Box<T> { v: T }\n",
+    ),
+  );
 };
 afterAll(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -190,5 +220,23 @@ describe("k.stored and k.given Not held: what the rule leaves alone, each with i
       );
     },
     CHECK_CASE_BOUND,
+  );
+
+  test(
+    "k.stored Not held, a carrier past Keeps' five levels: `const cfg: { deep: Box<Box<Box<Box<Box<Box<R[]>>>>>> } = { deep: … }` with `cfg.deep.v.v.v.v.v.v.push(rr())` and `use(cfg.deep.v.v.v.v.v.v.length)`, six `Box`es deep, is no E1456 and no E1453",
+    () => {
+      expectNone(deepCfg(6));
+    },
+    // Covers a walk six levels into one declaration's object types: it ends at the bound.
+    testTime(120_000),
+  );
+
+  test(
+    "k.stored Keeps, within the five levels: the same `cfg` five `Box`es deep, filled by `push` and read only through `length`, is one E1453 at `cfg`, k.stored's message",
+    () => {
+      expectDiags(deepCfg(5), [want("E1453", "cfg: {", NOT_READ)]);
+    },
+    // Covers a walk five levels into one declaration's object types.
+    testTime(120_000),
   );
 });

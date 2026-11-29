@@ -1,4 +1,5 @@
-// k.floating Forms 1 "a promise or promise array that is an expression statement's value, or a call there whose result holds one anywhere reading it reaches: a property, element, tuple member, index signature, union member or type argument of `Map`, `Set`, `Record`, `Array` or `ReadonlyArray`, at any depth through aliases and defaults, each type visited once; a function type holds none, since nothing ran, through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere, in a statement E1453 does not report; wherever it is written, each comma operand but the last, and inside an `await` operand each `void` operand: `promise not awaited, returned or passed on`;"
+// k.floating Forms 1 "a promise or promise array that is an expression statement's value, or a call there whose result holds one anywhere reading it reaches: a property, element, tuple member, index signature, union member or type argument of `Map`, `Set`, `Record`, `Array` or `ReadonlyArray`, through aliases and defaults, each type read once, five object types of one declaration deep at most; a function type holds none, since nothing ran, through parentheses, `void`, each comma operand, each branch of `?:`, `&&`, `||` and `??`, each element of an array literal and each property value of an object literal, and the operand of `void` anywhere, in a statement E1453 does not report; wherever it is written, each comma operand but the last, and inside an `await` operand each `void` operand: `promise not awaited, returned or passed on`;"
+// Reading of "each type read once, five object types of one declaration deep at most": a call whose result is `Grow<Promise<void>>`, `interface Grow<T> { value: T; deeper: Grow<{ v: T }> }`, a type that grows as it expands, holds the promise one level in: as a statement it is one E1456 and the walk ends; with no `value` the promise is never a property, a type argument of `Grow` is not read, and the statement is none. A promise inside five `Box`es (`interface Box<T> { v: T }`) is held, inside six it is past the bound and the statement is none.
 // k.floating Forms 3 "a function returning a promise, an object literal's method among them, read through a cast (`as`, `satisfies`, a type assertion), given as a call's argument, a JSX attribute's value, an object literal's property or method, an array literal's element, a name's initializer, or assigned to a property, where the type it meets is a function type, a union whose members with a call signature are function types (`EventListenerOrEventListenerObject`, whose `handleEvent` an object literal's property or method meets), `Function` alone or in a union (`setTimeout`, `setInterval`), `any` or `unknown` written as the type of a `const`, `let` or `var` name (a parameter so typed is k.stored's: a function given there is not used), or a property named `on…` of a DOM object typed `((ev) => any) | null` (`el.onclick`), with no return type holding a promise or being `any`, nor a type parameter or `unknown`, but in a type declared in a file E1456 reads (a project's `run<T>(f: () => T): void` or `drop(f: () => unknown)`); the promise is passed on only where the call's own result carries it and that result is read, so a call whose result holds a promise (rule 1) is as a statement a floating promise; an overload of the callee that declares a listener type at the argument counts as meeting it. The message names what is accepted there: at a listener (a listener type, an `on…` property, `handleEvent`) `async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode`; at `Function` `async function given to a timer: await ctx.clock.after(ms, signal) in a task, or out.task`; elsewhere `async function given where its promise is dropped: await the calls, or take a Handler`;"
 // k.floating Forms 6 "a call whose type is or includes a promise (a union member, an optional) used as the operand of `!` or `typeof`, the condition of `if`, `while`, `for` or `?:`, an operand of a comparison, or an operand of `&&`, `||` or `??` itself so used, and a binding of one whose every use is such a test: `promise tested, not awaited: const p = f(); if (p) await p`."
 // Spec: k.floating, clause "With `maybeSave` typed `() => Promise<void> | undefined`, `if (!maybeSave()) use(1)`, `if (maybeSave()) use(1)`, `maybeSave() === undefined && use(1)` and `typeof maybeSave()` are one E1456 each, message `promise tested, not awaited: const p = f(); if (p) await p`, and `const p = maybeSave(); if (p) await p` is none."
@@ -6,6 +7,7 @@
 // Seed 1337 (the properties below). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` with `HEAD` of failures-support.ts plus the declarations each case names; `box` is declared in `modules/m/box.ts`.
 // Edges beyond the clauses: a result type the spec's "two levels" limit leaves out (three levels, a `Map`/`Set`/`Record` type argument, a function returning a promise) is asserted as the Principle states it (no form discards a failure: one E1456) where the spec is silent, and as the stated limit where rule 3 states one; each case says which.
 // ASSUMPTION (spec silent on the position): the count of E1456 is asserted, and the position only where a clause names it.
+import { testTime } from "@keel/tooling/test-time";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
@@ -347,5 +349,59 @@ describe("k.failures Floating promises 3: a call whose result holds a promise is
       );
     },
     CHECK_CASE_BOUND,
+  );
+});
+
+describe("k.floating 1: each type read once, five object types of one declaration deep at most", () => {
+  const statement = (decls: string, call: string) =>
+    of(diagsOf([manifest(), file(PATH, `${HEAD}${decls}export async function f() {\n  ${call}\n}\n`)]), "E1456");
+
+  test(
+    "a call whose result grows as it expands ends: `grow()` as a statement, `grow` typed `() => Grow<Promise<void>>` with `interface Grow<T> { value: T; deeper: Grow<{ v: T }> }`, is one E1456 at `grow`, message `promise not awaited, returned or passed on`",
+    () => {
+      const decls =
+        "interface Grow<T> { value: T; deeper: Grow<{ v: T }> }\ndeclare const grow: () => Grow<Promise<void>>\n";
+      const d = statement(decls, "grow()");
+      expect(d).toHaveLength(1);
+      expect(d[0]?.message).toBe(MSG);
+      const src = `${HEAD}${decls}export async function f() {\n  grow()\n}\n`;
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "grow()", HEAD.split("\n").length + 2));
+    },
+    // Covers the walk over a result type that grows as it expands: it ends.
+    testTime(120_000),
+  );
+
+  test(
+    "a call whose result grows as it expands and holds the promise in no property ends: `grow()` with `interface Grow<T> { deeper: Grow<{ v: T }> }` is none",
+    () => {
+      expect(
+        statement(
+          "interface Grow<T> { deeper: Grow<{ v: T }> }\ndeclare const grow: () => Grow<Promise<void>>\n",
+          "grow()",
+        ),
+      ).toEqual([]);
+    },
+    // Covers the walk over a result type that grows and never reaches its promise: it ends.
+    testTime(120_000),
+  );
+
+  const boxedPromise = (depth: number): string =>
+    `interface Box<T> { v: T }\ndeclare const deep: () => ${"Box<".repeat(depth)}Promise<void>${">".repeat(depth)}\n`;
+  test(
+    "a promise five object types of one declaration deep, `deep()` typed `() => Box<Box<Box<Box<Box<Promise<void>>>>>>`, is as a statement one E1456",
+    () => {
+      expect(statement(boxedPromise(5), "deep()")).toHaveLength(1);
+    },
+    // Covers a walk five levels into one declaration's object types.
+    testTime(120_000),
+  );
+
+  test(
+    "a promise six object types of one declaration deep, past the bound, is as a statement none",
+    () => {
+      expect(statement(boxedPromise(6), "deep()")).toEqual([]);
+    },
+    // Covers a walk six levels into one declaration's object types: it ends at the bound.
+    testTime(120_000),
   );
 });
