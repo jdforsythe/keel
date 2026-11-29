@@ -1,6 +1,6 @@
 # RFC 0261: stored is not handled
 
-Status: draft, amended after a break-it review (B1 to B3, M1 to M3 and its minor points are in the text). The decision to close the ways around E1453 and E1456 is the orchestrator's (the plan's D264); this RFC is the exact rule. Adds k.stored (a stored promise or `Result`: places, what reads one, used functions), k.given (one handed on: a lost type, parameters, containers) and k.host-work (`out.task`). Amends k.floating (rules 1 to 3, Owners, Scope, Conformance), k.failures (Sinks 4, Not held, Rules, two clauses), k.errors (E1453's line, Not held), k.host-code (`out`), k.task (one sentence), the `state` and `ui` area maps, and two glossary entries (`floating promise`, `task`). No new code: E1453 and E1456 gain forms and messages. From `tasks/0963-to-p1/red-team-floating.md`.
+Status: draft, amended after a break-it review of the text (B1 to B3, M1 to M3 and its minor points) and one of the build (D21 to D28). The decision to close the ways around E1453 and E1456 is the orchestrator's (the plan's D264); this RFC is the exact rule. Adds k.stored (a stored promise or `Result`: places, what reads one, used functions), k.given (one handed on: a lost type, parameters, containers) and k.host-work (`out.task`). Amends k.floating (rules 1 to 3, Owners, Scope, Conformance), k.failures (Sinks 4, Not held, Rules, two clauses), k.errors (E1453's line, Not held), k.host-code (`out`), k.task (one sentence), the `state` and `ui` area maps, and two glossary entries (`floating promise`, `task`). No new code: E1453 and E1456 gain forms and messages. From `tasks/0963-to-p1/red-team-floating.md`.
 
 Personas: A2 and its agent form (the listener that must await; reads every word of a refusal), A3 (a rule that holds without review), A7 (a red check names its cause), L2 and L3 (host element code that wraps an outside library), F1 (what a later change costs), L6 (a plain npm package's `any`).
 
@@ -25,6 +25,15 @@ Personas: A2 and its agent form (the listener that must await; reads every word 
 - D18: every clause that refuses names its message: a return and a name with a written type that keeps none have their own, and a field has a name's.
 - D19: `keel explain` of E1456 and E1453 fits k.explain's 120 tokens.
 - D20: a read counts in the function that declares its place or a used function inside it, so a parameter is judged in its own function whether or not that function is called. The failed half of a `Result` alone (`Err | undefined`, a `Result` narrowed by `!r.ok`) is a `Result`. A constructor's parameter property is no place: the instance holds it. A timer is `Function`, or the parameter of `setTimeout` or `setInterval` whatever its typing.
+
+- D21: a value that still keeps a `Result` where an expression statement ends, bare or awaited, is discarded there as a `Result` statement is: a collection given to a combinator (`await Promise.all(items.map((i) => saveItem(i)))`), an array literal, an iterator's step, a comma's operand, and a call whose result is an object with a `Result` property. The main line passed these forms before this RFC.
+- D22: a function is held to the function type it meets, the default library's aside. A parameter it takes a direct type from is a place with or without a written type, and a function that declares no parameter for one is refused at the function, with its own message. A default value is a stored value and the parameter its place. A function declared with no body is not held.
+- D23: a collection of object types with a property that is direct and keeps a `Result` is direct, to that one level; a name whose written type keeps a carrier and whose initializer is an object literal holding such a property is a place. A promise in a property of an object in a collection stays not held: its rejection reaches Run time, and the rule would refuse a list of jobs read for another field.
+- D24: a function given by name to a method (Reads 7) is judged as a literal is: its parameter's reads other than a return count, and what it returns counts through the call's own result.
+- D25: a value assigned to a property whose written type keeps none is refused at the value, whatever object holds the property. A `Result` in the `initial` given to `store()` is store state.
+- D26: a tuple's pattern that binds no name for a member keeping the carrier reads nothing. An assignment to a place is the place where it stands (`return (cached ??= load())`). A field read by a pattern of its instance (`const { items } = this`) moves to the name bound, and the rest of a pattern that holds a carrier property is a place. A bound function (`tick.bind(null)`) is read as the function.
+- D27: a getter's carrier, and a parameter handed on only in a cycle of calls, stay not held.
+- D28: one case under "not held" is one edit from the fixture's form: `export` on a reader nothing calls. A module's exports are other files' to call, and one file's verdict does not depend on them (D2, D5).
 
 ## Problem
 RFC 0245 closed stored promises with one test: does anything read the name. The red team (`tasks/0963-to-p1/red-team-floating.md`) ran 20 forms that pass that test while the outcome is dropped. A read of `ps.length`, `s.size` or `typeof last` counts as a read of the promise. An argument counts as passed on whatever the parameter's type, so `ignore(save())` with `ignore = (_p: unknown) => {}` passes. An export counts as read elsewhere. A closure nobody calls counts as a reader.
@@ -76,6 +85,10 @@ Used functions. A read counts only at a module's top level or in a function that
 | Object from other code | A carrier stored through a parameter's collection property, in an object a call returned, or in a `protected` or public field of an exported class. | none | not held |
 | Closure | A read counts only in a used function. | `const settled = async () => { await Promise.all(ps) }` with only `typeof settled` or `use(settled)` | E1456 at `ps` |
 | Cast | Under `as`, `satisfies`, a type assertion or `!` an expression is read by its operand's type. | `const p = save() as unknown; use(p)` | E1456 at `p` |
+| Statement | A value that still keeps a `Result` where an expression statement ends, bare or awaited, is discarded. | `await Promise.all(items.map((i) => saveItem(i)))`, `[rr()]`, `mk()` returning `{ id, r: Result<…> }` | E1453 at the expression |
+| Function given to a function type | Held to that type's parameters, the default library's aside: a parameter it takes a direct type from is a place, and a function that declares none for one is refused. | `const sink: (r: R) => void = () => {}`, `each(() => {})`, `{ take() {} }` for `take(r: R)` | E1453 at the function |
+| Default value | A stored value; the parameter is its place. | `function g(r = rr()) {}`; `function g(p: unknown = rr()) {}` | E1453 at `r`; E1453 at `rr` |
+| Object in a collection | A collection of object types with a property that is direct and keeps a `Result` is direct. | `const out = xs.map((n) => ({ n, r: rr() })); use(out.length)` | E1453 at `out` |
 | Callback given to a host API | k.floating 3: a function returning a promise, where the type it meets drops it. `Function` drops. An object literal's `handleEvent`, property or method, meets the listener type. | `setTimeout(async () => {}, 0)`, `{ async handleEvent() {} }` | E1456 at `async` |
 
 ### 3. The honest patterns, each passing
@@ -261,6 +274,20 @@ From the review. The last column is the clause that holds the case.
 | a `protected` field of an exported class, no reader | none: not held | | k.stored 12 |
 | `await ps[0]` with more in `ps`; a `push` after the drain | none: not held | | k.stored 14 |
 | `box.ps.push(save())`, `box` a parameter | none: not held | | k.given 10 |
+| `await Promise.all(items.map((i) => saveItem(i)))`, `[rr()]`, `mk()` as statements | E1453 | the expression | k.failures 12 |
+| `const [a] = await Promise.all([prr(), prr()])` | E1453 | `await` | k.failures 12 |
+| `const sink: (r: R) => void = () => {}`, `each(() => {})`, `{ take() {} }` | E1453 | the function | k.given 14 |
+| `each((r) => {})` | E1453, the parameter message | `r` | k.given 14 |
+| `function g(r = rr()) {}`; `function g(p: unknown = rr()) {}` | E1453 | `r`; `rr` | k.given 15 |
+| `xs.map((n) => ({ n, r: rr() }))` bound and read through `.length`; `{ id; r: R }[]` pushed to; `Map<string, { r: R }>` set | E1453 | the name | k.given 16 |
+| `const cfg: { writes: Map<string, R> } = { writes: new Map() }` stored into, read through `.size` | E1453 | `cfg` | k.given 16 |
+| `class S { last?: R }`, not exported, with `s.last = rr()` | E1453 | `last` | k.failures 13 |
+| `rs.map(codeOf)`, `rs.forEach(report)`, the named function reading `r.error` | none | | k.failures 13 |
+| `() => (cached ??= load())`; `const { items } = this` then awaited | none | | k.given 17 |
+| `setTimeout(tick.bind(null))`, `tick` an `async` function | E1456, the timer message | `tick` | k.failures 14 |
+| `const { n, ...others } = o; use(others)`, `o` a parameter with a `Result` property | E1453 | `others` | k.failures 14 |
+| `sink(rr())`, `declare function sink(r: R): void` | none: not held | | k.given 14 |
+| `xs.map((n) => ({ n, done: save() }))` read through `.length` | none: not held | | k.given 16 |
 | `function loop(p: Promise<void>) { loop(p) }` | none: not held | | k.given 11 |
 
 ### 5. The raw listener: `out.task(work)` (k.host-work)
@@ -319,6 +346,8 @@ Each is one line within 89 characters (k.check), and each names what is accepted
 | E1453 | a `Result` name with uses and no read | `Result's failure not read: return r, or use r.error` (unchanged text) | none |
 | E1456 | a promise returned under a written return type that keeps none | `promise returned where its type is lost: await it, or type the return as a promise` | none |
 | E1453 | the same of a `Result` | `Result returned where its type is lost: read its error, or type the return as a Result` | none |
+| E1456 | a function that meets a function type with a promise parameter and declares none | `function takes a promise and declares no parameter: declare it, then await or return it` | none |
+| E1453 | the same of a `Result` | `function takes a Result and declares no parameter: declare it, then read its error` | none |
 | E1456 | a promise that initializes or is assigned to a name or property whose written type keeps none | `promise stored where its type is lost: await it, or type the name as a promise` | none |
 | E1453 | the same of a `Result` | `Result stored where its type is lost: read its error, or type the name as a Result` | none |
 
@@ -361,8 +390,11 @@ k.stored, k.given and k.failures list these. Each is the price of a rule with no
 - A place read once and stored into again: `await ps[0]` with three promises in `ps`, a `push` after the drain. Which element a read reaches is flow.
 - A reader that is exported or given to a function type and never called.
 - A parameter a function hands only to itself, or two functions only to each other.
+- A carrier given to a function declared with no body in a file E1456 reads (`declare function sink(r: R): void`, an interface's method the file does not implement). No body is there to judge; what implements it is judged where it is written.
+- A promise in a property of an object in a collection (`{ id: string; done: Promise<void> }[]`). Its rejection still reaches Run time, and a rule there would refuse a list of jobs read for another field. The `Result` form is held (D23).
+- A carrier a getter makes (`get r() { return rr() }`). A property read is a use of what holds it, never a value made there.
 
-Each takes a typed helper or a second file written for the purpose. None is one edit from the fixture's form.
+Each takes a typed helper or a second file written for the purpose, but one: a reader that is exported and never called is one `export` from the fixture's form. A module's exports are other files' to call, and one file's verdict does not depend on them (D2, D5).
 
 ### 9. Buildable
 `packages/check/src/internal/floatingPromises.ts` holds every piece. `holds` is Keeps with its property rule. The `candidates` pass is the place pass: it gains parameters and their promise or `Result` properties, class fields, object-literal names and names bound to a call that carried an argument on, drops the `exported` test, and replaces "any reference" with "a reference in a reading position". The least set is one fixed point over the file's places, with moves as edges; the reported places are those no move leads from, and each place of a cycle. The `stores` pass and its `STORES` list go, since a collection is a place by its type. `declaredAt` already reads a parameter's declared type; the argument rule reads the resolved signature's parameter type and, where the declared type names a type parameter of the signature, the result type. `judgeMethod` reads `handleEvent` through `listenerAt`. `dropsType` gains `Function`. `failuresNotRead.ts` takes the same reading positions in place of `readsAt` on the name. The used-function test is one fixed point over the file's functions, named and literal, by the type each is given to. Cost: one more type query per use of a place; no new program, no file the type pass does not already read.
@@ -451,6 +483,16 @@ The two patterns of section 3 added with the build, owed:
 - k.given: `hub.delivering = prr()` with `hub` a parameter typed `{ delivering: Promise<unknown> | undefined }` is one E1453 at `prr`, the stored message; typed `Promise<Result<…>> | undefined`, none.
 - std.channels: a save the storage watch reports reaches a stream after the deliveries reported before it, and a shared read that fails ends the streams holding the watch as a drop, with no `unhandledRejection`.
 
+From the review of the build, owed; the clause holds the full text:
+- k.failures 12: a collection of `Result`s given to a combinator and dropped, an array literal, a call returning an object with a `Result` property, each as a statement: E1453, the discarded message; the same collection bound and read: none; a tuple's pattern that leaves a `Result` member unbound: E1453 at `await`.
+- k.failures 13: a field of a class that is not exported, stored into through an instance: E1453 at the field; a reader given by name: none; a named function that only returns its parameter, the call's result read through `.length`: E1453.
+- k.failures 14: a bound `async` function given to a timer: E1456, the timer's message; the rest of a pattern that holds a `Result` property, given to `unknown`: E1453 at the rest's name.
+- k.given 14: three functions that declare no parameter for a `Result` the type gives them: E1453 at the function, the undeclared message; a parameter typed by the function type, unread: E1453 at it; read: none; a function declared with no body: none.
+- k.given 15: a default value: E1453 at the parameter; under `unknown`: E1453 at the value, the stored-where-lost message.
+- k.given 16: four collections or objects holding a `Result` in a property, read through a size: E1453 at the name; read through the property: none; the promise form: none.
+- k.given 17: an assignment to a place returned, and a field read by a pattern and awaited: none.
+- std.channels-limits 5 to 8: a `committed` report of keys the stream does not follow reads nothing and ends nothing; 300 reports of a followed store give one `saved`; a publish answered before a save on another replica arrives before its `saved`; a failed read of a reported key ends the streams that take it as a drop.
+
 The fixture `packages/testing/conformance/fixtures/e2e/extra-pages.ts`: `offsiteMark` takes the form in section 5, and `mark()` gives `mount` its third parameter. Its end-to-end assertions on `a.offsite.out` (`reached`, `failed`) hold as written; any assertion on `data-settled` goes.
 
 ## Cost to existing code
@@ -493,7 +535,7 @@ None new. E1453 and E1456 gain forms; seven messages are new, and the dropped ca
 None: nothing is released. The golden apps and examples are rewritten in step 6.
 
 ## Token impact
-k.stored 3,086 tokens, k.given 2,060 and k.host-work 849, each a new section under 3,100. k.floating 2,432 to 3,096. k.failures 2,414 to 2,712. k.errors 2,377 to 2,404. k.task 2,983 to 2,999. k.host-code 1,003 to 1,015. The `state` and `ui` area listings, as `pnpm spec <area>` prints them, stay under 500. `keel explain E1456` 101 tokens and E1453 117, under k.explain's 120. k.stored has 14 tokens of room and k.floating 4: a later clause goes to k.given or a new section.
+k.stored 3,095 tokens, k.given 3,084 and k.host-work 874, each a new section under 3,100. k.floating 2,432 to 3,096. k.failures 2,414 to 3,059. std.channels 3,080, std.channels-limits 1,798. k.errors 2,377 to 2,404. k.task 2,983 to 2,999. k.host-code 1,003 to 1,015. The `state` and `ui` area listings, as `pnpm spec <area>` prints them, stay under 500. `keel explain E1456` 101 tokens and E1453 117, under k.explain's 120. k.stored has 5 tokens of room, k.floating 4, k.given 16 and k.failures 41: a later clause goes to a new section.
 
 ## Open questions
 The six of the first draft are settled as recommended: `out.task`; `Result` parameters judged; a size-only alias refused; an npm `any` parameter left not held; the `mount` fix kept; k.host-work split from k.host-code. Three remain from the review.

@@ -48,10 +48,23 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
   };
   const carrier = (t: ts.Type): boolean =>
     (t.flags & STRUCTURED) !== 0 && (isResultType(t, checker) || isThenableType(t, checker) || failed(t));
-  /** The bits of the direct types among `parts`. */
+  /** An object type, a default library's aside, with a property whose type is direct and keeps a `Result`. */
+  const holder = (t: ts.Type): number => {
+    if (t.isUnion()) {
+      let bits = 0;
+      for (const m of t.types) bits |= holder(m);
+      return bits;
+    }
+    if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0 || declaredIn(t, LIB)) return 0;
+    if (checker.isArrayType(t) || checker.isTupleType(t)) return 0;
+    for (const p of checker.getPropertiesOfType(t))
+      if ((direct(checker.getTypeOfSymbol(p)) & RESULT) !== 0) return RESULT | DIRECT;
+    return 0;
+  };
+  /** The bits of the direct types among `parts`, and of the object types among them that hold a `Result` in a property. */
   const of = (parts: readonly ts.Type[]): number => {
     let bits = 0;
-    for (const p of parts) bits |= direct(p);
+    for (const p of parts) bits |= direct(p) || holder(p);
     return bits;
   };
   const compute = (t: ts.Type): number => {
@@ -61,7 +74,11 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
       const inner = awaited === undefined || awaited === t ? 0 : kept(awaited);
       return PROMISE | DIRECT | (inner & RESULT);
     }
-    if (t.isUnion()) return (failed(t) ? RESULT | DIRECT : 0) | of(t.types);
+    if (t.isUnion()) {
+      let bits = failed(t) ? RESULT | DIRECT : 0;
+      for (const m of t.types) bits |= direct(m);
+      return bits;
+    }
     if (failed(t)) return RESULT | DIRECT;
     if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0) return 0;
     if (checker.isArrayType(t) || checker.isTupleType(t) || container(t)) return of(typeArgumentsOf(t, checker));
@@ -92,5 +109,5 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
     kepts.set(t, bits);
     return bits;
   };
-  return { direct, kept, carrier };
+  return { direct, kept, carrier, holder };
 }

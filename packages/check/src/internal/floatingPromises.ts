@@ -242,8 +242,10 @@ function listenerAt(call: ts.CallExpression | ts.NewExpression, index: number, c
   });
 }
 
-/** A function-valued expression worth asking the checker about: a function literal, a name or a property read. */
+/** A function-valued expression worth asking the checker about: a function literal, a name, a property read, or a `bind` of one. */
 function callbackShaped(e: ts.Expression): boolean {
+  if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && e.expression.name.text === "bind")
+    return callbackShaped(e.expression.expression);
   return ts.isArrowFunction(e) || ts.isFunctionExpression(e) || ts.isIdentifier(e) || ts.isPropertyAccessExpression(e);
 }
 
@@ -661,7 +663,7 @@ export function floatingPromises(
   visit(sf);
   // A made value in a position that reads nothing is one diagnostic: a statement rule's, where one sits there.
   const taken = new Set(out.map((f) => f.at));
-  for (const f of stored.found) if (f.soft !== true || !taken.has(f.at)) out.push(f);
+  for (const f of stored.found) if (f.soft !== true || (!taken.has(f.at) && !skip.has(f.at))) out.push(f);
   const seen = new Set<string>();
   return out.filter((f) => {
     const key = `${f.code} ${String(f.at)} ${f.message}`;

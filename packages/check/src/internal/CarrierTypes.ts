@@ -11,4 +11,6 @@ export type CarrierTypes = {
   readonly kept: (t: ts.Type) => number;
   /** Whether `t` is a promise, a `Result`, or a union with one: a carrier itself, no collection of them. */
   readonly carrier: (t: ts.Type) => boolean;
+  /** The bits 2 and 4 of an object type, a default library's aside, with a property whose type is direct and keeps a `Result`; 0 for any other. */
+  readonly holder: (t: ts.Type) => number;
 };

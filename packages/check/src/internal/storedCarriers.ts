@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { typeArgumentsOf } from "../../unsafe/typeArgumentsOf.ts";
 import { FAILURE_NOT_READ } from "./FAILURE_NOT_READ.ts";
 import type { Floating } from "./Floating.ts";
 import { RESULT_DISCARDED } from "./RESULT_DISCARDED.ts";
@@ -37,6 +38,13 @@ const LOST = {
   ],
 } as const;
 type How = keyof typeof LOST;
+/** A function that meets a function type with a carrier parameter and declares none for it (k.given Parameters). */
+const UNDECLARED = [
+  "function takes a promise and declares no parameter: declare it, then await or return it",
+  "function takes a Result and declares no parameter: declare it, then read its error",
+] as const;
+const LIB = /[\\/]typescript[\\/]lib[\\/]/;
+const STORE = /[\\/]store[\\/]/;
 
 /** What may hold a carrier (k.stored Places): a name, a parameter (or a property of one), a field, a callback's parameter. */
 type Place = {
@@ -57,6 +65,8 @@ type Place = {
   readonly moves: Place[];
   /** The callback parameters that take its elements (Reads 7). */
   readonly feeds: Place[];
+  /** Read in a position other than a return: what a function given by name to a method must have (Reads 7). */
+  taken: boolean;
 };
 
 /** A value on its way: a use of a place, or a value made here (a call, a `new`, a literal holding one). */
@@ -72,7 +82,7 @@ type Origin = {
 };
 
 type Outcome =
-  | { readonly t: "read" }
+  | { readonly t: "read"; readonly returned?: true }
   | { readonly t: "move"; readonly to: readonly Place[] }
   | { readonly t: "lost"; readonly at: ts.Node; readonly how: How }
   | { readonly t: "none"; readonly at: ts.Node; readonly tested: boolean; readonly quiet: boolean }
@@ -80,6 +90,7 @@ type Outcome =
   | { readonly t: "skip" };
 
 const READ: Outcome = { t: "read" };
+const RETURNED: Outcome = { t: "read", returned: true };
 const SKIP: Outcome = { t: "skip" };
 
 const ASSIGNS = new Set([
@@ -95,8 +106,9 @@ const COMPOUND = new Set([
   ts.SyntaxKind.SlashEqualsToken,
 ]);
 
+type Literal = ts.ArrowFunction | ts.FunctionExpression;
 /** `n` where it is a function literal. */
-const fnLiteral = (n: ts.Node): ts.ArrowFunction | ts.FunctionExpression | undefined =>
+const fnLiteral = (n: ts.Node): Literal | undefined =>
   ts.isArrowFunction(n) || ts.isFunctionExpression(n) ? n : undefined;
 
 /** Through parentheses, casts and `!`: an expression is read by its operand's type (k.stored Keeps). */
@@ -165,7 +177,9 @@ function homeOf(n: ts.Node): ts.Node | undefined {
  * given where their type is lost. A place is a name, a parameter (or a carrier property of an object-typed one), a
  * field, or a name bound to an object made here; a use of one reads its outcome in the seven positions of k.stored
  * Reads, in the function that declares the place or a used function inside it; the places with a read are a least
- * set over the moves between places. `owned` says which files' types make a parameter's properties places.
+ * set over the moves between places. A value that still keeps a `Result` where a statement ends is discarded there, and
+ * a function that meets a function type with a parameter of direct type and declares none for it is reported at the
+ * function. `owned` says which files' types make a parameter's properties places.
  */
 export function storedCarriers(
   sf: ts.SourceFile,
@@ -210,6 +224,7 @@ export function storedCarriers(
       tests: 0,
       moves: [],
       feeds: [],
+      taken: false,
     };
     const list = places.get(sym);
     if (list === undefined) places.set(sym, [p]);
@@ -260,11 +275,74 @@ export function storedCarriers(
     return out;
   };
 
+  /**
+   * The signature of the function type a function meets, where that type is not the default library's: a literal by
+   * its contextual type, an object literal's method by the type the literal meets, a class's method by a type its
+   * class implements or extends.
+   */
+  const metSignature = (fn: ts.Node): ts.Signature | undefined => {
+    let t: ts.Type | undefined;
+    if (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) t = checker.getContextualType(fn);
+    else if (ts.isMethodDeclaration(fn) && ts.isIdentifier(fn.name)) {
+      const holder = fn.parent;
+      const name = fn.name.text;
+      const member = (of: ts.Type | undefined): ts.Type | undefined => {
+        if (of === undefined) return undefined;
+        const prop = checker.getPropertyOfType(checker.getNonNullableType(of), name);
+        return prop === undefined ? undefined : checker.getTypeOfSymbolAtLocation(prop, fn);
+      };
+      if (ts.isObjectLiteralExpression(holder)) t = member(checker.getContextualType(holder));
+      else
+        for (const clause of holder.heritageClauses ?? [])
+          for (const base of clause.types) t ??= member(checker.getTypeAtLocation(base));
+    }
+    if (t === undefined) return undefined;
+    const sigs = checker.getNonNullableType(t).getCallSignatures();
+    const sig = sigs.length === 1 ? sigs[0] : undefined;
+    const decl = sig?.getDeclaration();
+    if (sig === undefined || decl === undefined || decl === fn || LIB.test(decl.getSourceFile().fileName))
+      return undefined;
+    return sig;
+  };
+  /** A function that meets a function type with a parameter of direct type and declares no parameter there: reported at the function. */
+  const undeclared = (fn: ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration): void => {
+    if (fn.body === undefined || fn.parameters.some((p) => p.dotDotDotToken !== undefined)) return;
+    const sig = metSignature(fn);
+    if (sig === undefined) return;
+    const own = fn.parameters.filter((p) => !(ts.isIdentifier(p.name) && p.name.text === "this")).length;
+    let bits = 0;
+    sig.getParameters().forEach((p, i) => {
+      if (i >= own) bits |= types.direct(checker.getTypeOfSymbolAtLocation(p, fn));
+    });
+    if (bits === 0) return;
+    const result = (bits & RESULT) !== 0;
+    found.push({
+      code: result ? "E1453" : "E1456",
+      at: fn.getStart(sf),
+      message: UNDECLARED[result ? 1 : 0],
+      fix: null,
+      see: "k.given",
+    });
+  };
+
   /** A parameter of a function with a body: a place when its written type is direct, or for each carrier property of an owned object type. */
   const parameter = (p: ts.ParameterDeclaration): void => {
-    if (p.type === undefined || ts.getModifiers(p) !== undefined) return;
+    if (ts.getModifiers(p) !== undefined) return;
     const fn = p.parent;
     if (!ts.isFunctionLike(fn) || !("body" in fn) || fn.body === undefined) return;
+    if (p.type === undefined) {
+      if (!ts.isIdentifier(p.name) || p.name.text === "this") return;
+      // A default value is a stored value; a parameter typed by the function type the function meets is judged as written.
+      const bits =
+        p.initializer !== undefined
+          ? types.direct(typeOf(operand(p.initializer)))
+          : metSignature(fn) === undefined
+            ? 0
+            : types.direct(typeOf(p.name));
+      const sym = bits === 0 ? undefined : checker.getSymbolAtLocation(p.name);
+      if (sym !== undefined) add(sym, p.name, bits, "param", true);
+      return;
+    }
     const t = checker.getTypeFromTypeNode(p.type);
     const bits = types.direct(t);
     if (ts.isIdentifier(p.name)) {
@@ -313,9 +391,21 @@ export function storedCarriers(
       d.type !== undefined || d.initializer === undefined
         ? types.direct(typeOf(d.name))
         : types.direct(typeOf(operand(d.initializer)));
-    if (bits === 0) return;
     const sym = checker.getSymbolAtLocation(d.name);
     if (sym === undefined) return;
+    if (bits === 0) {
+      // An object literal under a written type that keeps a carrier: the object was made here, and holds none yet.
+      const lit = d.type === undefined || d.initializer === undefined ? undefined : operand(d.initializer);
+      const holds =
+        lit !== undefined &&
+        ts.isObjectLiteralExpression(lit) &&
+        lit.properties.some((m) => {
+          const met = ts.isPropertyAssignment(m) ? checker.getContextualType(m.initializer) : undefined;
+          return met !== undefined && types.kept(met) !== 0;
+        });
+      if (holds) add(sym, d.name, types.kept(typeOf(d.name)), "name", false).exported = exported;
+      return;
+    }
     const loop = ts.isVariableDeclarationList(d.parent) && ts.isForOfStatement(d.parent.parent);
     add(sym, d.name, bits, "name", loop || (d.initializer !== undefined && !emptyMaker(d.initializer))).exported =
       exported;
@@ -345,6 +435,7 @@ export function storedCarriers(
     if (ts.isVariableDeclaration(n)) variable(n);
     else if (ts.isParameter(n)) parameter(n);
     else if (ts.isPropertyDeclaration(n)) field(n);
+    else if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isMethodDeclaration(n)) undeclared(n);
     ts.forEachChild(n, walk);
     if (ts.isCallExpression(n) || ts.isNewExpression(n)) calls.push(n);
   };
@@ -378,8 +469,15 @@ export function storedCarriers(
     if (known !== undefined) return known;
     if (places.has(sym)) return undefined;
     const d = sym.valueDeclaration;
-    if (d === undefined || !ts.isVariableDeclaration(d) || d.getSourceFile() !== sf || !ts.isIdentifier(d.name))
-      return undefined;
+    if (d === undefined || d.getSourceFile() !== sf) return undefined;
+    if (ts.isBindingElement(d) && ts.isIdentifier(d.name)) {
+      // A name a variable's pattern binds: a rest that holds the carrier, an element of a collection.
+      let root: ts.Node = d;
+      while (ts.isBindingElement(root) || ts.isObjectBindingPattern(root) || ts.isArrayBindingPattern(root))
+        root = root.parent;
+      return ts.isVariableDeclaration(root) ? add(sym, d.name, kind, "name", false) : undefined;
+    }
+    if (!ts.isVariableDeclaration(d) || !ts.isIdentifier(d.name)) return undefined;
     if ((ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Ambient) !== 0) return undefined;
     const statement = statementOf(d);
     const place = add(sym, d.name, kind, "name", false);
@@ -447,6 +545,8 @@ export function storedCarriers(
     const none = (tested = false, quiet = false): Outcome => ({ t: "none", at: top, tested, quiet });
     const lost = (how: How): Outcome => ({ t: "lost", at: top, how });
     const keeps = (t: ts.Type): boolean => (types.kept(t) & o.kind) !== 0;
+    // A promise in a statement's value is the statement rule's (k.floating 1); a `Result` there is reported here.
+    const quietLeaf = (leaf: ts.Node): boolean => o.kind === PROMISE && statementLeaf(leaf);
     const step = (next: ts.Node): void => {
       top = next;
       n = next;
@@ -458,14 +558,36 @@ export function storedCarriers(
       if (o.place !== undefined || !o.empty) q.stored = true;
       return { t: "move", to: [q] };
     };
+    /** Whether an array pattern leaves a member of the tuple it takes that keeps the carrier with no name. */
+    const unbound = (pattern: ts.ArrayBindingPattern): boolean => {
+      const t = typeOf(pattern);
+      if (!checker.isTupleType(t)) return false;
+      const members = typeArgumentsOf(t, checker);
+      const rest = pattern.elements.findIndex((el) => ts.isBindingElement(el) && el.dotDotDotToken !== undefined);
+      return members.some((m, i) => {
+        if (!keeps(m) || (rest >= 0 && i >= rest)) return false;
+        const el = pattern.elements[i];
+        return el === undefined || ts.isOmittedExpression(el);
+      });
+    };
+    const restName = (id: ts.Identifier): boolean =>
+      ts.isBindingElement(id.parent) && id.parent.dotDotDotToken !== undefined && id.parent.name === id;
     /** The names a pattern or a `for…of` binds: a move to each that is a place (Reads 6). */
     const bound = (pattern: ts.BindingName): Outcome => {
       if (path.length > 0) {
         if (!ts.isObjectBindingPattern(pattern)) return SKIP;
         let at: ts.ObjectBindingPattern = pattern;
         for (let i = 0; i < path.length; i++) {
-          if (at.elements.some((el) => el.dotDotDotToken !== undefined)) return READ;
-          const el = at.elements.find((x) => (x.propertyName ?? x.name).getText(sf) === path[i]);
+          const el = at.elements.find(
+            (x) => x.dotDotDotToken === undefined && (x.propertyName ?? x.name).getText(sf) === path[i],
+          );
+          const rest = el === undefined ? at.elements.find((x) => x.dotDotDotToken !== undefined) : undefined;
+          if (rest !== undefined) {
+            // The rest holds the property: its name is a place.
+            const sym = checker.getSymbolAtLocation(rest.name);
+            const q = sym === undefined ? undefined : made(sym, o.kind);
+            return q === undefined ? READ : moveTo(q);
+          }
           if (el === undefined) return SKIP;
           if (ts.isObjectBindingPattern(el.name)) at = el.name;
           else if (i === path.length - 1 && ts.isIdentifier(el.name)) {
@@ -475,11 +597,15 @@ export function storedCarriers(
         }
         return none();
       }
+      if (ts.isArrayBindingPattern(pattern) && unbound(pattern)) return none();
       const ids: ts.Identifier[] = [];
       names(pattern, ids);
       const to: Place[] = [];
       for (const id of ids) {
-        const q = placeOf(checker.getSymbolAtLocation(id));
+        const sym = checker.getSymbolAtLocation(id);
+        // A name that takes an object holding a `Result` in a property, or the rest of one, holds it.
+        const holds = (types.holder(typeOf(id)) & o.kind) !== 0 || (restName(id) && keeps(typeOf(id)));
+        const q = placeOf(sym) ?? (holds && sym !== undefined ? made(sym, o.kind) : undefined);
         if (q !== undefined && (o.kind === PROMISE || q.kind === RESULT)) {
           q.stored = true;
           to.push(q);
@@ -515,12 +641,14 @@ export function storedCarriers(
           continue;
         }
         if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.CommaToken) {
-          if (p.right !== n) return none(op === ts.SyntaxKind.AmpersandAmpersandToken, statementLeaf(p));
+          if (p.right !== n) return none(op === ts.SyntaxKind.AmpersandAmpersandToken, quietLeaf(p));
           n = p;
           continue;
         }
         if (ASSIGNS.has(op) && p.right === n) {
           if (path.length > 0) return READ;
+          // A property or element whose written type keeps none loses it, whatever holds the property.
+          if (!ts.isIdentifier(p.left) && !keeps(typeOf(p.left))) return lost("stored");
           const q = ts.isIdentifier(p.left)
             ? (placeOf(checker.getSymbolAtLocation(p.left)) ?? assignedName(p.left, o.kind))
             : targetPlace(p.left, o.kind);
@@ -546,7 +674,7 @@ export function storedCarriers(
         if (ts.isCallExpression(call) && call.expression === p) {
           // Reads 7: a parameter of a function literal given to the method takes the elements.
           for (const a of call.arguments) {
-            const fn = fnLiteral(a);
+            const fn = fnLiteral(a) ?? namedFunction(a);
             if (fn === undefined) continue;
             for (const q of callbackPlaces(fn, o.kind)) {
               if (o.place === undefined) fed.push(q);
@@ -559,7 +687,7 @@ export function storedCarriers(
           step(call);
           continue;
         }
-        if (o.kind === RESULT && name === "error" && !isThenableType(typeOf(n), checker))
+        if (o.kind === RESULT && name === "error" && types.carrier(typeOf(n)) && !isThenableType(typeOf(n), checker))
           return readsAt(p, sf, checker) ? READ : none();
         if (keeps(typeOf(p))) {
           step(p);
@@ -579,6 +707,8 @@ export function storedCarriers(
       const host = arg.parent;
       if ((ts.isCallExpression(host) || ts.isNewExpression(host)) && host.expression !== arg && ts.isExpression(arg)) {
         if (ts.isCallExpression(host) && host.expression.kind === ts.SyntaxKind.ImportKeyword) return none();
+        // A store's initial state is store state (k.given Not held).
+        if (ts.isCallExpression(host) && host.arguments[1] === arg && storeCall(host)) return READ;
         const given = meets(host, arg, o.kind, path.length > 0);
         if (given === "lost") return lost("given");
         if (given === "kept") {
@@ -591,6 +721,9 @@ export function storedCarriers(
         }
         if (path.length > 0) return READ;
         if (!keeps(typeOf(host))) return lost("given");
+        // A place given beside a carrier to a call that carries both on (`Object.assign(o, { a: save() })`) is stored into.
+        if (o.place !== undefined && (host.arguments ?? []).some((a) => a !== arg && types.kept(typeOf(a)) !== 0))
+          o.place.stored = true;
         object = true;
         step(host);
         continue;
@@ -612,7 +745,7 @@ export function storedCarriers(
         // An element a callback returns counts only through the call's own result (Reads 7).
         if (o.place?.form === "callback" && fn === homeOf(o.place.id)) return none();
         const written = fn !== undefined && ts.isFunctionLike(fn) ? fn.type : undefined;
-        if (written === undefined || keeps(checker.getTypeFromTypeNode(written))) return READ;
+        if (written === undefined || keeps(checker.getTypeFromTypeNode(written))) return RETURNED;
         return lost("returned");
       }
       if (ts.isVariableDeclaration(p) && p.initializer === n) {
@@ -642,9 +775,19 @@ export function storedCarriers(
         if (q !== undefined) return moveTo(q);
         return keeps(typeOf(p.name)) ? READ : lost("stored");
       }
+      if (ts.isParameter(p) && p.initializer === n) {
+        // A default value is a stored value: the parameter is its place, and a written type that keeps none loses it.
+        const q = ts.isIdentifier(p.name) ? placeOf(checker.getSymbolAtLocation(p.name)) : undefined;
+        if (q !== undefined) return moveTo(q);
+        return p.type === undefined || keeps(typeOf(p.name)) ? READ : lost("stored");
+      }
+      if (ts.isBindingElement(p) && p.initializer === n) {
+        const q = ts.isIdentifier(p.name) ? placeOf(checker.getSymbolAtLocation(p.name)) : undefined;
+        return q === undefined ? READ : moveTo(q);
+      }
       if (ts.isParameter(p) || ts.isBindingElement(p)) return READ;
       if (ts.isExportAssignment(p)) return { t: "exported", at: top };
-      if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) return none(false, statementLeaf(n));
+      if (ts.isExpressionStatement(p) || ts.isVoidExpression(p)) return none(false, quietLeaf(n));
       return none(isTested(n));
     }
   };
@@ -698,9 +841,25 @@ export function storedCarriers(
     return generic ? "carried" : "kept";
   };
 
+  /** The function a name is bound to in this file: a declaration with a body, or a literal that initializes a name. */
+  const namedFunction = (e: ts.Expression): Literal | ts.FunctionDeclaration | undefined => {
+    const x = operand(e);
+    const d = ts.isIdentifier(x) ? checker.getSymbolAtLocation(x)?.valueDeclaration : undefined;
+    if (d === undefined || d.getSourceFile() !== sf) return undefined;
+    if (ts.isFunctionDeclaration(d)) return d.body === undefined ? undefined : d;
+    return ts.isVariableDeclaration(d) && d.initializer !== undefined ? fnLiteral(operand(d.initializer)) : undefined;
+  };
+  /** Whether `call` is `@keel/store`'s `store`, through aliases. */
+  const storeCall = (call: ts.CallExpression): boolean => {
+    const sym = checker.getSymbolAtLocation(call.expression);
+    const target = sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+    const file = target?.declarations?.[0]?.getSourceFile().fileName;
+    return target?.getName() === "store" && file !== undefined && STORE.test(file);
+  };
+
   const callbacks = new Map<ts.Node, Place[]>();
   /** The parameters of a function literal that take a carrier of `kind`: a place each, read in the literal's own body. */
-  const callbackPlaces = (fn: ts.ArrowFunction | ts.FunctionExpression, kind: Kind): readonly Place[] => {
+  const callbackPlaces = (fn: Literal | ts.FunctionDeclaration, kind: Kind): readonly Place[] => {
     let list = callbacks.get(fn);
     if (list === undefined) {
       list = [];
@@ -712,12 +871,35 @@ export function storedCarriers(
         const known = placeOf(sym);
         if (known !== undefined) list.push(known);
         else if (!places.has(sym)) {
-          const bits = types.direct(typeOf(p.name));
+          const bits = types.direct(typeOf(p.name)) || types.holder(typeOf(p.name));
           if (bits !== 0) list.push(add(sym, p.name, bits, "callback", true));
         }
       }
     }
     return list.filter((q) => q.kind === kind);
+  };
+
+  /**
+   * A call that is a statement's value, bare or awaited, whose result is an object with a `Result` in a property:
+   * discarded as a statement of a `Result` is.
+   */
+  const dropped = (c: ts.CallExpression | ts.NewExpression): void => {
+    let n: ts.Node = c;
+    while (ts.isParenthesizedExpression(n.parent) || ts.isAwaitExpression(n.parent) || ts.isVoidExpression(n.parent))
+      n = n.parent;
+    if (!ts.isExpressionStatement(n.parent)) return;
+    const t = typeOf(c);
+    if (types.holder(checker.getAwaitedType(t) ?? t) === 0) return;
+    const decl = checker.getResolvedSignature(c)?.getDeclaration();
+    if (decl?.type?.kind === ts.SyntaxKind.ThisType) return;
+    found.push({
+      code: "E1453",
+      at: n.getStart(sf),
+      message: RESULT_DISCARDED,
+      fix: null,
+      see: "k.failures",
+      soft: true,
+    });
   };
 
   /** Each call or `new` whose value is made here: a direct type no receiver gave it, or an argument carried on. */
@@ -726,6 +908,7 @@ export function storedCarriers(
     if (continued.has(c)) return;
     const was = carried.get(c);
     const bits = was ?? types.direct(typeOf(c));
+    if (bits === 0 && !extends_(c)) dropped(c);
     if (bits === 0 || extends_(c)) return;
     const kind = was ?? kindOf(bits);
     fed = [];
@@ -794,19 +977,47 @@ export function storedCarriers(
       start = ref.parent;
     } else if (ts.isPropertyAccessExpression(ref.parent) && ref.parent.name === ref) return;
     const write = written(start);
+    const alive = live(start, place);
+    const apply = (o: Outcome): void => {
+      if (o.t === "read") {
+        place.read = true;
+        if (o.returned !== true) place.taken = true;
+      } else if (o.t === "move") for (const q of o.to) if (!place.moves.includes(q)) place.moves.push(q);
+    };
     if (write !== undefined) {
       if (!emptyMaker(write.right) && types.kept(typeOf(write.right)) !== 0) place.stored = true;
       uses.add(start);
+      // An assignment to the place is its value where it stands: `return (cached ??= load())` returns the place.
+      if (write.left === start && alive && ASSIGNS.has(write.operatorToken.kind)) {
+        const o = climb(write, { kind: place.kind, place, empty: false, live: alive, carried: false });
+        if (o.t === "read" || o.t === "move") apply(o);
+      }
       return;
     }
-    const alive = live(start, place);
     const o = climb(start, { kind: place.kind, place, empty: false, live: alive, carried: false });
     if (o.t === "skip") return;
     place.uses++;
     if (o.t === "none" && o.tested) place.tests++;
-    if (!alive) return;
-    if (o.t === "read") place.read = true;
-    else if (o.t === "move") for (const q of o.to) if (!place.moves.includes(q)) place.moves.push(q);
+    if (alive) apply(o);
+  };
+
+  /** A field read by a destructuring (`const { items } = this`): a move to the name it binds (Reads 6). */
+  const destructured = (place: Place, id: ts.Node): void => {
+    const el = id.parent;
+    if (!ts.isBindingElement(el) || el.dotDotDotToken !== undefined || (el.propertyName ?? el.name) !== id) return;
+    const pattern = el.parent;
+    if (!ts.isObjectBindingPattern(pattern)) return;
+    const prop = checker.getPropertyOfType(typeOf(pattern), place.sym.getName());
+    const own = place.sym.declarations ?? [];
+    if (prop === undefined || !(prop.declarations ?? []).some((d) => own.includes(d))) return;
+    place.uses++;
+    if (!live(el, place)) return;
+    const q = ts.isIdentifier(el.name) ? placeOf(checker.getSymbolAtLocation(el.name)) : undefined;
+    if (q === undefined) place.read = true;
+    else {
+      q.stored = true;
+      if (!place.moves.includes(q)) place.moves.push(q);
+    }
   };
 
   for (const c of calls) value(c);
@@ -815,6 +1026,7 @@ export function storedCarriers(
     if (place !== undefined) {
       i++;
       for (const ref of refs(place.sym)) use(place, ref);
+      if (place.form === "field") for (const id of byText.get(place.sym.getName()) ?? []) destructured(place, id);
       continue;
     }
     const c = late[j++];
@@ -825,11 +1037,18 @@ export function storedCarriers(
   const all = [...places.values()].flat();
   for (let grew = true; grew; ) {
     grew = false;
-    for (const p of all)
-      if (!p.read && (p.moves.some((q) => q.read) || p.feeds.some((q) => q.read))) {
+    for (const p of all) {
+      // A function given by name feeds through its parameter's reads other than a return, as a literal's do (Reads 7).
+      const took = p.moves.some((q) => q.taken) || p.feeds.some((q) => (q.form === "callback" ? q.read : q.taken));
+      if ((!p.read || !p.taken) && took) {
+        p.read = true;
+        p.taken = true;
+        grew = true;
+      } else if (!p.read && p.moves.some((q) => q.read)) {
         p.read = true;
         grew = true;
       }
+    }
   }
   /** Whether a move leads from `p` back to it. */
   const cycles = (p: Place): boolean => {
