@@ -1,4 +1,4 @@
-// k.motion, clause "E1830: a flash. Over one iteration's frame pairs in offset order (with `from` at 0%, `to` at 100%, the frames written, and the last back to the first when it repeats without `alternate`), a change is a pair whose `bg` luminances differ by 0.1 or more with the darker below 0.8, or whose `opacity` differs by 0.5 or more; flashes per second are changes ÷ 2 ÷ duration. Over 3, playing at least 1 s, is E1830 `animation \"<name>\" flashes <n> times a second; at most 3: slow \"<duration>\" to <ms>ms or more`, `<ms>` the least that passes. The `reduced` form is judged too, at reduced values."
+// k.motion-rules, clause "E1830: a flash. Over one iteration's frame pairs in offset order (with `from` at 0%, `to` at 100%, the frames written, and the last back to the first when it repeats without `alternate`), a change is a pair whose `bg` luminances differ by 0.1 or more (an overlay's is its value composited over each of its `over` colors, in each scheme, as k.values judges contrast) with the darker below 0.8, or whose `opacity` differs by 0.5 or more; flashes per second are changes ÷ 2 ÷ duration. Over 3, playing at least 1 s, is E1830 `animation \"<name>\" flashes <n> times a second; at most 3: slow \"<duration>\" to <ms>ms or more`, `<ms>` the least that passes. The `reduced` form is judged too, at reduced values."
 // Seed: 1337 (property over the duration in ms).
 // Assumed: `blink` (`from` `text`, `to` `surface`, repeating) has two changes per iteration, so a duration `d` ms flashes 1000/d times a second and the least duration that passes is 334ms; the message's `<n>` is not asserted for the reduced form.
 import fc from "fast-check";
@@ -13,7 +13,7 @@ const tokens = (d: unknown, keyframes: Record<string, unknown>) =>
   tokensWith({ ease: { out: "cubic-bezier(0.2, 0, 0, 1)" }, motion: { d }, keyframes });
 const blink = { from: { bg: "text" }, to: { bg: "surface" } };
 
-describe("k.motion Checks: E1830 names the duration that passes", () => {
+describe("k.motion-rules Checks: E1830 names the duration that passes", () => {
   test('an infinite `blink` of `d` ms is E1830 exactly when 1000 / d is over 3, and its message ends `slow "d" to 334ms or more` (property)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 50, max: 800 }), (ms) => {

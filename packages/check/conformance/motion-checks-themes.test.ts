@@ -1,5 +1,5 @@
-// k.motion, clause "E1828: an `animate` with no `timeline` playing over 5 s (`'infinite'`, or `delay + iterations × duration` over 5,000 ms at full values, at the base values or under any theme) whose element has no `paused` bound to a signal or computed."
-// k.motion, clause "E1829: a `transition` listing `shift`, `scale` or `rotate` whose `duration` has a `reduced` above `0ms` at the base values or under any theme: `<prop> moves for <t> under reduced motion; give \"<duration>\" reduced 0ms`."
+// k.motion-rules, clause "E1828: an `animate` with no `timeline` playing over 5 s (`'infinite'`, or `delay + iterations × duration` over 5,000 ms at full values, at the base values or under any theme) whose element has no `paused` bound to a signal or computed."
+// k.motion-rules, clause "E1829: a `transition` listing `shift`, `scale` or `rotate` whose `duration` has a `reduced` above `0ms` at the base values or under any theme: `<prop> moves for <t> under reduced motion; give \"<duration>\" reduced 0ms`."
 // Seed: 1337 (properties over the iteration count and the delay).
 // Assumed: a theme's `motion` entry is written as the k.motion Conformance clause for themes writes it (`themes: { calm: { motion: { b: '400ms' } } }`), and a `delay` names a `motion` token as `duration` does; `brandTokens` has `fast` as `120ms`.
 import fc from "fast-check";
@@ -16,7 +16,7 @@ const spin = (extra: Record<string, unknown> = {}) =>
 const animate = (extra: string): string =>
   page(`<Box animate={{ name: 'spin', duration: 'fast', ease: 'out', ${extra} }}>x</Box>`);
 
-describe("k.motion Checks: E1828 counts the delay and judges every theme", () => {
+describe("k.motion-rules Checks: E1828 counts the delay and judges every theme", () => {
   test("`delay + iterations x duration` over 5,000 ms is one E1828, at most 5,000 ms none (property over iterations, with `delay: 'fast'`)", () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 100 }), (n) => {
@@ -35,7 +35,7 @@ describe("k.motion Checks: E1828 counts the delay and judges every theme", () =>
   });
 });
 
-describe("k.motion Checks: E1829 judges every theme", () => {
+describe("k.motion-rules Checks: E1829 judges every theme", () => {
   const tr = page("<Box transition={{ props: ['shift'], duration: 'lift', ease: 'out' }}>x</Box>");
   const base = (extra: Record<string, unknown> = {}) =>
     tokensWith({

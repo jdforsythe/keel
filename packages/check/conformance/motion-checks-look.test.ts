@@ -1,4 +1,4 @@
-// k.motion, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check"
+// k.motion-rules, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check"
 // Seed: 1337 (property over the iteration counts a look's `animate` writes).
 // Built as motion-checks.test.ts judges a use: `check()` over one page with the tokens as an artifact. The look `spinning` holds the `animate` of the E1828 clause
 // (`spin`, `fast`, `'infinite'`), the look `lifting` the `transition` of the E1829 clause (`shift` over `lift`, reduced `150ms`); a `Box` writing only
@@ -20,7 +20,7 @@ const tokens = (animate: Readonly<Record<string, unknown>>) =>
     },
   });
 
-describe("k.motion Checks: the look a `look` string attribute names", () => {
+describe("k.motion-rules Checks: the look a `look` string attribute names", () => {
   test('`<Box look="spinning">` whose look\'s `animate` plays without end is one E1828 `animation "spin" plays without end with no paused control`', () => {
     expect(
       diagnosticsOf(page('<Box look="spinning">x</Box>'), tokens({ iterations: "infinite" }), "E1828").map(

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// k.motion, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check (its classes, a look's among them, and its role's `base` set; k.a11y Claims maps E1828 to 2.2.2, E1829 to 2.3.3, E1830 to 2.3.1)"
+// k.motion-rules, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check (its classes, a look's among them, and its role's `base` set; k.a11y Claims maps E1828 to 2.2.2, E1829 to 2.3.3, E1830 to 2.3.1)"
 // Seed: 1337 (no property: two looks). The look half of motion-render-checks.test.ts. A look's classes reach an element through the compiler (k.ui: `look`
 // applies the set's classes), and the package's own suite renders uncompiled components, so this file runs `keel test` (e2e-support.ts's bounded child)
 // over a fixture project whose components write `look="<name>"` and whose test renders each with the project's tokens (k.a11y Artifacts under `keel test`).
@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Run, cleanup, keel, outcome, project, reasons, suite } from "./e2e-support.ts";
 import { manifest as moduleManifest, rootFiles } from "./fixtures/e2e/node-app.ts";
 
-describe("k.motion Checks in the render check: a look's motion props", () => {
+describe("k.motion-rules Checks in the render check: a look's motion props", () => {
   const LOOK_TEST = suite(
     [
       "import { render } from '@keel/testing'",

@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// k.motion, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check (its classes, a look's among them, and its role's `base` set; k.a11y Claims maps E1828 to 2.2.2, E1829 to 2.3.3, E1830 to 2.3.1)"
+// k.motion-rules, Checks: "judge the props of k.aria Motion and `animate`, at a use (and of the look a `look=\"<name>\"` string attribute names) and in the render check (its classes, a look's among them, and its role's `base` set; k.a11y Claims maps E1828 to 2.2.2, E1829 to 2.3.3, E1830 to 2.3.1)"
 // Seed: 1337 (property over the iteration counts).
 // The render check is the harness's (k.a11y Render checks): a `render` or `renderRoute` given `artifacts: { tokens }` (k.a11y Artifacts) fails with the code, as
-// a11y-render-contrast.test.ts reads E1804. The motion values are the k.motion Conformance ones: `spin` (`to: { rotate: 'full' }`) at `fast` (120 ms)
+// a11y-render-contrast.test.ts reads E1804. The motion values are the k.motion-rules Conformance ones: `spin` (`to: { rotate: 'full' }`) at `fast` (120 ms)
 // with `iterations: 'infinite'` (E1828), a `transition` of `shift` over `lift` (reduced `150ms`, E1829), `blink` (`text` to `surface`) at `d` (200 ms,
 // E1830). Each is given on the element and through the `button` `base` set of a rendered `Button`; through a `look`: motion-render-checks-look.test.ts.
-// Not asserted: the static build ("the static build" is named in no k.motion sentence; the render check is the harness's).
+// Not asserted: the static build ("the static build" is named in no k.motion-rules sentence; the render check is the harness's).
 import { signal } from "@keel/reactive";
 import { manifest } from "@keel/router";
 import { contract } from "@keel/router/contract";
@@ -46,7 +46,7 @@ const boxWith = (props: Readonly<Record<string, unknown>>, paused: boolean) =>
 const run = (c: ReturnType<typeof comp>, tokens: ReturnType<typeof tokensWith>) =>
   thrown(async () => render(c, { props: {}, ctx: simCtx(), artifacts: { tokens } }).dispose());
 
-describe("k.motion Checks in the render check: an element's own motion props", () => {
+describe("k.motion-rules Checks in the render check: an element's own motion props", () => {
   it('a rendered `Box` whose `animate` plays without end with no `paused` fails with E1828 `animation "spin" plays without end with no paused control`', async () => {
     const e = await run(boxWith({ animate: SPIN }, false), tokensWith({}));
     expect(codeOf(e)).toBe("E1828");
@@ -81,7 +81,7 @@ describe("k.motion Checks in the render check: an element's own motion props", (
   });
 });
 
-describe("k.motion Checks in the render check: the role's `base` set", () => {
+describe("k.motion-rules Checks in the render check: the role's `base` set", () => {
   const button = comp(() => Button({ id: "go", onClick: () => undefined, children: "Go" }));
   const based = (set: Readonly<Record<string, unknown>>) =>
     tokensWith({ base: { ...brandTokens.base, button: { ...brandTokens.base.button, ...set } } });
@@ -99,7 +99,7 @@ describe("k.motion Checks in the render check: the role's `base` set", () => {
   });
 });
 
-describe("k.motion Checks in the render check: a `renderRoute` page", () => {
+describe("k.motion-rules Checks in the render check: a `renderRoute` page", () => {
   const mc = contract("mc", { "mc.page": { path: "/mc" } });
   const routes = manifest(mc, {
     "mc.page": {

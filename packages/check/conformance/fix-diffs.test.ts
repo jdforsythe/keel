@@ -467,9 +467,9 @@ const NO_FIX = [
   "E1824", // the code prop is rewritten to the literal form by the author, who names the file and export
   "E1825", // moving the stylesheet import to the code file is a design change
   "E1827", // k.aria Rules: no fix stated; the property to animate is the author's choice
-  "E1828", // k.motion Checks: no fix stated; pausing or shortening the animation is the author's choice
-  "E1829", // k.motion Checks: the message names the edit (reduced 0ms) but no fix is stated
-  "E1830", // k.motion Checks: no fix stated; the duration to slow to is the author's choice
+  "E1828", // k.motion-rules Checks: no fix stated; pausing or shortening the animation is the author's choice
+  "E1829", // k.motion-rules Checks: the message names the edit (reduced 0ms) but no fix is stated
+  "E1830", // k.motion-rules Checks: no fix stated; the duration to slow to is the author's choice
   "E1831", // k.aria Rules: no fix stated; which element gets another value is the author's choice
   "E1901", // the form path to bind is the author's choice
   "W1608", // which static import replaces the load is the author's call
