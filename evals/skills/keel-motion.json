@@ -1,0 +1,19 @@
+{
+  "skill": "keel-motion",
+  "maxTokens": 1500,
+  "prompt": "In a Keel app, make every button fade its background and shrink a little when pressed, add a spinner that turns until the data loads, let a confirm dialog slide in and fade out, and make sure a visitor who asked for less motion is not moved. What does keel check refuse, and what do I write instead?",
+  "expect": [
+    "transition",
+    "base",
+    "keyframes",
+    "animate",
+    "paused",
+    "enter",
+    "exit",
+    "reduced",
+    "appearance(ctx)",
+    "E1828",
+    "E1829",
+    "E1827"
+  ]
+}

@@ -55,3 +55,4 @@ export default function TodoList(props: Infer<typeof Props>) {
 - keel-escapes: reading `keel review`, each escape by danger and novelty.
 - keel-library: a library other apps install.
 - keel-errors: failures, `expect`, retry, rollback, SDKs.
+- keel-motion: animation, reduced motion.
