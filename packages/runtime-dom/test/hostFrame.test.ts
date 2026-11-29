@@ -13,7 +13,7 @@ const opts = () => ({ ctx: createCtx({ mode: "sim", seed: SEED }) });
 const P = s.object({ n: s.number() });
 type V = { readonly n: number };
 
-/** A stepped frame source: `step(ts)` runs the frames requested so far with timestamp `ts`; `now` is performance.now. */
+/** A stepped frame source: `step(ts)` runs the frames requested so far with timestamp `ts`; `clock.now` is performance.now. */
 function frames() {
   let next = 1;
   const queue = new Map<number, (ts: number) => void>();
@@ -28,7 +28,8 @@ function frames() {
     clock,
     pending: (): number => queue.size,
     step: (ts: number): void => {
-      clock.now = ts;
+      // performance.now runs 5 ms past the frame's timestamp: `dt` is measured from the timestamp the frame gives.
+      clock.now = ts + 5;
       const now = [...queue.values()];
       queue.clear();
       for (const cb of now) cb(ts);
@@ -83,12 +84,11 @@ describe("host op: out.frame", () => {
     const { code } = looping((dt) => void dts.push(dt));
     mount(() => view(code), root(), opts());
     await flush();
-    f.clock.now = 1004;
     f.step(1004);
     expect(dts).toEqual([0]);
     f.step(1020);
     f.step(1053);
-    expect(dts).toEqual([0, 16, 33]);
+    expect(dts).toEqual([0, 11, 33]);
     expect(f.pending()).toBe(1);
   });
 
