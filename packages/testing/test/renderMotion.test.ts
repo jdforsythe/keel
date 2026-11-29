@@ -4,7 +4,8 @@
 import { signal } from "@keel/reactive";
 import { s } from "@keel/schema";
 import { render } from "@keel/testing";
-import { type Animate, Box } from "@keel/ui";
+import { type Animate, Box, Button } from "@keel/ui";
+import { compileStyles } from "@keel/ui/css";
 import { defineTokens } from "@keel/ui/tokens";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -63,6 +64,27 @@ describe("motion checks at render", () => {
     expect(
       failure(() => Box({ id: "sale", animate: { ...blink, direction: "alternate" }, paused: signal(false) })).code,
     ).toBe("");
+  });
+
+  it("a look's and a base set's motion are judged on the element that carries them", () => {
+    const looked = defineTokens({
+      ...tokens,
+      look: { spinner: { animate: { name: "spin", duration: "fast", ease: "out", iterations: "infinite" } } },
+      base: { button: { transition: { props: ["scale"], duration: "lift", ease: "out" } } },
+    });
+    const run = (view: () => Node): string => {
+      try {
+        render(page(view), { props: {}, artifacts: { tokens: looked } }).dispose();
+        return "";
+      } catch (e) {
+        return e instanceof Error ? e.message : "";
+      }
+    };
+    // A look reaches the element through the compiler's lowered classes, as compiled output passes them.
+    const [lookClasses = []] = compileStyles({ tokens: looked, usages: [{ props: {}, look: "spinner" }] }).classes;
+    const lowered = { id: "s", class: lookClasses.join(" ") };
+    expect(run(() => Box(lowered))).toContain('animation "spin" plays without end');
+    expect(run(() => Button({ id: "b", children: "Go" }))).toContain("shift moves for 150ms".replace("shift", "scale"));
   });
 
   it("without tokens no motion check runs", () => {

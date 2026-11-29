@@ -20,8 +20,8 @@ function literal(e: Expression): MotionLiteral | undefined {
 }
 
 /**
- * Each JSX element writing `animate` or `transition` as an object literal (k.motion Checks), with whether it
- * binds `paused`, in source order.
+ * Each JSX element writing `animate` or `transition` as an object literal, or a literal `look` (k.motion Checks),
+ * with whether it binds `paused`, in source order.
  */
 export function motionUses(ast: Program): MotionUse[] {
   const out: MotionUse[] = [];
@@ -30,6 +30,7 @@ export function motionUses(ast: Program): MotionUse[] {
       let animate: MotionLiteral | undefined;
       let transition: MotionLiteral | undefined;
       let pausedBound = false;
+      let look: string | undefined;
       let at = n.start;
       for (const a of n.attributes) {
         if (a.type !== "JSXAttribute" || a.name.type !== "JSXIdentifier") continue;
@@ -39,13 +40,15 @@ export function motionUses(ast: Program): MotionUse[] {
             ? v.expression
             : null;
         if (a.name.name === "paused") pausedBound = e !== null && e.type !== "Literal";
+        if (a.name.name === "look" && v !== null && v.type === "Literal" && typeof v.value === "string") look = v.value;
         if (e === null) continue;
         if (a.name.name === "animate") {
           animate = literal(e);
           at = a.start;
         } else if (a.name.name === "transition") transition = literal(e);
       }
-      if (animate !== undefined || transition !== undefined) out.push({ at, animate, transition, pausedBound });
+      if (animate !== undefined || transition !== undefined || look !== undefined)
+        out.push({ at, animate, transition, pausedBound, look });
     },
   }).visit(ast);
   return out;

@@ -36,30 +36,59 @@ const values = {
   rotate: value,
 };
 const stateSet = s.object(values, { closed: true }).optional();
-const styleSet = s.object(
-  {
-    ...values,
-    states: s
-      .object(
-        {
-          selected: stateSet,
-          checked: stateSet,
-          pressed: stateSet,
-          expanded: stateSet,
-          current: stateSet,
-          highlighted: stateSet,
-          hover: stateSet,
-          focusVisible: stateSet,
-          active: stateSet,
-          disabled: stateSet,
-        },
-        { closed: true },
-      )
-      .optional(),
-  },
-  { closed: true },
-);
-const set = styleSet.optional();
+/** A motion prop in a set (k.aria Motion), its fields as at a use; `compileStyles` judges their tokens. */
+const timed = { name: s.string(), duration: s.string(), ease: s.string(), delay: s.string().optional() };
+const motionProps = {
+  transition: s
+    .object(
+      {
+        props: s.array(s.enum(["opacity", "shift", "scale", "rotate", "bg", "fg", "shadow", "radius", "border"])),
+        duration: s.string(),
+        ease: s.string(),
+        delay: s.string().optional(),
+      },
+      { closed: true },
+    )
+    .optional(),
+  animate: s
+    .object(
+      {
+        ...timed,
+        duration: s.string().optional(),
+        iterations: s.union([s.int({ min: 1, max: 100 }), s.literal("infinite")]).optional(),
+        direction: s.enum(["normal", "reverse", "alternate"]).optional(),
+        fill: s.enum(["none", "forwards", "backwards", "both"]).optional(),
+        timeline: s.enum(["scroll", "view"]).optional(),
+        range: s.enum(["entry", "exit", "cover", "contain"]).optional(),
+      },
+      { closed: true },
+    )
+    .optional(),
+  enter: s.object({ ...timed, stagger: s.string().optional() }, { closed: true }).optional(),
+  exit: s.object(timed, { closed: true }).optional(),
+};
+const states = s
+  .object(
+    {
+      selected: stateSet,
+      checked: stateSet,
+      pressed: stateSet,
+      expanded: stateSet,
+      current: stateSet,
+      highlighted: stateSet,
+      hover: stateSet,
+      focusVisible: stateSet,
+      active: stateSet,
+      disabled: stateSet,
+    },
+    { closed: true },
+  )
+  .optional();
+const styleSet = s.object({ ...values, ...motionProps, states }, { closed: true });
+/** A `base` role's set: a look's but `enter` and `exit`, which the runtime plays from an element's own classes. */
+const set = s
+  .object({ ...values, transition: motionProps.transition, animate: motionProps.animate, states }, { closed: true })
+  .optional();
 
 /** The three scheme lists `schemes` may be (k.schemes). */
 const SCHEMES = ["light", "dark", "light,dark"];

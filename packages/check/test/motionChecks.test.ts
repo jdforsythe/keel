@@ -98,4 +98,25 @@ describe("motion checks", () => {
   it("a transition written as no literal is not judged", () => {
     expect(codes("<Box transition={t}>x</Box>", "E1827")).toEqual([]);
   });
+
+  it("a literal look's animate and transition are judged at each use, unless the element writes its own", () => {
+    const looked = {
+      ...tokens,
+      look: {
+        spinner: { animate: { name: "k", duration: "fast", ease: "out", iterations: "infinite" } },
+        lifted: { transition: { props: ["scale"], duration: "lift", ease: "out" } },
+      },
+    };
+    expect(codes("<Box look='spinner'>x</Box>", "E1828", looked)).toEqual([
+      'animation "k" plays without end with no paused control',
+    ]);
+    expect(codes("<Box look='spinner' paused={stopped}>x</Box>", "E1828", looked)).toEqual([]);
+    expect(
+      codes("<Box look='spinner' animate={{ name: 'k', duration: 'fast', ease: 'out' }}>x</Box>", "E1828", looked),
+    ).toEqual([]);
+    expect(codes("<Box look='lifted'>x</Box>", "E1829", looked)).toEqual([
+      'scale moves for 50ms under reduced motion; give "lift" reduced 0ms',
+    ]);
+    expect(codes("<Box look='nope'>x</Box>", "E1829", looked)).toEqual([]);
+  });
 });

@@ -317,6 +317,11 @@ function baseLayer(tokens: Tokens, bps: readonly (readonly [string, string])[], 
       if (g.bp === undefined) rules.push(rule);
       else byBp.set(g.bp, [...(byBp.get(g.bp) ?? []), rule]);
     }
+    // `transition` and `animate` on the role's selector (k.aria Motion), under the element's own motion classes.
+    for (const kind of ["transition", "animate"] as const) {
+      const v = set?.[kind];
+      if (isRecord(v)) rules.push(...motionRules(tokens, kind, v, selector).rules);
+    }
     if (role === "summary") rules.push(SUMMARY_LIST);
   }
   const focus = tokens.base?.focus;
@@ -390,6 +395,10 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
           `look.${name} breakpoint ${JSON.stringify(l.breakpoint).slice(0, 40)} is not a breakpoint token`,
         );
     }
+    for (const kind of motionKinds) {
+      const v = set[kind];
+      if (isRecord(v)) motionRules(tokens, kind, v);
+    }
     looks.set(name, leaves);
   }
   const classes = input.usages.map((u) => {
@@ -400,16 +409,21 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
       const token = u.props[prop];
       if (typeof token === "string") out.push(add(prop, token, u.breakpoint, u.state));
     }
+    const lookSet = u.look === undefined ? undefined : tokens.look?.[u.look];
+    if (u.look !== undefined && lookSet === undefined)
+      throw fail("E1801", `look=${JSON.stringify(u.look).slice(0, 40)} is not a look token`);
+    // The element's own motion props, else its look's (k.aria Motion): one class per value either way.
+    const moving: string[] = [];
     for (const kind of motionKinds) {
-      const v = u.props[kind];
+      const v = u.props[kind] ?? lookSet?.[kind];
       if (!isRecord(v)) continue;
       const { cls, rules } = motionRules(tokens, kind, v);
       if (!motion.has(cls)) motion.set(cls, rules);
-      out.push(cls);
+      moving.push(cls);
+      if (kind === "animate") paused = true;
+      if (kind === "exit") exits = true;
     }
-    if (u.props.animate !== undefined) paused = true;
-    if (u.props.exit !== undefined) exits = true;
-    if (u.look === undefined) return out;
+    if (u.look === undefined) return [...out, ...moving];
     const set = looks.get(u.look);
     if (set === undefined) throw fail("E1801", `look=${JSON.stringify(u.look).slice(0, 40)} is not a look token`);
     const own = new Set(
@@ -421,8 +435,9 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
     const fromLook = set
       .filter((l) => !own.has(`${l.state ?? ""}:${l.prop}`))
       .map((l) => add(l.prop, l.token, l.breakpoint, l.state));
-    return [...fromLook, ...out];
+    return [...fromLook, ...out, ...moving];
   });
+  if (Object.values(tokens.base ?? {}).some((b) => isRecord(b) && b.animate !== undefined)) paused = true;
   const sorted = [...rules.values()].sort(compare);
   const section = (stateful: boolean): string[] => {
     const own = sorted.filter((r) => (r.state !== undefined) === stateful);

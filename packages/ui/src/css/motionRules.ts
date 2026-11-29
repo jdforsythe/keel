@@ -106,29 +106,32 @@ function animate(tokens: Tokens, v: Readonly<Record<string, unknown>>): { body: 
  * The rules of one motion prop's value (k.aria Motion, k.runtime Motion) under its class: a `transition` declaring
  * `transition` for each listed prop; an `animate` declaring the animation longhands, in `@supports` with a timeline;
  * an `enter` or `exit` applying only with `data-k-entering` or `data-k-exiting`, with a rule per stagger row. Throws
- * E1801 for a token the tokens lack and E1827 for a layout prop in a `transition`.
+ * E1801 for a token the tokens lack and E1827 for a layout prop in a `transition`. With `selector` (a `base` role's,
+ * k.ui Base) the rules sit under it instead of the class.
  */
 export function motionRules(
   tokens: Tokens,
   kind: Kind,
   v: Readonly<Record<string, unknown>>,
+  selector?: string,
 ): { cls: string; rules: string[] } {
   const cls = motionClass(kind, v);
+  const on = selector ?? `.${cls}`;
   if (kind === "transition") {
     const props = transitionProps(v.props);
     const dur = ref(tokens, "motion", kind, "duration", v.duration);
     const ease = ref(tokens, "ease", kind, "ease", v.ease);
     const delay = v.delay === undefined ? "" : ` ${ref(tokens, "motion", kind, "delay", v.delay)}`;
     const each = props.map((p) => `${TRANSITIONS[p] ?? p} ${dur} ${ease}${delay}`);
-    return { cls, rules: [`.${cls}{transition:${each.join(",")}}`] };
+    return { cls, rules: [`${on}{transition:${each.join(",")}}`] };
   }
   if (kind === "animate") {
     const { body, scroll } = animate(tokens, v);
-    const rule = `.${cls}{${body.join(";")}}`;
+    const rule = `${on}{${body.join(";")}}`;
     return { cls, rules: [scroll ? `@supports (animation-timeline: scroll()){\n${rule}\n}` : rule] };
   }
   const attr = kind === "enter" ? "data-k-entering" : "data-k-exiting";
-  const sel = `.${cls}[${attr}]`;
+  const sel = `${on}[${attr}]`;
   const rules = [`${sel}{${[...playing(tokens, kind, v, true), "animation-fill-mode:both"].join(";")}}`];
   if (kind === "enter" && v.stagger !== undefined) {
     const step = ref(tokens, "motion", kind, "stagger", v.stagger);
