@@ -262,6 +262,12 @@ function mutate(args, shard) {
     for (const d of fs.readdirSync(home))
       if (d.startsWith("sandbox-")) fs.rmSync(path.join(home, d), { recursive: true, force: true });
   }
+  // A test's project root written once beside its file (`conformance/.tmp-*`, git-ignored) may hold a `node_modules`:
+  // Stryker links every `node_modules` under the package into its sandbox, so the sandbox would hold that folder with
+  // nothing else in it, and the test, finding the root there, would not write it. The tests write them again.
+  if (fs.existsSync("conformance"))
+    for (const d of fs.readdirSync("conformance"))
+      if (d.startsWith(".tmp-")) fs.rmSync(path.join("conformance", d), { recursive: true, force: true });
   linkPackages(root);
 
   const bin =
