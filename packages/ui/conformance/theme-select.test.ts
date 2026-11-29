@@ -2,7 +2,7 @@
 // Spec: k.schemes, clause "`render` with `artifacts: { tokens }` holding `choice` themes `slate` and `forest`, of `<ThemeSelect id=\"theme\" label=\"Theme\" labels={{ default: 'Keel', slate: 'Slate' }} />` gives a `select` with option values `default`, `slate`, `forest`, texts `Keel`, `Slate`, `forest`, value `default` and no axe violations; after `fire('theme', { type: 'change', value: 'slate' })` `<html>` has `data-k-theme=\"slate\"` and `document.cookie` holds `keel-theme=slate`, and after `value: 'default'` neither."
 // Spec: k.schemes, clause "With `ctx` a sim ctx given to a `render` whose tokens hold a theme `slate`, `appearance(ctx).set({ theme: 'slate' })` is `true`, then `theme()` is `slate`, `<html>` has `data-k-theme=\"slate\"` and a computed reading `theme()` has run again; `set({ theme: 'nope' })` is `false` and changes neither; so is `set({ theme: 'slate' })` on a sim ctx given to no render."
 // Seed: 1337 (fc.assert below). No `test.skip`: the cases are plain tests and fail until RFC 0249 is built.
-// The harness `render` (roles-support.ts) is given `artifacts: { tokens }` and, where a case reads the ctx, the ctx: `ThemeSelect`'s options come from the tokens (`default`, then each `choice` theme in `themes` order; the text from `labels` under the name, else the name), and a sim ctx knows the themes of the render it is given to. The picks go through `fire`'s path: `value` set on the `select`, a bubbling `change` dispatched (scheme-select.test.ts). The cookie a pick writes is `keel-theme=<name>; Path=/; Max-Age=31536000; SameSite=Lax`, "likewise" with SchemeSelect, and `default` writes `keel-theme=; Path=/; Max-Age=0; SameSite=Lax`, read through the write log (logCookieWrites).
+// The harness `render` (roles-support.ts) is given `artifacts: { tokens }` and, where a case reads the ctx, the ctx: `ThemeSelect`'s options come from the tokens (`default`, then each `choice` theme in `themes` order; the text from `labels` under the name, else the name), and a sim ctx knows the themes of the render it is given to. The picks go through `fire`'s path: `value` set on the `select`, a bubbling `change` dispatched (scheme-select.test.ts). The cookie a pick writes is `keel-theme=<name>; Path=/; Max-Age=31536000; SameSite=Lax`, "likewise" with SchemeSelect, and `default` writes `keel-theme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`, read through the write log (logCookieWrites).
 // `appearance(ctx).theme()` is read inside a computed, which the reactive layer reruns when the pick changes (k.schemes: "reactive `scheme()` ... and `theme()`"). "No document" for a ctx given to no render is read as: `set` returns `false` and `<html>` is untouched.
 // Needs a real browser: the first paint and the system preference are packages/server/conformance/theme-cookie.test.ts and end-to-end cases.
 import { createCtx } from "@keel/ctx";
@@ -35,7 +35,7 @@ const change = (el: HTMLElement, value: string): void => {
   el.value = value;
   el.dispatchEvent(new Event("change", { bubbles: true }));
 };
-const EXPIRED = "keel-theme=; Path=/; Max-Age=0; SameSite=Lax";
+const EXPIRED = "keel-theme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
 const given = () => ({ artifacts: { tokens: tokens() } });
 
 describe("k.schemes: ThemeSelect", () => {

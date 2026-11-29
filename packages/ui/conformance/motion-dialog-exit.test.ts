@@ -34,12 +34,26 @@ describe("k.runtime Motion: a dialog with `exit`", () => {
       const host = document.createElement("div");
       document.body.appendChild(host);
       hosts.push(host);
-      const exit = { name: "fade", duration: "fast", ease: "out" };
       const off = mount(
         () =>
           role === "dialog"
-            ? Part({ id: "dlg", role, labelledBy: "ttl", open, exit, children: () => [inner] })
-            : Part({ id: "dlg", role, labelledBy: "ttl", describedBy: "dsc", open, exit, children: () => [inner] }),
+            ? Part({
+                id: "dlg",
+                role,
+                labelledBy: "ttl",
+                open,
+                exit: { name: "fade", duration: "fast", ease: "out" },
+                children: () => [inner],
+              })
+            : Part({
+                id: "dlg",
+                role,
+                labelledBy: "ttl",
+                describedBy: "dsc",
+                open,
+                exit: { name: "fade", duration: "fast", ease: "out" },
+                children: () => [inner],
+              }),
         host,
         { ctx: simCtx },
       );
