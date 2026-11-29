@@ -7,6 +7,7 @@ import type { Stored } from "./Stored.ts";
 import { carrierKinds } from "./carrierKinds.ts";
 import { isTested } from "./isTested.ts";
 import { isThenableType } from "./isThenableType.ts";
+import { levels } from "./levels.ts";
 import { readsAt } from "./readsAt.ts";
 import { referencedSymbol } from "./referencedSymbol.ts";
 import { usedFunctions } from "./usedFunctions.ts";
@@ -257,22 +258,38 @@ export function storedCarriers(
     const decls = t.getSymbol()?.declarations;
     return decls !== undefined && decls.length > 0 && decls.every((d) => owned(d.getSourceFile().fileName));
   };
-  const pathsOf = new Map<ts.Type, readonly (readonly [readonly string[], number])[]>();
-  /** The carrier properties of an owned object type, at any depth through such types, each type visited once. */
-  const carrierPaths = (t: ts.Type): readonly (readonly [readonly string[], number])[] => {
+  type Paths = readonly (readonly [readonly string[], number])[];
+  const pathsOf = new Map<ts.Type, Paths>();
+  /** The types the walk of `carrierPaths` is inside, and the levels of each declaration among them. */
+  const onPath = new Set<ts.Type>();
+  const pathLevels = levels();
+  /**
+   * The carrier properties of an owned object type, through such types: a type on the way is not entered again, and
+   * one declaration's object types five deep at most (k.given Parameters). What a walk found whole, with no type cut
+   * short on its way, is kept for the next.
+   */
+  const carrierPaths = (t: ts.Type): { readonly paths: Paths; readonly cut: boolean } => {
     const known = pathsOf.get(t);
-    if (known !== undefined) return known;
+    if (known !== undefined) return { paths: known, cut: false };
+    if (!ownedObject(t) || types.direct(t) !== 0) return { paths: [], cut: false };
+    if (onPath.has(t) || !pathLevels.enter(t)) return { paths: [], cut: true };
+    onPath.add(t);
     const out: (readonly [readonly string[], number])[] = [];
-    pathsOf.set(t, out);
-    if (!ownedObject(t) || types.direct(t) !== 0) return out;
+    let cut = false;
     for (const prop of checker.getPropertiesOfType(t)) {
       const pt = checker.getTypeOfSymbol(prop);
       if (types.carrier(pt)) out.push([[prop.getName()], types.direct(pt)]);
-      else
-        for (const [rest, bits] of carrierPaths(checker.getNonNullableType(pt)))
-          out.push([[prop.getName(), ...rest], bits]);
+      else if (types.kept(pt) !== 0) {
+        // `kept` reads at least what this walk reads: a type that keeps none holds no carrier property.
+        const inner = carrierPaths(checker.getNonNullableType(pt));
+        cut ||= inner.cut;
+        for (const [rest, bits] of inner.paths) out.push([[prop.getName(), ...rest], bits]);
+      }
     }
-    return out;
+    onPath.delete(t);
+    pathLevels.leave(t);
+    if (!cut) pathsOf.set(t, out);
+    return { paths: out, cut };
   };
 
   /**
@@ -350,7 +367,7 @@ export function storedCarriers(
       const sym = checker.getSymbolAtLocation(p.name);
       if (sym === undefined) return;
       if (bits !== 0) add(sym, p.name, bits, "param", true);
-      else for (const [path, b] of carrierPaths(t)) add(sym, p.name, b, "param", true, path);
+      else for (const [path, b] of carrierPaths(t).paths) add(sym, p.name, b, "param", true, path);
       return;
     }
     if (bits !== 0 || !ts.isObjectBindingPattern(p.name)) return;
@@ -367,7 +384,7 @@ export function storedCarriers(
         if (sym !== undefined) add(sym, el.name, b, "param", true);
       }
     };
-    for (const [path, b] of carrierPaths(t)) bind(p.name, path, b);
+    for (const [path, b] of carrierPaths(t).paths) bind(p.name, path, b);
   };
 
   /** A `const`, `let` or `var` name, a destructured name or a `for…of` name whose declared or initializer's type is direct. */
@@ -915,14 +932,27 @@ export function storedCarriers(
     const was = carried.get(c);
     const bits = was ?? types.direct(typeOf(c));
     if (bits === 0 && !extends_(c)) dropped(c);
-    if (bits === 0 || extends_(c)) return;
-    const kind = was ?? kindOf(bits);
+    if (extends_(c)) return;
+    // An object with a `Result` in a direct property is judged where its type is lost (k.given Lost); a statement of
+    // one is `dropped`'s.
+    const held = bits === 0 && (types.holder(typeOf(c)) & RESULT) !== 0;
+    if (bits === 0 && !held) return;
+    const kind = was ?? (held ? RESULT : kindOf(bits));
     fed = [];
     const o = climb(c, { kind, place: undefined, empty: emptyMaker(c), live: true, carried: was !== undefined });
     const feeds = fed;
     const result = kind === RESULT;
     const code = result ? "E1453" : "E1456";
     const see = result ? "k.failures" : "k.floating";
+    if (held) {
+      if (o.t === "lost")
+        pending.push({
+          origin: c,
+          fed: [],
+          diag: { code, at: o.at.getStart(sf), message: LOST[o.how][1], fix: null, see: "k.given" },
+        });
+      return;
+    }
     if (o.t === "lost")
       pending.push({
         origin: c,

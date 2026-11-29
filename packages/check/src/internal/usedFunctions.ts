@@ -180,10 +180,15 @@ export function usedFunctions(sf: ts.SourceFile, checker: ts.TypeChecker): (node
   ): void => {
     const name = m.name;
     const text = name !== undefined && (ts.isIdentifier(name) || ts.isPrivateIdentifier(name)) ? name.text : undefined;
+    const own = name === undefined ? undefined : checker.getSymbolAtLocation(name);
+    // A member met again on the way (`{ k: o.x, x: o.k }`) adds no site.
+    if (own !== undefined) {
+      if (seen.has(own)) return;
+      seen.add(own);
+    }
     if (text !== undefined) {
       // Called by name: `x.m` in a position that uses a function. A name the checker gives to another member with a
       // body in this file is that member's.
-      const own = name === undefined ? undefined : checker.getSymbolAtLocation(name);
       for (const ref of byText.get(text) ?? []) {
         const p = ref.parent;
         if (!ts.isPropertyAccessExpression(p) || p.name !== ref) continue;

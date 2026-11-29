@@ -3,6 +3,7 @@ import { typeArgumentsOf } from "../../unsafe/typeArgumentsOf.ts";
 import type { CarrierTypes } from "./CarrierTypes.ts";
 import { isResultType } from "./isResultType.ts";
 import { isThenableType } from "./isThenableType.ts";
+import { leastBits } from "./leastBits.ts";
 
 const PROMISE = 1;
 const RESULT = 2;
@@ -21,8 +22,6 @@ const COLLECTIONS = new Set([
   "WeakSet",
 ]);
 const ITERATES = /Iterable|Iterator|Generator/;
-/** The levels of one declaration a walk of what a type keeps goes into (k.stored Keeps). */
-const DEEPEST = 5;
 const LIB = /[\\/]typescript[\\/]lib[\\/]/;
 const REACTIVE = /[\\/]reactive[\\/]/;
 
@@ -37,10 +36,11 @@ function container(t: ts.Type): boolean {
   return (COLLECTIONS.has(name) || ITERATES.test(name)) && declaredIn(t, LIB);
 }
 
-/** The reader of what a type keeps (k.stored Keeps), each type judged once. */
+/**
+ * The reader of what a type keeps (k.stored Keeps): `direct` and `kept` are least values over the types a type is made
+ * of, a cycle among them read until it settles, five levels of one declaration deep at most (`leastBits`).
+ */
 export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
-  const directs = new Map<ts.Type, number>();
-  const kepts = new Map<ts.Type, number>();
   /** The failed half of a `Result`, alone or in a union (`Err<E> | undefined`, a `Result` narrowed by `!r.ok`): `ok` typed `false` beside `error`. */
   const failed = (t: ts.Type): boolean => {
     if (t.isUnion()) return t.types.some(failed);
@@ -86,28 +86,11 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
     if (checker.isArrayType(t) || checker.isTupleType(t) || container(t)) return of(typeArgumentsOf(t, checker));
     return of(checker.getIndexInfosOfType(t).map((info) => info.type));
   };
-  const direct = (t: ts.Type): number => {
-    if ((t.flags & OPAQUE) !== 0 || (t.flags & STRUCTURED) === 0) return 0;
-    const known = directs.get(t);
-    if (known !== undefined) return known;
-    directs.set(t, 0);
-    const bits = compute(t);
-    directs.set(t, bits);
-    return bits;
-  };
-  /** How many object types of each declaration (its alias, else its symbol) the walk of `kept` is inside. */
-  const open = new Map<ts.Symbol, number>();
-  const kept = (t: ts.Type): number => {
-    if ((t.flags & OPAQUE) !== 0 || (t.flags & STRUCTURED) === 0) return 0;
-    const known = kepts.get(t);
-    if (known !== undefined) return known;
-    const decl = t.aliasSymbol ?? t.getSymbol();
-    const depth = decl === undefined ? 0 : (open.get(decl) ?? 0);
-    // A generic type that grows as it expands (Playwright's `expect`: `resolves` holds the matchers of a promise of
-    // the value) is a new type at every level; past DEEPEST levels of one declaration it keeps nothing more.
-    if (depth >= DEEPEST) return 0;
-    if (decl !== undefined) open.set(decl, depth + 1);
-    kepts.set(t, 0);
+  /** `direct` and `kept` pass over a type that can hold no carrier: `any`, `unknown`, a type parameter, a primitive. */
+  const plain = (t: ts.Type): boolean => (t.flags & OPAQUE) !== 0 || (t.flags & STRUCTURED) === 0;
+  const table = leastBits();
+  const directOf = table(compute);
+  const keptOf = table((t) => {
     let bits = direct(t);
     if (bits === 0 && t.isUnionOrIntersection()) for (const m of t.types) bits |= kept(m) & ~DIRECT;
     else if (bits === 0 && t.getCallSignatures().length === 0 && !declaredIn(t, LIB)) {
@@ -116,9 +99,13 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
         if (pt.getCallSignatures().length === 0) bits |= kept(pt) & ~DIRECT;
       }
     }
-    if (decl !== undefined) open.set(decl, depth);
-    kepts.set(t, bits);
     return bits;
-  };
+  });
+  function direct(t: ts.Type): number {
+    return plain(t) ? 0 : directOf(t);
+  }
+  function kept(t: ts.Type): number {
+    return plain(t) ? 0 : keptOf(t);
+  }
   return { direct, kept, carrier, holder };
 }

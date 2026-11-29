@@ -6,6 +6,7 @@ import type { Stored } from "./Stored.ts";
 import { isResultType as isResult } from "./isResultType.ts";
 import { isTested as tested } from "./isTested.ts";
 import { isThenableType as isThenable } from "./isThenableType.ts";
+import { levels } from "./levels.ts";
 import { readsParam } from "./readsParam.ts";
 import { referencedSymbol } from "./referencedSymbol.ts";
 
@@ -309,24 +310,41 @@ const returnsThis = (e: ts.CallExpression, checker: ts.TypeChecker): boolean => 
 /**
  * Whether a call's result holds a promise anywhere reading it reaches (k.floating 1): a property, an element, a
  * tuple member, an index signature, a union or intersection member, or a type argument of a generic instance
- * (`Map`, `Set`, `Record`, `Array`, `ReadonlyArray`), at any depth, each type visited once. A function type holds
- * none, since nothing ran. A default library's non-generic object type (the DOM's) is not looked into.
+ * (`Map`, `Set`, `Record`, `Array`, `ReadonlyArray`), each type visited once, five levels of one declaration deep
+ * at most (`levels`). A function type holds none, since nothing ran. A default library's non-generic object type (the DOM's) is not looked into.
  */
-function holds(t: ts.Type, checker: ts.TypeChecker, seen: Set<ts.Type> = new Set()): boolean {
-  if (seen.has(t)) return false;
-  seen.add(t);
-  if (isThenable(t, checker)) return true;
-  if ((t.flags & OPAQUE) !== 0) return false;
-  if (t.isUnionOrIntersection()) return t.types.some((m) => holds(m, checker, seen));
-  if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0) return false;
-  if (typeArgumentsOf(t, checker).some((a) => holds(a, checker, seen))) return true;
-  if (checker.getIndexInfosOfType(t).some((info) => holds(info.type, checker, seen))) return true;
-  const lib = t.getSymbol()?.declarations?.some((d) => /[\\/]typescript[\\/]lib[\\/]/.test(d.getSourceFile().fileName));
-  if (lib === true) return false;
-  return checker.getPropertiesOfType(t).some((p) => {
-    const pt = checker.getTypeOfSymbol(p);
-    return pt.getCallSignatures().length === 0 && holds(pt, checker, seen);
-  });
+function holds(start: ts.Type, checker: ts.TypeChecker): boolean {
+  const seen = new Set<ts.Type>();
+  const guard = levels();
+  const walk = (t: ts.Type): boolean => {
+    if (seen.has(t)) return false;
+    if (isThenable(t, checker)) return true;
+    if ((t.flags & OPAQUE) !== 0) return false;
+    if (t.isUnionOrIntersection()) {
+      seen.add(t);
+      return t.types.some(walk);
+    }
+    if ((t.flags & ts.TypeFlags.Object) === 0 || t.getCallSignatures().length > 0) return false;
+    // A type the bound turns away is not seen: reached again in fewer levels, it is read then.
+    if (!guard.enter(t)) return false;
+    seen.add(t);
+    const found = parts(t);
+    guard.leave(t);
+    return found;
+  };
+  const parts = (t: ts.Type): boolean => {
+    if (typeArgumentsOf(t, checker).some(walk)) return true;
+    if (checker.getIndexInfosOfType(t).some((info) => walk(info.type))) return true;
+    const lib = t
+      .getSymbol()
+      ?.declarations?.some((d) => /[\\/]typescript[\\/]lib[\\/]/.test(d.getSourceFile().fileName));
+    if (lib === true) return false;
+    return checker.getPropertiesOfType(t).some((p) => {
+      const pt = checker.getTypeOfSymbol(p);
+      return pt.getCallSignatures().length === 0 && walk(pt);
+    });
+  };
+  return walk(start);
 }
 
 /** Whether an identifier is written to, not read: the target of a plain `=`. */
