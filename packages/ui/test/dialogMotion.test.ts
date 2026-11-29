@@ -3,7 +3,7 @@
 import { createCtx } from "@keel/ctx";
 import { signal as newSignal, scope } from "@keel/reactive";
 import { mount } from "@keel/runtime-dom";
-import { Button } from "@keel/ui";
+import { Box, Button, Heading } from "@keel/ui";
 import { Part } from "@keel/ui/aria";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -40,18 +40,22 @@ function app(ctx = createCtx({})) {
   document.body.append(host);
   const dispose = mount(
     () =>
-      Part({
+      Box({
         id: "page",
         children: () => [
           Button({ id: "remove", onClick: () => open.set(true), children: "Remove" }),
           Part({
             id: "confirm",
             role: "dialog",
-            label: "Remove this item?",
+            labelledBy: "confirm.title",
             open,
+            onDismiss: () => open.set(false),
             enter: { name: "rise", duration: "base", ease: "out" },
             exit: { name: "sink", duration: "quick", ease: "in" },
-            children: () => [Button({ id: "keep", onClick: () => open.set(false), children: "Keep it" })],
+            children: () => [
+              Heading({ id: "confirm.title", level: 2, children: "Remove this item?" }),
+              Button({ id: "keep", onClick: () => open.set(false), children: "Keep it" }),
+            ],
           }),
         ],
       }),
