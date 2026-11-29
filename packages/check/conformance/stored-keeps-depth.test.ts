@@ -1,4 +1,4 @@
-// Spec: k.stored Keeps "A type keeps a carrier when it is direct, or an object type, a default library's aside, with a property whose type keeps one, each type once, one declaration's object types five deep at most."
+// k.stored Keeps "A type keeps a carrier when it is direct, or an object type, a default library's aside, with a property whose type keeps one, each type once, one declaration's object types five deep at most."
 // k.given Meeting a type "Where a parameter's type keeps it only through a type parameter of the function called (`hand<T>(x: T)`, …, `new Box(p)`), the argument is carried on only when the call's result keeps a carrier. The result then stands for the argument: it is judged where it stands, and a name it initializes is a place (k.stored Places)."
 // k.given Lost "… where the type it meets keeps none, is reported at the value: … a type parameter the result does not carry …".
 // k.given Parameters "a parameter whose written type is an object type declared in a file E1456 reads … is a place for each property, at any depth through such object types, whose type is a promise, a `Result` or a union with one."
@@ -77,7 +77,10 @@ describe("k.stored Keeps: one declaration's object types five deep at most", () 
   test(
     "a type that grows as it expands ends: with `interface Grow<T> { value: T; deeper: Grow<{ v: T }> }`, `const a = grow(rr())` with `use(a)` is one E1453 at `a` and `const b = grow(save())` with `use(b)` one E1456 at `b`",
     () => {
-      expectDiags(proj(growing("value: T; ")), [want("E1453", "a = grow", NOT_READ), want("E1456", "b = grow", STORED)]);
+      expectDiags(proj(growing("value: T; ")), [
+        want("E1453", "a = grow", NOT_READ),
+        want("E1456", "b = grow", STORED),
+      ]);
     },
     testTime(120_000),
   );
