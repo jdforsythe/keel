@@ -1,4 +1,4 @@
-// Seed 1337. k.create-folder Folder: `.keel-create` lists every file, then every folder the run makes inside the
+// Seed 1337. k.create-folder Folder: `.keel-create` lists `.keel-create.part`, then every file, then every folder the run makes inside the
 // folder, `/`-ended, deepest first; removing what it lists, in order, then it, leaves the folder as it was (property:
 // the marker read at any write of a plan, followed from there, restores the folder that existed before the run).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ const copy = (from: string, to: string): void => {
 };
 
 describe("writePlan's marker", () => {
-  it("lists the files, then the folders the run makes, deepest first, and not a folder that was there", async () => {
+  it("lists `.keel-create.part`, the files, then the folders the run makes, deepest first, and not a folder that was there", async () => {
     const root = tempDir("keel-marker-");
     const files = new Map([
       ["a/b/c.txt", "c"],
@@ -53,7 +53,7 @@ describe("writePlan's marker", () => {
       },
     });
     expect(r).toEqual({ ok: true });
-    expect(listing).toBe("a/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n");
+    expect(listing).toBe(".keel-create.part\na/b/c.txt\na/d.txt\ne.txt\nk/x.txt\na/b/\na/\n");
   });
 
   it("followed from the write it was read at, restores the folder as it was before the run", async () => {

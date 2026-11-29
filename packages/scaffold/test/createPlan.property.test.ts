@@ -210,6 +210,10 @@ describe("createPlan: Node, folder and workspace", () => {
     expect(plan({ listing: ["notes.txt"] }).text).toContain("E1360");
     expect(plan({ listing: [".git/", ".git/HEAD", ".DS_Store"] }).ok).toBe(true);
     expect(plan({ existing: true, listing: ["modules"] }).text).toContain("E1361");
+    // A `.keel-create.part` with no `.keel-create` is a run killed before its marker: the folder is still empty.
+    expect(plan({ listing: [".keel-create.part"] }).ok).toBe(true);
+    expect(plan({ existing: true, listing: [".keel-create.part"] }).ok).toBe(true);
+    expect(plan({ listing: [".keel-create.part", ".keel-create"] }).text).toContain("E1366");
   });
 
   it("a workspace member drops turbo, CI, packageManager and .yarnrc.yml; out of the globs is W1364; another @keel/cli is E1363", () => {

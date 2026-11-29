@@ -1,7 +1,17 @@
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  openSync,
+  rmSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { MARKER } from "@keel/scaffold/create";
+import { MARKER, MARKER_PART } from "@keel/scaffold/create";
 import { linkEscapes } from "@keel/scaffold/links";
 import type { Stop } from "./Stop.ts";
 import { realOf } from "./realOf.ts";
@@ -13,16 +23,17 @@ const codeOf = (e: unknown): string =>
 
 /**
  * Writes `files` (keyed from the folder) under `abs`, all or nothing (k.create-folder Folder): every target is judged
- * first as k.scaffold Links says (`{ linked }`, E1357, nothing written); then `.keel-create` (`MARKER`) is created,
- * listing every file, then every folder inside `abs` the run makes (`/`-ended, deepest first), each folder is made and each file created only where nothing is (`wx`), never replaced, and the
- * marker is removed last. The writes are asynchronous, so a signal is handled while one is in flight. A write that
- * fails (`{ failed }`, E1365), or a signal (`{ stopped }`, E1367) that `interrupted` settles with during a write or
- * `stopped` reports between two, removes the files this run made, then the folders it made inside the folder, then
- * the marker, then the folder and the folders above it that it made, all synchronously before the promise settles; a
- * file is created synchronously before its text is written, and that write cannot create it again, so a caller that
- * exits then leaves nothing behind, whether or not the write in flight ever settles. A kill no
- * handler sees leaves the marker, which the next run names (E1366). `written` is told each path after its write (a
- * test seam).
+ * first as k.scaffold Links says (`{ linked }`, E1357, nothing written); then `.keel-create` (`MARKER`) is made whole
+ * from `.keel-create.part` (`MARKER_PART`), listing `.keel-create.part`, then every file, then every folder inside
+ * `abs` the run makes (`/`-ended, deepest first); each folder is made and each file created only where nothing is
+ * (`wx`), never replaced, and the marker is removed last. The writes are asynchronous, so a signal is handled while one
+ * is in flight. A write that fails (`{ failed }`, E1365), or a signal (`{ stopped }`, E1367) that `interrupted` settles
+ * with during a write or `stopped` reports between two, removes the files this run made, then the folders it made
+ * inside the folder, then the marker, then the folder and the folders above it that it made, all synchronously before
+ * the promise settles; a file is created synchronously before its text is written, and that write cannot create it
+ * again, so a caller that exits then leaves nothing behind, whether or not the write in flight ever settles. A kill no
+ * handler sees leaves nothing of the run in the folder, `.keel-create.part` alone (which the next run removes), or a
+ * whole marker, which the next run names (E1366). `written` is told each path after its write (a test seam).
  */
 export async function writePlan(
   abs: string,
@@ -43,7 +54,7 @@ export async function writePlan(
   const fresh = !existsSync(abs);
   if (!fresh) {
     const real = realOf(abs);
-    const linked = [MARKER, ...paths].find((p) => linkEscapes(real, join(real, p)));
+    const linked = [MARKER, MARKER_PART, ...paths].find((p) => linkEscapes(real, join(real, p)));
     if (linked !== undefined) return { linked };
   }
   /** The folder and the folders above it that this run made, outermost first. */
@@ -52,6 +63,7 @@ export async function writePlan(
   const madeInner: string[] = [];
   const madeFiles: string[] = [];
   const marker = join(abs, MARKER);
+  const part = join(abs, MARKER_PART);
   const rmdirOwn = (d: string): void => {
     try {
       rmdirSync(d);
@@ -95,7 +107,7 @@ export async function writePlan(
     for (let at = dirname(p); at !== "." && !existsSync(join(abs, at)); at = dirname(at)) folders.add(`${at}/`);
   const listed = [...paths, ...[...folders].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))];
   const steps: readonly (readonly [string, string, string])[] = [
-    [MARKER, marker, `${listed.join("\n")}\n`],
+    [MARKER, marker, `${[MARKER_PART, ...listed].join("\n")}\n`],
     ...paths.map((p): readonly [string, string, string] => [p, join(abs, p), files.get(p) ?? ""]),
   ];
   const never = new Promise<never>(() => {});
@@ -111,12 +123,24 @@ export async function writePlan(
     return writeFile(target, text, { flag: "r+" });
   };
   /**
-   * Creates the marker with its whole text in one synchronous write, so a kill no handler sees never leaves it
-   * created and empty: it lists every path before any of them exists.
+   * Makes the marker whole or not at all: its text goes into `.keel-create.part` (a stale one, left by a run killed
+   * before it made its marker, is removed first; the new one is in `madeFiles` before its text is written, so a failed
+   * write removes it), which is then given the marker's name as a second link, refused where a marker exists (EEXIST,
+   * no race), and unlinked. All synchronous, so no signal is handled in between; a kill leaves the folder with nothing,
+   * the `.part` alone, or a whole marker that lists the `.part` first.
    */
   const createMarker = (target: string, text: string): Promise<void> => {
-    writeFileSync(target, text, { flag: "wx" });
+    rmSync(part, { force: true });
+    const fd = openSync(part, "wx");
+    madeFiles.push(part);
+    try {
+      writeFileSync(fd, text);
+    } finally {
+      closeSync(fd);
+    }
+    linkSync(part, target);
     madeFiles.push(target);
+    unlinkSync(part);
     return Promise.resolve();
   };
   for (const [p, target, text] of steps) {

@@ -11,6 +11,7 @@ import type { ScaffoldDiag } from "../types/ScaffoldDiag.ts";
 import type { ScaffoldError } from "../types/ScaffoldError.ts";
 import { LISTED } from "./LISTED.ts";
 import { MARKER } from "./MARKER.ts";
+import { MARKER_PART } from "./MARKER_PART.ts";
 import { libraryTree } from "./libraryTree.ts";
 import { managerWord } from "./managerWord.ts";
 import { projectTree } from "./projectTree.ts";
@@ -19,7 +20,7 @@ import { suggestName } from "./suggestName.ts";
 const SEE = "k.create";
 const AT = { line: 1, col: 1 };
 /** Entries a folder may hold and still be empty (k.create-folder Folder). */
-const QUIET = new Set([".git", ".DS_Store", "Thumbs.db"]);
+const QUIET = new Set([".git", ".DS_Store", "Thumbs.db", MARKER_PART]);
 const NAME = /^[a-z][a-z0-9-]*$/;
 const refuse = (
   code: string,
