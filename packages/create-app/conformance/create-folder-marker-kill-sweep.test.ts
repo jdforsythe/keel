@@ -1,7 +1,10 @@
-// Spec: k.create-folder, clause "A run's `.keel-create` lists each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0."
-// Seed 1337 (recorded; the stages are a fixed list, not drawn). SIGKILL is sent once `.keel-create` exists and N further entries exist in the folder, for several N (polled with a blocking `Atomics.wait`, no timer API), so each counted run is killed mid-write by construction, whatever the machine's speed. The poll is bounded by MAX_POLLS.
-// Only runs killed mid-write count: the process died of SIGKILL and left a `.keel-create`. A run that finished first, or died before it wrote the marker, is not judged here.
-// ASSUMED (the spec gives the marker's content, not its syntax): one path per line, relative to the folder, a folder ending in `/`, `.keel-create` itself not listed.
+// Spec: k.create-folder, clause "A run's `.keel-create` lists `.keel-create.part`, then each file of the plan, then each folder the run makes inside the folder, `/`-ended, deepest first. After a `kill -9` at any moment of the writes, in a new folder and with `--existing` in one holding files and an empty folder, the folder holds one of three: no entry the run made, where a second run exits 0; `.keel-create.part` and no other entry the run made, where a second run exits 0 and leaves no `.keel-create.part`; or a `.keel-create` that lists each file of the plan and every other entry the run made, where a second run is E1366 (exit 1), and removing each listed path that exists, in order (`rm` a file, `rmdir` a folder), then `.keel-create`, leaves the folder with the entries and bytes it had before the run (none, for a new folder), and a second run exits 0. No `.keel-create` is ever seen empty or missing a path of the plan."
+// Seed 1337 (recorded; the kill moments are a fixed list, not drawn). SIGKILL is sent at spawn, once `.keel-create.part` or `.keel-create` exists, and once `.keel-create`
+// exists with N further entries beside it, for several N (polled with a blocking `Atomics.wait`, no timer API), so runs are killed before, during and after the marker is made,
+// whatever the machine's speed. The poll is bounded by MAX_POLLS. Every run the kill reached is judged in whichever of the three states it left; at least MIN_KILLED runs must
+// leave a `.keel-create`, since the moments after the marker are most of the run. A run that finished before the kill is not judged by the states, only by what the poll saw.
+// "Ever seen": on every poll of every run, a `.keel-create` that exists is read whole, and must be non-empty and list each file of the plan.
+// The marker's syntax is the spec's: one path per line, relative to the folder, a folder ending in `/`, `.keel-create` itself not listed.
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
@@ -9,26 +12,86 @@ import { testTime } from "@keel/tooling/test-time";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   BIN,
+  MAX_POLLS,
   PNPM,
   SEED,
   cleanAll,
+  clientSet,
   entries,
   envOf,
   put,
   run,
   sandbox,
   tree,
-  waitForWrites,
 } from "./create-bin-support.ts";
 
 void SEED;
 const T = testTime(110_000);
-// Entries that must exist beside the marker before the kill: 0 is right after the marker is written, the rest at later points of the writes.
-const STAGES: number[] = [0, 1, 2, 3, 4, 6, 8, 12];
+const MARKER = ".keel-create";
+const PART = ".keel-create.part";
+/** When the kill is sent: at spawn, at the first of `.keel-create.part` or `.keel-create`, or once the marker exists with `n` further entries beside it. */
+type Moment = { at: "spawn" } | { at: "part" } | { at: "marker"; n: number };
+const MOMENTS: Moment[] = [
+  { at: "spawn" },
+  { at: "part" },
+  ...[0, 1, 2, 3, 4, 6, 8, 12].map((n): Moment => ({ at: "marker", n })),
+];
 const MIN_KILLED = 3;
+const show = (m: Moment): string => (m.at === "marker" ? `the marker and ${m.n} entries` : m.at);
 
-type Ended = { status: number | null; signal: NodeJS.Signals | null };
-function runKilled(args: string[], cwd: string, before: readonly string[], stage: number): Promise<Ended> {
+const pause = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+const lines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "");
+
+/** What a `.keel-create` read at one moment says is wrong with it: empty, or missing a file of the plan. */
+function judgeMarker(text: string, plan: readonly string[]): string[] {
+  const paths = lines(text);
+  if (paths.length === 0) return ["a `.keel-create` was seen empty"];
+  return plan.filter((f) => !paths.includes(f)).map((f) => `a \`.keel-create\` was seen without ${f}`);
+}
+
+/** Polls `folder` until the moment comes (or the marker was seen and is gone, or MAX_POLLS); reads every `.keel-create` it sees and returns what was wrong with any. */
+function waitFor(folder: string, before: readonly string[], moment: Moment, plan: readonly string[]): string[] {
+  const seen: string[] = [];
+  if (moment.at === "spawn") return seen;
+  let marked = false;
+  for (let i = 0; i < MAX_POLLS; i++) {
+    const marker = join(folder, MARKER);
+    if (existsSync(marker)) {
+      marked = true;
+      try {
+        seen.push(...judgeMarker(readFileSync(marker, "utf8"), plan));
+      } catch {
+        // removed between the check and the read: the run finished
+      }
+      if (moment.at === "part") return seen;
+      let made = 0;
+      try {
+        made = entries(folder).filter((e) => e !== MARKER && e !== PART && !before.includes(e)).length;
+      } catch {
+        // an entry vanished while it was listed: count again on the next poll
+      }
+      if (made >= moment.n) return seen;
+    } else if (marked) return seen;
+    else if (moment.at === "part" && existsSync(join(folder, PART))) return seen;
+    pause(1);
+  }
+  return seen;
+}
+
+type Ended = { status: number | null; signal: NodeJS.Signals | null; seen: string[] };
+function runKilled(
+  args: string[],
+  cwd: string,
+  before: readonly string[],
+  moment: Moment,
+  plan: readonly string[],
+): Promise<Ended> {
   return new Promise((resolve) => {
     const child: ChildProcess = spawn(process.execPath, [BIN, ...args], {
       cwd,
@@ -38,18 +101,13 @@ function runKilled(args: string[], cwd: string, before: readonly string[], stage
     child.stdin?.on("error", () => {
       // the child may exit before a pipe is closed
     });
-    child.on("error", () => resolve({ status: null, signal: null }));
-    child.on("close", (status, signal) => resolve({ status, signal }));
-    waitForWrites(join(cwd, "shop"), before, stage);
+    let seen: string[] = [];
+    child.on("error", () => resolve({ status: null, signal: null, seen }));
+    child.on("close", (status, signal) => resolve({ status, signal, seen }));
+    seen = waitFor(join(cwd, "shop"), before, moment, plan);
     child.kill("SIGKILL");
   });
 }
-
-const listed = (folder: string): string[] =>
-  readFileSync(join(folder, ".keel-create"), "utf8")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "");
 
 /** Removes what the marker lists, in order (a file with rm, a folder with rmdir, each only where it exists), then the marker. */
 function undo(folder: string, paths: string[]): void {
@@ -59,83 +117,115 @@ function undo(folder: string, paths: string[]): void {
     if (p.endsWith("/")) rmdirSync(full);
     else rmSync(full);
   }
-  rmSync(join(folder, ".keel-create"));
+  rmSync(join(folder, MARKER));
 }
 
 /** Every listed folder comes after every listed path inside it. */
 function foldersAfterContents(paths: string[]): string | undefined {
   for (const [i, p] of paths.entries()) {
     if (!p.endsWith("/")) continue;
-    const inside = paths.findIndex((q) => q !== p && q.startsWith(p));
     const last = paths.reduce((acc, q, j) => (q !== p && q.startsWith(p) ? j : acc), -1);
-    if (inside !== -1 && last > i) return `${p} (position ${i}) precedes ${paths[last] ?? ""} (position ${last})`;
+    if (last > i) return `${p} (position ${i}) precedes ${paths[last] ?? ""} (position ${last})`;
   }
   return undefined;
 }
 
+/** `.keel-create.part` first, then the files, then the folders: no file after the first folder. */
+function order(paths: string[]): string | undefined {
+  if (paths[0] !== PART) return `the first line is ${String(paths[0])}, not ${PART}`;
+  const rest = paths.slice(1);
+  const firstFolder = rest.findIndex((p) => p.endsWith("/"));
+  if (firstFolder === -1) return undefined;
+  const late = rest.slice(firstFolder).find((p) => !p.endsWith("/"));
+  return late === undefined ? undefined : `the file ${late} is listed after the folder ${rest[firstFolder] ?? ""}`;
+}
+
+type Sweep = { flags: string[]; setup: (cwd: string) => void };
+type Count = { killed: number; nothing: number; part: number; marker: number };
+
+async function sweep({ flags, setup }: Sweep): Promise<Count> {
+  const count: Count = { killed: 0, nothing: 0, part: 0, marker: 0 };
+  const plan = clientSet();
+  for (const moment of MOMENTS) {
+    const cwd = sandbox();
+    const folder = join(cwd, "shop");
+    setup(cwd);
+    const before = entries(folder);
+    const beforeTree = tree(folder);
+    const r = await runKilled(["shop", ...flags], cwd, before, moment, plan);
+    const where = `kill -9 at ${show(moment)}: status ${String(r.status)} signal ${String(r.signal)}`;
+    expect(r.seen, where).toEqual([]);
+    if (r.signal !== "SIGKILL") continue;
+    count.killed += 1;
+    const made = entries(folder).filter((e) => !before.includes(e));
+    if (made.includes(MARKER)) {
+      count.marker += 1;
+      const paths = lines(readFileSync(join(folder, MARKER), "utf8"));
+      expect(paths.length, where).toBeGreaterThan(0);
+      expect(order(paths), where).toBeUndefined();
+      expect(foldersAfterContents(paths), where).toBeUndefined();
+      for (const f of plan) expect(paths, `${f} is not listed: ${where}`).toContain(f);
+      for (const e of made.filter((x) => x !== MARKER))
+        expect(paths, `${e} remains but is not listed: ${where}`).toContain(e);
+      const left = entries(folder);
+      const refused = await run(["shop", ...flags], cwd);
+      expect(refused.status, `${where}\nsecond run: ${refused.out}`).toBe(1);
+      expect(refused.out, where).toContain("E1366");
+      expect(entries(folder), `the E1366 run changed the folder: ${where}`).toEqual(left);
+      undo(folder, paths);
+      expect(entries(folder), where).toEqual(before);
+      expect(tree(folder), where).toEqual(beforeTree);
+      const next = await run(["shop", ...flags], cwd);
+      expect(next.status, `${where}\nrun after the sweep: ${next.out}`).toBe(0);
+    } else if (made.includes(PART)) {
+      count.part += 1;
+      expect(made, `an entry beside ${PART}: ${where}`).toEqual([PART]);
+      const next = await run(["shop", ...flags], cwd);
+      expect(next.status, `${where}\nsecond run: ${next.out}`).toBe(0);
+      expect(entries(folder), where).not.toContain(PART);
+    } else {
+      count.nothing += 1;
+      expect(made, `an entry of the run with no marker or ${PART}: ${where}`).toEqual([]);
+      expect(tree(folder), where).toEqual(beforeTree);
+      const next = await run(["shop", ...flags], cwd);
+      expect(next.status, `${where}\nsecond run: ${next.out}`).toBe(0);
+    }
+  }
+  return count;
+}
+
 afterAll(cleanAll);
 
-describe("k.create-folder: `.keel-create` after a kill -9", () => {
+describe("k.create-folder: the folder after a kill -9", () => {
   it(
-    "after a `kill -9` at any moment of the writes in a new folder, removing each listed path that exists, in order, then `.keel-create`, leaves the folder with no entries, and a second run exits 0",
+    "after a `kill -9` at any moment of the writes in a new folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves no entries, and a second run exits 0); no `.keel-create` is ever seen empty or missing a path of the plan",
     async () => {
-      let killed = 0;
-      for (const stage of STAGES) {
-        const cwd = sandbox();
-        const folder = join(cwd, "shop");
-        const r = await runKilled(["shop"], cwd, [], stage);
-        const where = `kill -9 after the marker and ${stage} entries: status ${String(r.status)} signal ${String(r.signal)}`;
-        if (r.signal !== "SIGKILL" || !existsSync(join(folder, ".keel-create"))) continue;
-        killed += 1;
-        const paths = listed(folder);
-        expect(paths.length, where).toBeGreaterThan(0);
-        expect(foldersAfterContents(paths), where).toBeUndefined();
-        for (const e of entries(folder).filter((x) => x !== ".keel-create"))
-          expect(paths, `${e} remains but is not listed: ${where}`).toContain(e);
-        undo(folder, paths);
-        expect(entries(folder), where).toEqual([]);
-        const next = await run(["shop"], cwd);
-        expect(next.status, `${where}\nnext run: ${next.out}`).toBe(0);
-      }
-      expect(killed, "too few runs were killed mid-write for the sweep to mean anything").toBeGreaterThanOrEqual(
-        MIN_KILLED,
-      );
+      const count = await sweep({ flags: [], setup: () => undefined });
+      expect(
+        count.marker,
+        `too few runs were killed after the marker was made: ${JSON.stringify(count)}`,
+      ).toBeGreaterThanOrEqual(MIN_KILLED);
     },
     T,
   );
 
   it(
-    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0",
+    "after a `kill -9` at any moment of the writes with `--existing` in a folder holding files and an empty folder, the folder holds no entry the run made (a second run exits 0), `.keel-create.part` alone (a second run exits 0 and leaves no `.keel-create.part`), or a `.keel-create` listing `.keel-create.part`, each file of the plan and every entry the run made (a second run is E1366, exit 1; removing each listed path that exists, in order, then `.keel-create`, leaves the entries and bytes it had before the run, and a second run exits 0); no `.keel-create` is ever seen empty or missing a path of the plan",
     async () => {
-      let killed = 0;
-      for (const stage of STAGES) {
-        const cwd = sandbox();
-        const folder = join(cwd, "shop");
-        put(cwd, "shop/notes.txt", "keep\n");
-        put(cwd, "shop/sub/deep.txt", "deep\n");
-        put(cwd, "shop/public/.hold", "");
-        rmSync(join(folder, "public/.hold"));
-        const beforeEntries = entries(folder);
-        const beforeTree = tree(folder);
-        expect(beforeEntries).toContain("public/");
-        const r = await runKilled(["shop", "--existing"], cwd, beforeEntries, stage);
-        const where = `kill -9 after the marker and ${stage} entries: status ${String(r.status)} signal ${String(r.signal)}`;
-        if (r.signal !== "SIGKILL" || !existsSync(join(folder, ".keel-create"))) continue;
-        killed += 1;
-        const paths = listed(folder);
-        expect(paths.length, where).toBeGreaterThan(0);
-        expect(foldersAfterContents(paths), where).toBeUndefined();
-        for (const e of entries(folder).filter((x) => !beforeEntries.includes(x) && x !== ".keel-create"))
-          expect(paths, `${e} remains but is not listed: ${where}`).toContain(e);
-        undo(folder, paths);
-        expect(entries(folder), where).toEqual(beforeEntries);
-        expect(tree(folder), where).toEqual(beforeTree);
-        const next = await run(["shop", "--existing"], cwd);
-        expect(next.status, `${where}\nnext run: ${next.out}`).toBe(0);
-      }
-      expect(killed, "too few runs were killed mid-write for the sweep to mean anything").toBeGreaterThanOrEqual(
-        MIN_KILLED,
-      );
+      const count = await sweep({
+        flags: ["--existing"],
+        setup: (cwd) => {
+          put(cwd, "shop/notes.txt", "keep\n");
+          put(cwd, "shop/sub/deep.txt", "deep\n");
+          put(cwd, "shop/public/.hold", "");
+          rmSync(join(cwd, "shop/public/.hold"));
+          expect(entries(join(cwd, "shop"))).toContain("public/");
+        },
+      });
+      expect(
+        count.marker,
+        `too few runs were killed after the marker was made: ${JSON.stringify(count)}`,
+      ).toBeGreaterThanOrEqual(MIN_KILLED);
     },
     T,
   );
