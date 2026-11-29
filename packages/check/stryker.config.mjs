@@ -6,6 +6,9 @@ const base = strykerConfig("check", 70);
 export default {
   ...base,
   ...ROOT_SANDBOX,
+  // A conformance file's project root written once beside it (`conformance/.tmp-*`, git-ignored) holds `node_modules`
+  // links, which a sandbox copy leaves out: the sandbox starts without the folder, so its test writes it whole.
+  ignorePatterns: [...ROOT_SANDBOX.ignorePatterns, "conformance/.tmp-*"],
   // `KEEL_MUTATE_CONCURRENCY` when set (the base config carries it), else half the cores: the vitest runner is CPU-bound.
   concurrency: base.concurrency ?? Math.max(1, Math.floor(os.cpus().length / 2)),
   // The mutated sources only (no type checker runs): by default Stryker puts `// @ts-nocheck` atop every `.ts` file of
