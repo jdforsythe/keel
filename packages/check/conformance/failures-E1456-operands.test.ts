@@ -33,12 +33,13 @@ describe("k.failures Floating promises: the operands of `!` and `typeof`, and a 
   );
 
   test(
-    "for any generated declared type of a binding initialised with `save()`, never read is one E1456 and read is none",
+    "for any generated declared type of a binding initialised with `save()`, never read is one E1456, and a binding declared `Promise<void>` that is awaited is none",
     () => {
       fc.assert(
         fc.property(fc.constantFrom("unknown", "Promise<void>", "object", "{} | undefined"), (t) => {
           expect(e1456(inAsync(`let p: ${t} = save()`)), t).toHaveLength(1);
-          expect(e1456(inAsync(`let p: ${t} = save()\n  use(p)`)), `${t} read`).toEqual([]);
+          if (t === "Promise<void>")
+            expect(e1456(inAsync(`let p: ${t} = save()\n  await p`)), `${t} awaited`).toEqual([]);
         }),
         { seed: SEED, numRuns: 4 },
       );

@@ -758,7 +758,7 @@ export const CODE_FIXTURES: Readonly<Record<string, CodeFixture>> = {
     clean: [
       f(
         "src/f.ts",
-        "import { ok, type KeelError, type Result } from '@keel/schema'\ndeclare function use(x: unknown): void\nconst save = (): Result<number, KeelError<'m.locked', null>> => ok(1)\nconst r = save()\nuse(r)\n",
+        "import { ok, type KeelError, type Result } from '@keel/schema'\ndeclare function use(x: unknown): void\nconst save = (): Result<number, KeelError<'m.locked', null>> => ok(1)\nconst r = save()\nif (!r.ok) use(r.error)\n",
       ),
     ],
   },

@@ -6,7 +6,10 @@ export { SEED } from "./support.ts";
 export type { Files };
 export const PATH = "modules/m/a.server.ts";
 export const MSG = "promise not awaited, returned or passed on";
-export const DROPPED = "async function given where its promise is dropped";
+/** k.floating 3: the message of an `async` function dropped where no listener and no timer takes it. */
+export const DROPPED = "async function given where its promise is dropped: await the calls, or take a Handler";
+/** k.floating 3: the message at a listener (a listener type, an `on…` property, `handleEvent`). */
+export const LISTENER = "async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode";
 export const HEAD = `import type { KeelError, Result } from '@keel/schema'
 declare const save: () => Promise<void>
 declare const later: () => Promise<void>

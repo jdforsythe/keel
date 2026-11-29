@@ -1,6 +1,6 @@
 // Spec: k.failures, clause "In `async function f()` with `load` typed `() => Promise<Result<number, KeelError>>`: `const r = await load(); if (!r.ok) return`, `const r = await load(); if (r.ok) use(r.value)`, `const r = await load(); if (!r.ok) { void r.error }`, `const r = await load(); if (!r.ok) { const e = r.error }` with `e` unread, and `const { ok, value } = await load()` with both names read are one E1453 each at `r` or the pattern, and `if ((await load()).ok) use(1)` one at `(`, message `Result's failure not read: return r, or use r.error`."
-// Spec: k.failures, clause "With that `r`: `if (!r.ok) return r`, `if (!r.ok) show(r.error.code)`, `if (!r.ok && r.error.code === 'keel.notFound') use(0)`, `if (!r.ok) switch (r.error.code) { default: use(0) }`, `use(r)` and `const { ok, error } = await load()` followed by `if (!ok) show(error)` are no E1453."
-// Seed 1337 (the properties). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` of an in-memory project; `load`, `use` and `show` are `declare`d.
+// Spec: k.failures, clause "With that `r`: `if (!r.ok) return r`, `if (!r.ok) show(r.error.code)`, `if (!r.ok && r.error.code === 'keel.notFound') use(0)`, `if (!r.ok) switch (r.error.code) { default: use(0) }`, `keep(r)` with `keep` declared `(x: Result<number, KeelError>) => void`, and `const { ok, error } = await load()` followed by `if (!ok) show(error)` are no E1453; `drop(r)` as the only use of `r`, with `function drop(_x: unknown): void {}`, is one E1453 at `r`."
+// Seed 1337 (the properties). The type pass is on. Fixtures are source text in `modules/m/a.server.ts` of an in-memory project; `load`, `use`, `show` and `keep` are `declare`d, and `drop` is the function the clause writes.
 // ASSUMPTION (spec silent): "at `r` or the pattern" is the line and column of the bound name (`r`) or of the `{` of the pattern; "at `(`" is the first character of the expression statement's `(`. "no E1453" is no E1453 of any message.
 // ASSUMPTION (spec silent): the rule's fix, if check offers one, must leave a file that compiles (no E1751 it added: the fixture's `KeelError` is TS2314 in this repository and `const { ok, value }` of a union is TS2339, both in the file before the fix) and holds no E1453 (k.failures Fixes: "No fix check offers writes a failure nothing reads").
 import { check } from "@keel/check";
@@ -11,7 +11,7 @@ import { CHECK_CASE_BOUND } from "./check-time.ts";
 import { HEAD, PATH, SEED, at, file, manifest, of } from "./failures-support.ts";
 
 const MSG = "Result's failure not read: return r, or use r.error";
-const HEAD2 = `${HEAD}declare const show: (c: unknown) => void\n`;
+const HEAD2 = `${HEAD}declare const show: (c: unknown) => void\ndeclare const keep: (x: Result<number, KeelError>) => void\nfunction drop(_x: unknown): void {}\n`;
 const wrap = (body: string): string => `${HEAD2}export async function f() {\n  ${body}\n}\n`;
 const run = (source: string) => check([manifest(), file(PATH, source)], {}).diagnostics;
 const e1453 = (source: string) => of(run(source), "E1453");
@@ -52,17 +52,28 @@ describe("k.failures Taking a failure: a `Result` whose failure nothing reads", 
   );
 
   test(
-    "`if (!r.ok) return r`, `if (!r.ok) show(r.error.code)`, `if (!r.ok && r.error.code === 'keel.notFound') use(0)`, `if (!r.ok) switch (r.error.code) { default: use(0) }`, `use(r)` and `const { ok, error } = await load()` followed by `if (!ok) show(error)` are no E1453",
+    "`if (!r.ok) return r`, `if (!r.ok) show(r.error.code)`, `if (!r.ok && r.error.code === 'keel.notFound') use(0)`, `if (!r.ok) switch (r.error.code) { default: use(0) }`, `keep(r)` with `keep` declared `(x: Result<number, KeelError>) => void`, and `const { ok, error } = await load()` followed by `if (!ok) show(error)` are no E1453",
     () => {
       const BODIES = [
         "const r = await load(); if (!r.ok) return r",
         "const r = await load(); if (!r.ok) show(r.error.code)",
         "const r = await load(); if (!r.ok && r.error.code === 'keel.notFound') use(0)",
         "const r = await load(); if (!r.ok) switch (r.error.code) { default: use(0) }",
-        "const r = await load(); use(r)",
+        "const r = await load(); keep(r)",
         "const { ok, error } = await load(); if (!ok) show(error)",
       ];
       for (const body of BODIES) expect(e1453(wrap(body)), body).toEqual([]);
+    },
+    CHECK_CASE_BOUND,
+  );
+
+  test(
+    "`drop(r)` as the only use of `r`, with `function drop(_x: unknown): void {}`, is one E1453 at `r`",
+    () => {
+      const src = wrap("const r = await load(); drop(r)");
+      const d = e1453(src);
+      expect(d).toHaveLength(1);
+      expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "r = await"));
     },
     CHECK_CASE_BOUND,
   );
@@ -77,6 +88,8 @@ describe("k.failures Taking a failure: a `Result` whose failure nothing reads", 
             ![
               "use",
               "show",
+              "keep",
+              "drop",
               "load",
               "void",
               "const",

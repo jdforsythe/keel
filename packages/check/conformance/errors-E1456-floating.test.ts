@@ -1,7 +1,7 @@
 // k.errors, Rules "E1456 a floating promise (fix: `await`)."
-// Spec: k.floating, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456; `save().then(g)` is one E1456 at `save`."
+// Spec: k.floating, clause "In `modules/m/a.server.ts`, with `save` typed `() => Promise<void>` and `load` `() => Promise<Result<number, KeelError>>`, inside `async function f()`: `save()`, `(save())`, `void save()`, `x && save()` (`x` a `boolean` parameter) and `void load()` are one E1456 each, message `promise not awaited, returned or passed on`, whose fix makes the statement `await save()` (`await load()` for the last); `load()` is one E1453 and no E1456; `await save()`, `return save()`, a name that is awaited (`const p = save(); await p`), `await keep(save())` with `keep` typed `(p: Promise<void>) => Promise<void>`, and `save().then(g, h)` are no E1456; `save().then(g)` is one E1456 at `save`."
 // Spec: k.floating, clause "In `function g()` (not `async`) of that file, `save()` is one E1456 with no fix; in `modules/m/a.test.ts` it is none."
-// Spec: k.floating, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
+// Spec: k.floating, clause "`[1].forEach(async () => {})`, and `run(async () => {})` with `run` typed `(f: () => void) => void`, are one E1456 each at `async`, message `async function given where its promise is dropped: await the calls, or take a Handler`, no fix; `await Promise.all([1].map(async () => {}))`, `run(async () => {})` with `run` typed `(f: () => void | Promise<void>) => void`, `<Button onClick={async () => {}}>` (k.ui) and `on(el, 'click', async () => {})` are none."
 // Spec: k.floating, clause "A function returning a `PromiseLike<void>` or an object with a callable `then`, used as a statement, is one E1456; a value typed `any`, and every promise with `check(files, { types: false })`, is none."
 // Spec: k.floating, clause "`save()` as a statement in `node_modules/@acme/charts/src/chart.ts` of an installed library (k.library) is one E1456 there, with no fix; inside the function given to `unsafe('r', () => { save() })` in `modules/m/unsafe/a.ts`, one E1456, and `save().catch((e) => h(e))` there one E1452 and no E1456."
 // Spec: k.floating, clause "In that `async function f()`: `[1].map(async () => {})` and `Array.from({ length: 3 }, async () => {})` as statements are one E1456 each, fixed to `await Promise.all(…)` around them; `save().then(() => {}, undefined)` and `save().then(null, null)` are one E1456 each at `save`; `await (save(), 1)` is one E1456 at `save`, and `void (save(), 1)` one with no fix; `save().catch((e) => use(e))` is one E1452 and no E1456."
@@ -28,11 +28,12 @@ const U = "unsafe";
 
 const PATH = "modules/m/a.server.ts";
 const MSG = "promise not awaited, returned or passed on";
-const DROPPED = "async function given where its promise is dropped";
+const DROPPED = "async function given where its promise is dropped: await the calls, or take a Handler";
 const HEAD = `import type { KeelError, Result } from '@keel/schema'
 declare const save: () => Promise<void>
 declare const load: () => Promise<Result<number, KeelError>>
 declare const use: (p: unknown) => void
+declare const keep: (p: Promise<void>) => Promise<void>
 declare const g: (v: unknown) => void
 declare const h: (e: unknown) => void
 `;
@@ -107,13 +108,13 @@ describe("k.errors Floating promises: a promise as a statement is one E1456 with
   );
 
   test(
-    "`await save()`, `return save()`, a binding that is read (`const p = save(); use(p)`), `use(save())` and `save().then(g, h)` are no E1456",
+    "`await save()`, `return save()`, a name that is awaited (`const p = save(); await p`), `await keep(save())` with `keep` typed `(p: Promise<void>) => Promise<void>`, and `save().then(g, h)` are no E1456",
     () => {
       for (const stmt of [
         "await save()",
         "return save()",
-        "const p = save(); use(p)",
-        "use(save())",
+        "const p = save(); await p",
+        "await keep(save())",
         "save().then(g, h)",
       ]) {
         expect(of(diags(inAsync(stmt)), "E1456"), stmt).toEqual([]);
@@ -123,21 +124,21 @@ describe("k.errors Floating promises: a promise as a statement is one E1456 with
   );
 
   test(
-    "for any promise-returning function name, a statement call is one E1456 and awaiting, returning, storing, passing it on, `.then(f, g)` and `.catch(g)` are none",
+    "for any promise-returning function name, a statement call is one E1456 and awaiting it, returning it, awaiting a name it is stored in, giving it to a parameter typed as a promise, `.then(f, g)` and `.catch(g)` are none",
     () => {
       const name = fc
         .stringMatching(/^[a-z]{3,8}$/)
-        .filter((n) => !["use", "void", "await", "async", "const", "return", "declare"].includes(n));
+        .filter((n) => !["use", "keep", "void", "await", "async", "const", "return", "declare"].includes(n));
       fc.assert(
         fc.property(name, (n) => {
-          const decl = `declare const ${n}: () => Promise<void>\ndeclare const g: (v: unknown) => void\ndeclare const h: (e: unknown) => void\ndeclare const use: (p: unknown) => void\n`;
+          const decl = `declare const ${n}: () => Promise<void>\ndeclare const g: (v: unknown) => void\ndeclare const h: (e: unknown) => void\ndeclare const keep: (p: Promise<void>) => Promise<void>\n`;
           const wrap = (body: string): string => `${decl}export async function f() {\n  ${body}\n}\n`;
           expect(of(diags(wrap(`${n}()`)), "E1456")).toHaveLength(1);
           for (const ok of [
             `await ${n}()`,
             `return ${n}()`,
-            `const p = ${n}(); use(p)`,
-            `use(${n}())`,
+            `const p = ${n}(); await p`,
+            `await keep(${n}())`,
             `${n}().then(g, h)`,
             `${n}().catch(h)`,
           ]) {

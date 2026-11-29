@@ -1,18 +1,19 @@
 // Spec: k.floating, clause "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`; `el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456; `run(async () => {})` with `function run<T>(f: () => T): void` declared in `modules/m/run.ts` is one E1456, and with `run` from a plain npm package's `.d.ts`, none."
 // Seed 1337 (the property below). The type pass is on. Fixtures are source text; `run` and the npm package's types are declared as the clause gives them.
 // ASSUMPTION (spec silent on the position): each E1456 is at the line and column of `async`.
+// The message is the one k.floating 3 gives the place the function is given: an array literal's element meets a function type (`async function given where its promise is dropped: await the calls, or take a Handler`), an `on…` property is a listener (`async listener drops its promise: use a Handler (JSX, on), or out.task in hostCode`).
 import { check } from "@keel/check";
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { CHECK_CASE_BOUND } from "./check-time.ts";
-import { DROPPED, type Files, SEED, at, file, manifest, of } from "./failures-support.ts";
+import { DROPPED, type Files, LISTENER, SEED, at, file, manifest, of } from "./failures-support.ts";
 
 const e1456 = (files: Files) => of(check(files, {}).diagnostics, "E1456");
 const one = (path: string, source: string): Files => [manifest(), file(path, source)];
 
 describe("k.failures Floating promises, rule 3: a function returning a promise where the type it meets drops it", () => {
   test(
-    "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`, message `async function given where its promise is dropped`",
+    "`const fs: Array<() => void> = [async () => {}]` is one E1456 at `async`, message `async function given where its promise is dropped: await the calls, or take a Handler`",
     () => {
       const src = "export const fs: Array<() => void> = [async () => {}]\n";
       const d = e1456(one("modules/m/a.ts", src));
@@ -24,12 +25,12 @@ describe("k.failures Floating promises, rule 3: a function returning a promise w
   );
 
   test(
-    "`el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456 at `async`",
+    "`el.onclick = async () => {}` with `el` an `HTMLElement` is one E1456 at `async`, the listener's message",
     () => {
       const src = "declare const el: HTMLElement\nexport function f() {\n  el.onclick = async () => {}\n}\n";
       const d = e1456(one("modules/m/a.ts", src));
       expect(d).toHaveLength(1);
-      expect(d[0]?.message).toBe(DROPPED);
+      expect(d[0]?.message).toBe(LISTENER);
       expect({ line: d[0]?.line, col: d[0]?.col }).toEqual(at(src, "async"));
     },
     CHECK_CASE_BOUND,
