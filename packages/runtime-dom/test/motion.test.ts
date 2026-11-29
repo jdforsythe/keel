@@ -4,7 +4,7 @@ import { createCtx } from "@keel/ctx";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mount } from "../src/index.ts";
-import { leave, motionOn } from "../src/motion/index.ts";
+import { leave, motionOn, playMotion } from "../src/motion/index.ts";
 import { clone, cond, list, template } from "../src/ops/index.ts";
 import { SEED, rootSignal } from "./support.ts";
 import { testCtx } from "./testCtx.ts";
@@ -383,5 +383,23 @@ describe("a For's exiting rows", () => {
       }),
       { seed: SEED, numRuns: 60 },
     );
+  });
+});
+
+describe("a dialog's own enter and exit (playMotion)", () => {
+  it("an exit that starts while the enter plays takes data-k-entering off, as an exiting element's does", () => {
+    const el = document.createElement("dialog");
+    el.className = "k-enter-a k-exit-a";
+    document.body.append(el);
+    const play = playMotion();
+    play(el, "enter", () => {});
+    expect(el.hasAttribute("data-k-entering")).toBe(true);
+    // The stand-in keeps one animation per element: the exit's is a new one.
+    running.delete(el);
+    play(el, "exit", () => {});
+    expect(el.hasAttribute("data-k-exiting")).toBe(true);
+    expect(el.hasAttribute("inert")).toBe(true);
+    expect(el.hasAttribute("data-k-entering")).toBe(false);
+    el.remove();
   });
 });
