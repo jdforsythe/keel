@@ -105,4 +105,15 @@ describe("carrierKinds: k.stored Keeps", () => {
     const kinds = carrierKinds(checker);
     expect(kinds.kept(typeNamed(sf, checker, "T"))).toBe(PROMISE);
   });
+
+  test("a generic type that grows as it expands ends, and keeps what its first levels hold", () => {
+    const { sf, checker } = programOf(
+      "type M<R> = { not: M<R>; resolves: M<Promise<R>>; v: R }\ntype T = M<number>\nexport type { T }\n",
+    );
+    expect(carrierKinds(checker).kept(typeNamed(sf, checker, "T"))).toBe(PROMISE);
+  });
+
+  test("an object type of one declaration nested five deep still keeps its carrier", () => {
+    expect(bits("B<B<B<B<Promise<void>>>>>; type B<V> = { v: V }")).toEqual([0, PROMISE]);
+  });
 });

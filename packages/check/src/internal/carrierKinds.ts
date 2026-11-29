@@ -21,6 +21,8 @@ const COLLECTIONS = new Set([
   "WeakSet",
 ]);
 const ITERATES = /Iterable|Iterator|Generator/;
+/** The levels of one declaration a walk of what a type keeps goes into (k.stored Keeps). */
+const DEEPEST = 5;
 const LIB = /[\\/]typescript[\\/]lib[\\/]/;
 const REACTIVE = /[\\/]reactive[\\/]/;
 
@@ -93,10 +95,18 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
     directs.set(t, bits);
     return bits;
   };
+  /** How many object types of each declaration (its alias, else its symbol) the walk of `kept` is inside. */
+  const open = new Map<ts.Symbol, number>();
   const kept = (t: ts.Type): number => {
     if ((t.flags & OPAQUE) !== 0 || (t.flags & STRUCTURED) === 0) return 0;
     const known = kepts.get(t);
     if (known !== undefined) return known;
+    const decl = t.aliasSymbol ?? t.getSymbol();
+    const depth = decl === undefined ? 0 : (open.get(decl) ?? 0);
+    // A generic type that grows as it expands (Playwright's `expect`: `resolves` holds the matchers of a promise of
+    // the value) is a new type at every level; past DEEPEST levels of one declaration it keeps nothing more.
+    if (depth >= DEEPEST) return 0;
+    if (decl !== undefined) open.set(decl, depth + 1);
     kepts.set(t, 0);
     let bits = direct(t);
     if (bits === 0 && t.isUnionOrIntersection()) for (const m of t.types) bits |= kept(m) & ~DIRECT;
@@ -106,6 +116,7 @@ export function carrierKinds(checker: ts.TypeChecker): CarrierTypes {
         if (pt.getCallSignatures().length === 0) bits |= kept(pt) & ~DIRECT;
       }
     }
+    if (decl !== undefined) open.set(decl, depth);
     kepts.set(t, bits);
     return bits;
   };

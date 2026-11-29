@@ -34,6 +34,7 @@ Personas: A2 and its agent form (the listener that must await; reads every word 
 - D26: a tuple's pattern that binds no name for a member keeping the carrier reads nothing. An assignment to a place is the place where it stands (`return (cached ??= load())`). A field read by a pattern of its instance (`const { items } = this`) moves to the name bound, and the rest of a pattern that holds a carrier property is a place. A bound function (`tick.bind(null)`) is read as the function.
 - D27: a getter's carrier, and a parameter handed on only in a cycle of calls, stay not held.
 - D28: one case under "not held" is one edit from the fixture's form: `export` on a reader nothing calls. A module's exports are other files' to call, and one file's verdict does not depend on them (D2, D5).
+- D29: what a type keeps is read through the object types of one declaration five deep at most. A generic type that grows as it expands (Playwright's `expect`, whose `resolves` holds the matchers of a promise of the value) is a new type at every level, and a walk without the bound never ends.
 
 ## Problem
 RFC 0245 closed stored promises with one test: does anything read the name. The red team (`tasks/0963-to-p1/red-team-floating.md`) ran 20 forms that pass that test while the outcome is dropped. A read of `ps.length`, `s.size` or `typeof last` counts as a read of the promise. An argument counts as passed on whatever the parameter's type, so `ignore(save())` with `ignore = (_p: unknown) => {}` passes. An export counts as read elsewhere. A closure nobody calls counts as a reader.
