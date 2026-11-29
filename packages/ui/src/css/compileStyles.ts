@@ -46,8 +46,14 @@ const MEDIA = [
 ];
 /** `paused` (k.aria Motion): the class a true `paused` adds, once an element writes `animate`. */
 const PAUSED = ".k-paused{animation-play-state:paused}";
-/** A closed dialog playing its exit stays shown, outside the top layer (k.runtime Motion), once an element writes `exit`. */
-const EXITING_DIALOG = "dialog[data-k-exiting]{display:block}";
+/**
+ * A closed dialog playing its exit stays shown where it was open (k.runtime Motion), once an element writes `exit`: out of
+ * the top layer it takes the user agent's `:modal` placement (fixed, block insets 0, the max sizes, so `margin:auto`
+ * centres it as before) and the highest `z-index`. First in `keel.base` and of no specificity, so every app rule that
+ * shaped the open dialog still wins.
+ */
+const EXITING_DIALOG =
+  ":where(dialog[data-k-exiting]){display:block;position:fixed;inset-block:0;max-width:calc(100% - 6px - 2em);max-height:calc(100% - 6px - 2em);overflow:auto;z-index:2147483647}";
 /** The responsive key that targets the printed page (k.aria Print), after every breakpoint. */
 const PRINT = "print";
 
@@ -287,8 +293,20 @@ const ruleText = (r: Rule): string => `${selectorsOf(`.${r.cls}`, r.state)}{${r.
 const stylePropOf = (k: string): StyleProp | undefined => styleProps.find((p) => p === k);
 
 /** The `keel.base` layer (k.ui Base): fixed rules, each `base` set on its role, and the `base.focus` ring. */
-function baseLayer(tokens: Tokens, bps: readonly (readonly [string, string])[], media: boolean): string {
-  const rules: string[] = [HIDDEN, TABLE_WRAP, TABLE_HEAD, SCROLL, ...(media ? MEDIA : [])];
+function baseLayer(
+  tokens: Tokens,
+  bps: readonly (readonly [string, string])[],
+  media: boolean,
+  exits: boolean,
+): string {
+  const rules: string[] = [
+    ...(exits ? [EXITING_DIALOG] : []),
+    HIDDEN,
+    TABLE_WRAP,
+    TABLE_HEAD,
+    SCROLL,
+    ...(media ? MEDIA : []),
+  ];
   const byBp = new Map<string, string[]>();
   const decls = (ls: readonly SetLeaf[]): string => ls.map((l) => resolve(tokens, l.prop, l.token).body).join(";");
   for (const { role, selector } of baseRoles) {
@@ -456,12 +474,11 @@ export function compileStyles(input: { readonly tokens: Tokens; readonly usages:
   const css = [
     ...rootBlocks(tokens, subtree),
     ...motionRoot(tokens).rules,
-    baseLayer(tokens, bps, media),
+    baseLayer(tokens, bps, media, exits),
     ...section(false),
     ...section(true),
     ...[...motion.values()].flat(),
     ...(paused ? [PAUSED] : []),
-    ...(exits ? [EXITING_DIALOG] : []),
   ].join("\n");
   return { classes, css: `${css}\n` };
 }

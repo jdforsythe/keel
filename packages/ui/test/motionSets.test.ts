@@ -62,7 +62,23 @@ describe("motion in base and look sets", () => {
     expect(fromLook.some((c) => c.startsWith("k-transition-"))).toBe(true);
     const ownEnter = plain.find((c) => c.startsWith("k-enter-"));
     expect(mixed.filter((c) => c.startsWith("k-enter-"))).toEqual([ownEnter]);
-    expect(css).toContain("dialog[data-k-exiting]{display:block}");
+    expect(css).toContain("dialog[data-k-exiting]");
+  });
+
+  it("an exiting dialog takes the open modal's placement first in keel.base, below every app rule", () => {
+    const tokens = defineTokens(motion);
+    const { css } = compileStyles({
+      tokens,
+      usages: [{ props: { exit: { name: "fade", duration: "base", ease: "out" } } }],
+    });
+    const base = layer(css);
+    expect(
+      base.startsWith(
+        "@layer keel.base{\n:where(dialog[data-k-exiting]){display:block;position:fixed;inset-block:0;max-width:calc(100% - 6px - 2em);max-height:calc(100% - 6px - 2em);overflow:auto;z-index:2147483647}\n",
+      ),
+    ).toBe(true);
+    expect(css.slice(0, css.indexOf("@layer keel.base{"))).not.toContain("data-k-exiting");
+    expect(compileStyles({ tokens, usages: [{ props: {} }] }).css).not.toContain("data-k-exiting");
   });
 
   it("a look's motion naming a missing token is E1801 though no element uses it", () => {
