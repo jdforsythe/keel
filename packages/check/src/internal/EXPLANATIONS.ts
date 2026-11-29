@@ -703,14 +703,14 @@ const ROWS: readonly Row[] = [
   [
     "E1365",
     "create-app: a write failed",
-    "A file could not be created (a permission, a full disk, a file where a folder goes). The files and folders this run made are removed.",
+    "A file could not be created (a permission, a full disk, a file where a folder goes, another run writing the folder). The files and folders this run made are removed.",
     "by its cause: grant write permission, free disk space, or free the path; then run it again",
     "k.create-folder",
   ],
   [
     "E1366",
     "create-app: a stopped run left this folder",
-    "A run makes .keel-create first, whole, listing .keel-create.part, every file it writes and then every folder it makes, deepest first, and removes it last; it is here because a run was killed before it finished, so some of those files may be half a project. Nothing is written.",
+    "A run makes .keel-create first (whole on a volume with hard links; elsewhere a kill can leave it empty), listing .keel-create.part, every file it writes and then every folder it makes, deepest first, and removes it last; it is here because a run was killed before it finished, so some of those files may be half a project. Nothing is written.",
     "remove each path .keel-create lists that exists, in order, then .keel-create; or the folder",
     "k.create-folder",
   ],

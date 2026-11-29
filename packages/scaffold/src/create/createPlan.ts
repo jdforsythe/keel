@@ -88,8 +88,17 @@ export function createPlan(input: CreateInput): Result<CreatePlan, ScaffoldError
       at(MARKER),
       "a stopped create-app run left this; remove what it lists, in order, then it; or the folder",
     );
+  // `.keel-create.part` is quiet only as a file: a run removes the file it finds there, and a folder is no file.
+  const partFolder = listing.find((p) => p === `${MARKER_PART}/`);
+  if (partFolder !== undefined && input.existing === true)
+    return refuse(
+      "E1361",
+      at(partFolder),
+      `${partFolder} is a folder; move it aside, or use a new folder`,
+      "k.create-folder",
+    );
   if (input.existing !== true) {
-    const busy = listing.find((p) => !QUIET.has(p.split("/")[0] ?? ""));
+    const busy = listing.find((p) => p === `${MARKER_PART}/` || !QUIET.has(p.split("/")[0] ?? ""));
     if (busy !== undefined)
       return refuse("E1360", at(busy), `${cut(folder)}/ holds ${cut(busy)}; name a new folder, or add --existing`);
   }

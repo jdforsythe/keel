@@ -1,19 +1,10 @@
-import {
-  closeSync,
-  existsSync,
-  linkSync,
-  mkdirSync,
-  openSync,
-  rmSync,
-  rmdirSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, rmdirSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { MARKER, MARKER_PART } from "@keel/scaffold/create";
 import { linkEscapes } from "@keel/scaffold/links";
 import type { Stop } from "./Stop.ts";
+import { markerSteps } from "./markerSteps.ts";
 import { realOf } from "./realOf.ts";
 
 /** Lets the event loop run, so a SIGINT or SIGTERM that arrived during the last write reaches its handler. */
@@ -23,8 +14,9 @@ const codeOf = (e: unknown): string =>
 
 /**
  * Writes `files` (keyed from the folder) under `abs`, all or nothing (k.create-folder Folder): every target is judged
- * first as k.scaffold Links says (`{ linked }`, E1357, nothing written); then `.keel-create` (`MARKER`) is made whole
- * from `.keel-create.part` (`MARKER_PART`), listing `.keel-create.part`, then every file, then every folder inside
+ * first as k.scaffold Links says (`{ linked }`, E1357, nothing written); then `.keel-create` (`MARKER`) is made
+ * (`markerSteps`: whole from `.keel-create.part`, `MARKER_PART`, on a volume with hard links; in place elsewhere; another
+ * run's marker there is `{ failed }`), listing `.keel-create.part`, then every file, then every folder inside
  * `abs` the run makes (`/`-ended, deepest first); each folder is made and each file created only where nothing is
  * (`wx`), never replaced, and the marker is removed last. The writes are asynchronous, so a signal is handled while one
  * is in flight. A write that fails (`{ failed }`, E1365), or a signal (`{ stopped }`, E1367) that `interrupted` settles
@@ -33,7 +25,8 @@ const codeOf = (e: unknown): string =>
  * the promise settles; a file is created synchronously before its text is written, and that write cannot create it
  * again, so a caller that exits then leaves nothing behind, whether or not the write in flight ever settles. A kill no
  * handler sees leaves nothing of the run in the folder, `.keel-create.part` alone (which the next run removes), or a
- * whole marker, which the next run names (E1366). `written` is told each path after its write (a test seam).
+ * marker, which the next run names (E1366): whole where the volume has hard links, perhaps empty elsewhere. `written`
+ * is told each path after its write, and `link` stands in for `linkSync` (test seams).
  */
 export async function writePlan(
   abs: string,
@@ -42,6 +35,7 @@ export async function writePlan(
     readonly stopped?: (() => Stop | undefined) | undefined;
     readonly interrupted?: Promise<Stop> | undefined;
     readonly written?: ((path: string) => void) | undefined;
+    readonly link?: ((from: string, to: string) => void) | undefined;
   } = {},
 ): Promise<
   | { readonly ok: true }
@@ -122,25 +116,12 @@ export async function writePlan(
     madeFiles.push(target);
     return writeFile(target, text, { flag: "r+" });
   };
-  /**
-   * Makes the marker whole or not at all: its text goes into `.keel-create.part` (a stale one, left by a run killed
-   * before it made its marker, is removed first; the new one is in `madeFiles` before its text is written, so a failed
-   * write removes it), which is then given the marker's name as a second link, refused where a marker exists (EEXIST,
-   * no race), and unlinked. All synchronous, so no signal is handled in between; a kill leaves the folder with nothing,
-   * the `.part` alone, or a whole marker that lists the `.part` first.
-   */
+  /** Makes the marker whole or not at all (`markerSteps`), every call synchronous, so no signal is handled in between. */
   const createMarker = (target: string, text: string): Promise<void> => {
-    rmSync(part, { force: true });
-    const fd = openSync(part, "wx");
-    madeFiles.push(part);
-    try {
-      writeFileSync(fd, text);
-    } finally {
-      closeSync(fd);
+    const run = markerSteps(part, target, text, madeFiles, seams.link);
+    for (let step = run.next(); step.done !== true; step = run.next()) {
+      // each step is a file-system call; this loop makes them in order
     }
-    linkSync(part, target);
-    madeFiles.push(target);
-    unlinkSync(part);
     return Promise.resolve();
   };
   for (const [p, target, text] of steps) {
