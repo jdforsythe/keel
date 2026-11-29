@@ -32,7 +32,7 @@ type Running<I> = ReturnType<HostStart<I, unknown>["start"]>;
  * the ctx and dropped), then aborts the code's `signal`. Every other throw goes to the Boundary with `data.at` the id.
  * `out.task(work)` starts a task (k.host-work) in a scope the element's scope owns, from any callback: `work` gets the
  * code's `signal`, and its rejection or failed `Result` goes to the Boundary with `data.at` the id, or with no Boundary
- * to the ctx; after `dispose` it calls nothing.
+ * to the ctx; after `dispose`, and under a root with no ctx (`mount` and `resume` always give one), it calls nothing.
  */
 export function host<I, E>(el: HTMLElement, def: HostDef<I, E>): void {
   if (serverMode.on) return;

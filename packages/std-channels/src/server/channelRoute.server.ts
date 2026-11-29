@@ -154,6 +154,7 @@ export function channelRoute<P, M, S>(
     type Step = Event | undefined | Promise<Event | undefined>;
     // The stream's deliveries, in the order they were reported. The loader below takes them one at a time and awaits
     // each, so one stream's checks keep their order, run apart from other streams', and are its request's own work.
+    // `member` and `currentUser()` run when the loader takes a delivery, so each event is judged as it goes out.
     const box = inbox<() => Step>();
     /** `event`, or `closed` `denied` in its place; a closed stream gets nothing after. */
     const verdict = (event: Event, still: boolean): Event => {
@@ -220,22 +221,34 @@ export function channelRoute<P, M, S>(
           }
         box.push(() => deliver({ kind: "message", message: r.value }, () => true));
       },
-      // A re-read or `member` that fails is a denial; the queue goes on for later saves.
+      // A re-read or `member` that fails is a denial; the queue goes on for later saves. Only a store the stream
+      // follows waits in the queue, and a head equal to the one queued before it would deliver nothing.
       saved: (store, head, read) => {
-        if (ids.has(store)) box.push(() => save(store, head, read));
+        if (!ids.has(store) || queued.get(store) === head) return;
+        queued.set(store, head);
+        box.push(() => save(store, head, read));
       },
-      // A key the storage watch reported: read in this stream's turn. A read that failed or was not in time ends the
-      // stream as a drop.
+      // A key the storage watch reported, of a store the stream follows: read in this stream's turn, after the
+      // deliveries reported before it. One read waits per store: a later report of the store gives the waiting one its
+      // read. A read that failed or was not in time ends the stream as a drop.
       committed: (store, key, read) => {
-        if (decl.stores === undefined) return;
+        if (!ids.has(store)) return;
+        const waiting = reported.get(store);
+        if (waiting !== undefined) {
+          waiting.read = read;
+          return;
+        }
+        const report = { read };
+        reported.set(store, report);
         box.push(async () => {
-          const got = await read(key);
+          reported.delete(store);
+          const got = await report.read(key);
           if (got === undefined) {
             drop.abort();
             return undefined;
           }
           const head = headOf(got);
-          return head === undefined || !ids.has(store) ? undefined : save(store, head, read);
+          return head === undefined ? undefined : save(store, head, report.read);
         });
       },
     });
@@ -258,6 +271,9 @@ export function channelRoute<P, M, S>(
     };
     // Heads a stream delivered, per store: local and remote saves of one store reach it as one rising sequence.
     const delivered = new Map<string, number>();
+    // The head of each store's save queued last, and the read each store's reported key waits with.
+    const queued = new Map<string, number>();
+    const reported = new Map<string, { read: (key: string) => Promise<string | null | undefined> }>();
     const unfollow = await followAll(ctx, follows, channel, canonicalJson(channel.params.encode(search)), (r) => {
       if (r.kind === "changed") recheck();
       else drop.abort();

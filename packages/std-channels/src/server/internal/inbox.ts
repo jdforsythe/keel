@@ -1,10 +1,10 @@
-/** The items a stream holds before its reader takes them; past this the stream ends and its client re-reads. */
+/** The deliveries a stream holds before its reader takes them (std.channels-limits Waiting deliveries); past this the stream ends and its client re-reads. */
 const MAX_PENDING = 256;
 
 /**
  * A stream's pending items, the deliveries its reader has not run yet. `next` resolves the oldest, or undefined once
- * `signal` aborts or the inbox overflowed (`MAX_PENDING` unread items: a reader that stopped reading ends instead of
- * holding memory). A wait leaves no listener on `signal` once it ends.
+ * `signal` aborts or the inbox overflowed (a push with `MAX_PENDING` items waiting: a reader that stopped reading ends
+ * instead of holding memory). A wait leaves no listener on `signal` once it ends.
  */
 export function inbox<T>() {
   const items: T[] = [];

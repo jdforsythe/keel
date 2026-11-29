@@ -12,17 +12,24 @@ const READ_MS = 5_000;
  */
 export async function withinRead(ctx: Ctx, read: Promise<string | null>): Promise<string | null | undefined> {
   const timer = new AbortController();
-  // The bound, once it has passed: `undefined`; stopped first, the stop's own code.
+  // The bound: `undefined` once it has passed, and when it is stopped first.
   const late = attempt(
     () => ctx.clock.after(READ_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
-  ).then((waited) => (waited.ok ? undefined : waited.error.code));
+  ).then((waited): undefined => {
+    if (!waited.ok)
+      switch (waited.error.code) {
+        // Stopped: the read settled within the bound.
+        case "channels.rejected":
+          return;
+      }
+  });
   // The read answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
   const got = supervise(ctx, "channels.storage", () => read, Rejected.make({}));
   const won = await Promise.race([got, late]);
   timer.abort();
   await late;
-  if (won === undefined || typeof won === "string") return undefined;
+  if (won === undefined) return undefined;
   if (won.ok) return won.value;
   // A failed read, reported once by its supervisor, reads as no snapshot.
   switch (won.error.code) {

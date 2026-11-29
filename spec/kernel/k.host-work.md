@@ -1,7 +1,7 @@
 # k.host-work: Host element work
 status: implemented
 
-**Work.** `out`, the third argument of a host element code's `mount` (k.host-code), carries `task(work)`, `work: (signal: AbortSignal) => Promise<unknown>`, beside `emit` and `signal`. `out.task(work)` starts a task (k.task) that the `Host` element's scope owns and returns nothing. It needs no running scope and no ctx, so any callback of the code may call it: a raw DOM listener, a timer, an outside library's callback, `mount` and `update` themselves. `work` runs in a microtask after the call and gets `out.signal`. After `dispose`, `out.task` calls nothing.
+**Work.** `out`, the third argument of a host element code's `mount` (k.host-code), carries `task(work)`, `work: (signal: AbortSignal) => Promise<unknown>`, beside `emit` and `signal`. `out.task(work)` starts a task (k.task) that the `Host` element's scope owns and returns nothing. It needs no running scope and no ctx, so any callback of the code may call it: a raw DOM listener, a timer, an outside library's callback, `mount` and `update` themselves. `work` runs in a microtask after the call and gets `out.signal`. After `dispose`, `out.task` calls nothing; nor does it under a root made with no ctx, which `mount` and `resume` (k.runtime) never make.
 
 **One way.** A callback in host element code that the outside world calls is never `async`: nothing there owns its promise (k.floating 3). It does one of two things:
 - `out.emit(e)` for what the app does with the event: a transaction, logged and replayed without the outside code;

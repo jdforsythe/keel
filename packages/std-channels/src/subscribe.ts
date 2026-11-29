@@ -57,12 +57,20 @@ export function subscribe<P, M>(
     const w = new AbortController();
     wake = () => w.abort();
     if (life.signal.aborted || back) return;
-    await (ms === undefined
-      ? new Promise<void>((r) => w.signal.addEventListener("abort", () => r()))
-      : attempt(
-          () => ctx.clock.after(ms, w.signal),
-          (x) => (x === w.signal.reason ? Rejected.make({}) : undefined),
-        ));
+    if (ms === undefined) {
+      await new Promise<void>((r) => w.signal.addEventListener("abort", () => r()));
+      return;
+    }
+    const waited = await attempt(
+      () => ctx.clock.after(ms, w.signal),
+      (x) => (x === w.signal.reason ? Rejected.make({}) : undefined),
+    );
+    if (!waited.ok)
+      switch (waited.error.code) {
+        // Woken before the wait ended: the pause is over.
+        case "channels.rejected":
+          return;
+      }
   };
   const run = async (): Promise<void> => {
     let delay = FIRST_MS;

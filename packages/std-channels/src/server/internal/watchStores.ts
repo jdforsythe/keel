@@ -62,19 +62,33 @@ export async function watchStores(ctx: Ctx, hub: Hub, lost: () => void): Promise
     mine.stop?.();
   };
   const timer = new AbortController();
-  // The bound, once it has passed: `late`; stopped first, the stop's own code.
+  // The bound: `undefined` once it has passed, and when it is stopped first.
   const late = attempt(
     () => ctx.clock.after(LISTEN_MS, timer.signal),
     (x) => (x === timer.signal.reason ? Rejected.make({}) : undefined),
-  ).then((waited) => (waited.ok ? ("late" as const) : waited.error.code));
+  ).then((waited): undefined => {
+    if (!waited.ok)
+      switch (waited.error.code) {
+        // Stopped: the watch answered within the bound.
+        case "channels.rejected":
+          return;
+      }
+  });
   // The start answers as a `Result` and the bound is awaited once aborted, so the race leaves no promise behind.
   const heard = supervise(ctx, "channels.storage", () => mine.ready, Rejected.make({}));
   const won = await Promise.race([heard, late]);
   timer.abort();
   await late;
-  // Listening: `ready` said so; a refusal (`channels.rejected`) or the bound is not.
-  const listening = typeof won !== "string" && (won.ok ? won.value : won.error.code !== "channels.rejected");
-  if (listening) return release;
-  release();
-  return undefined;
+  // Listening: `ready` said so; the bound, or a refusal its supervisor reported, is not.
+  const refused = (): undefined => {
+    release();
+    return undefined;
+  };
+  if (won === undefined) return refused();
+  if (!won.ok)
+    switch (won.error.code) {
+      case "channels.rejected":
+        return refused();
+    }
+  return won.value ? release : refused();
 }
