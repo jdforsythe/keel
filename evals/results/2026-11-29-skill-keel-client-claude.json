@@ -2,16 +2,16 @@
   "skill": "keel-client",
   "runner": "claude",
   "model": "default",
-  "passed": false,
+  "passed": true,
   "tokenEstimate": 3166,
   "maxTokens": 3170,
   "frontmatterOk": true,
-  "missing": ["E1901", "plural("],
+  "missing": [],
   "tokens": {
-    "input": 501068,
-    "output": 8593
+    "input": 44938,
+    "output": 9596
   },
-  "costUsd": 0.49788940000000004,
-  "durationMs": 85314,
-  "startedAt": "2026-11-29T04:38:51.655Z"
+  "costUsd": 0.3411904,
+  "durationMs": 85911,
+  "startedAt": "2026-11-29T05:14:24.332Z"
 }
