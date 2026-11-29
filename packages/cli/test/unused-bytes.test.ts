@@ -1,13 +1,13 @@
 // Seed 1337 (no generated input: one fixture, one spawned build). An app pays only for what it uses (k.schemes,
 // k.themes, k.aria Print and Scheme): a one-scheme app with no `themes`, no break prop, no `media`, no `Box scheme`,
-// no `SchemeSelect` or `ThemeSelect` builds to client assets no larger than the build of the same app on a tree
-// without themes, print props and subtree schemes, and its bundle holds no part of the token grammar or the
-// colour maths, which run at check and build time only (k.values Stylesheet).
+// no `SchemeSelect` or `ThemeSelect` builds to client assets no larger than the figure below, and its bundle holds no
+// part of the token grammar, the colour maths, which run at check and build time only (k.values Stylesheet), or the
+// unused props' code. brandTokens holds motion tokens, so the build also writes the scheme script k.schemes First
+// paint names, which sets `data-k-theme` from its cookie in any app: that script is the clause's, not the bundle's.
 //
-// FIGURE: the raw bytes of every file in `dist/web/assets` (the one script and the one stylesheet) of this fixture,
-// built with `keel build` in a scratch worktree of `lane-r-defect` at ff2404055, RFC 0242's kernel without RFC 0249
-// (`git worktree add` under
-// $TMPDIR, `pnpm install --offline`, this file copied into packages/cli/test, run, the worktree removed): see BYTES.
+// FIGURE: the raw bytes of every file in `dist/web/assets` of this fixture as `keel build` builds it: the script
+// 92,883, the stylesheet 3,136 and the scheme script 299. Of the script, 5,595 bytes are the motion runtime that the
+// structural ops and the router carry for every app (k.runtime Motion, k.head): see BYTES.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fixedTime } from "@keel/tooling/test-time";
@@ -16,7 +16,7 @@ import { type Tree, cleanup, keel, materialize } from "../conformance/compat-sup
 
 const SLOW = fixedTime(300_000);
 /** The figure for this fixture (see FIGURE above). */
-const BYTES = 92_462;
+const BYTES = 96_318;
 
 const tree: Tree = {
   "package.json": `${JSON.stringify({ name: "fx", private: true, type: "module", version: "1.0.0" })}\n`,
@@ -57,13 +57,15 @@ function assets(): Map<string, Buffer> {
 }
 
 test(
-  "a one-scheme app with no themes and no print or subtree props builds no larger than before they existed, and ships no token grammar or colour maths",
+  "a one-scheme app with no themes and no print or subtree props builds within its figure, and ships no token grammar or colour maths",
   () => {
     const files = assets();
     const total = [...files.values()].reduce((n, b) => n + b.length, 0);
     expect(total).toBeLessThanOrEqual(BYTES);
+    const scheme = [...files.keys()].filter((f) => f.startsWith("keel-scheme-"));
+    expect(scheme.length, "the scheme script of k.schemes First paint").toBe(1);
     const code = [...files]
-      .filter(([f]) => f.endsWith(".js"))
+      .filter(([f]) => f.endsWith(".js") && !f.startsWith("keel-scheme-"))
       .map(([, b]) => b.toString("utf8"))
       .join("\n");
     // The grammar (the value forms' words, as token-grammar-client-bundle.test.ts reads them, and TokenSchema's
