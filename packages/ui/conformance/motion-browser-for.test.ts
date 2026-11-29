@@ -1,9 +1,8 @@
 // @vitest-environment node
-// Spec: k.runtime, clause "In Chromium, a `For` over a signal holding `['a', 'b', 'c']` whose row is a `Box` with that `exit`: setting `['a', 'c']`, then `['a', 'c', 'd']`, then `['c', 'a', 'd']` gives the rows in the order `a b c`, `a b c d`, `c a b d`, `b` exiting and the same node in each."
+// Spec: k.runtime, clause "In Chromium, a `For` keyed `id` over a signal holding items `{ id }` with ids `a`, `b`, `c`, whose row is a `Box` with that `exit`: setting ids `a c`, then `a c d`, then `c a d` gives the rows in the order `a b c`, `a b c d`, `c a b d`, `b` exiting and the same node in each."
 // k.runtime, Motion (Exit): "A `For` moves only its live rows: an exiting row stays in place until it leaves, a new row goes directly before the live row after it in the items (after any exiting row there) or last, and a commit that only inserts or removes rows moves no row that stays."
 // Seed: 1337 (no property: the clause names three commits). Method: motion-browser-app.ts (the fixture built once by `keel build`, each case its own host and Chromium).
-// The clause's items are strings, but a `For` needs `key` naming a field of the item (E1001, k.compiler Rules), so the fixture's items are
-// `{ id: 'a' }` and so on, keyed `id`; the order and identity the clause states are the same. The fixture's `m.rows` holds the `For` over `rows`, each row a `Box` with `exit` fade at `slow` (1000 ms) whose text is its item; `m.rows.ac`,
+// The fixture's items are `{ id: 'a' }` and so on, keyed `id`, as the clause states. The fixture's `m.rows` holds the `For` over `rows`, each row a `Box` with `exit` fade at `slow` (1000 ms) whose text is its item; `m.rows.ac`,
 // `m.rows.acd` and `m.rows.cad` set the three values. A commit is the click and 50 microtasks in one evaluation, no frame, so all three run well
 // inside `b`'s 1000 ms exit. The rows are `m.rows`' element children; "the same node" is each item's element compared with the one first seen
 // for it (`a`, `b`, `c` at the start, `d` at its insertion). No non-browser case: in the harness and under happy-dom no animation runs, so the
@@ -28,7 +27,7 @@ type Row = { readonly text: string; readonly exiting: boolean; readonly same: bo
 
 describe("k.runtime Motion in Chromium: a `For`'s rows with `exit`", () => {
   it(
-    "setting `['a', 'c']`, then `['a', 'c', 'd']`, then `['c', 'a', 'd']` gives the rows in the order `a b c`, `a b c d`, `c a b d`, `b` exiting and the same node in each",
+    "setting ids `a c`, then `a c d`, then `c a d` gives the rows in the order `a b c`, `a b c d`, `c a b d`, `b` exiting and the same node in each",
     async () => {
       await withPage(dirOf(), "/", {}, async (page) => {
         const seen = await page.evaluate(async () => {
