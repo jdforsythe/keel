@@ -3,14 +3,21 @@
 // volume has no hard links), on a folder that holds nothing: at most one run owns `.keel-create`, the other is refused;
 // a `.keel-create` with text, at any moment, holds the text of the run that owns it at the end; a refused run puts
 // nothing in `made` and leaves the owner's marker; at the end the folder holds the owner's marker alone, or nothing.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MARKER, MARKER_PART } from "@keel/scaffold/create";
+import { fixedTime } from "@keel/tooling/test-time";
 import { tempDir } from "@keel/tooling/test-tmp";
 import { describe, expect, it } from "vitest";
 import { markerSteps } from "../src/markerSteps.ts";
 
 const TEXT = ["A\n", "B\n"];
+// The interleavings each volume has, the counts docs/rfc/0260-whole-marker.md cites.
+const WITH_LINKS = 614;
+const WITHOUT_LINKS = 2200;
+// Each leaf is replayed from a new folder once per prefix of its order: about 5 ms a leaf here at a load of 20, so
+// 50 ms a leaf bounds the file-system work with a margin of ten.
+const LEAF_MS = 50;
 const noLinks = (): void => {
   throw Object.assign(new Error("no hard links here"), { code: "ENOTSUP" });
 };
@@ -19,6 +26,8 @@ type Leaf = {
   readonly order: string;
   readonly refused: readonly (string | undefined)[];
   readonly seen: readonly string[];
+  /** At each moment the marker is seen empty: the folder's entries, and whether `.keel-create.part` is the marker's file. */
+  readonly empty: readonly string[];
   readonly left: readonly string[];
   readonly marker: string | undefined;
   readonly made: readonly (readonly string[])[];
@@ -37,6 +46,8 @@ function play(
   const refused: (string | undefined)[] = [undefined, undefined];
   const done = [false, false];
   const seen: string[] = [];
+  const empty: string[] = [];
+  const ino = (name: string): number | undefined => lstatSync(join(dir, name), { throwIfNoEntry: false })?.ino;
   const step = (i: number): void => {
     const run = runs[i];
     if (run === undefined || done[i] === true) return;
@@ -46,7 +57,11 @@ function play(
       done[i] = true;
       refused[i] = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : "an error";
     }
-    if (existsSync(join(dir, MARKER))) seen.push(readFileSync(join(dir, MARKER), "utf8"));
+    if (!existsSync(join(dir, MARKER))) return;
+    const text = readFileSync(join(dir, MARKER), "utf8");
+    seen.push(text);
+    if (text === "")
+      empty.push(`${readdirSync(dir).sort().join(" ")}${ino(MARKER) === ino(MARKER_PART) ? ", one file" : ""}`);
   };
   // The first `next` runs a generator to its first yield and makes no call: one step per run starts it.
   step(0);
@@ -61,6 +76,7 @@ function play(
     order,
     refused,
     seen,
+    empty,
     left: readdirSync(dir).sort(),
     marker: existsSync(join(dir, MARKER)) ? readFileSync(join(dir, MARKER), "utf8") : undefined,
     made,
@@ -106,26 +122,37 @@ const law = (all: readonly Leaf[]): Map<string, number> => {
 };
 
 describe("two runs at once into one folder", () => {
-  it("with hard links: every interleaving leaves at most one owner, whose text alone a marker holds", () => {
-    const all = leaves(undefined);
-    const classes = law(all);
-    // The counts docs/rfc/0260-whole-marker.md cites; an empty marker is seen only where A links B's file before B's write.
-    expect(all).toHaveLength(614);
-    expect(Object.fromEntries(classes)).toEqual({
-      "a owns": 244,
-      "b owns": 244,
-      "a owns, marker seen empty": 63,
-      "b owns, marker seen empty": 63,
-    });
-  }, 120_000);
+  it(
+    "with hard links: every interleaving leaves at most one owner, whose text alone a marker holds",
+    () => {
+      const all = leaves(undefined);
+      const classes = law(all);
+      // An empty marker is seen only where A links B's file before B's write: the folder then holds that one file
+      // under both names and nothing else, the state a kill there leaves (k.create-folder, the kill clause).
+      for (const leaf of all)
+        for (const at of leaf.empty) expect(at, leaf.order).toBe(`${MARKER} ${MARKER_PART}, one file`);
+      expect(all).toHaveLength(WITH_LINKS);
+      expect(Object.fromEntries(classes)).toEqual({
+        "a owns": 244,
+        "b owns": 244,
+        "a owns, marker seen empty": 63,
+        "b owns, marker seen empty": 63,
+      });
+    },
+    fixedTime(WITH_LINKS * LEAF_MS),
+  );
 
-  it("without hard links (the marker made in place): every interleaving leaves at most one owner", () => {
-    const all = leaves(noLinks);
-    const classes = law(all);
-    expect(all).toHaveLength(2200);
-    expect(Object.fromEntries(classes)).toEqual({
-      "a owns, marker seen empty": 1100,
-      "b owns, marker seen empty": 1100,
-    });
-  }, 120_000);
+  it(
+    "without hard links (the marker made in place): every interleaving leaves at most one owner",
+    () => {
+      const all = leaves(noLinks);
+      const classes = law(all);
+      expect(all).toHaveLength(WITHOUT_LINKS);
+      expect(Object.fromEntries(classes)).toEqual({
+        "a owns, marker seen empty": 1100,
+        "b owns, marker seen empty": 1100,
+      });
+    },
+    fixedTime(WITHOUT_LINKS * LEAF_MS),
+  );
 });

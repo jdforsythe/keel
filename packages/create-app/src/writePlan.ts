@@ -25,7 +25,8 @@ const codeOf = (e: unknown): string =>
  * the promise settles; a file is created synchronously before its text is written, and that write cannot create it
  * again, so a caller that exits then leaves nothing behind, whether or not the write in flight ever settles. A kill no
  * handler sees leaves nothing of the run in the folder, `.keel-create.part` alone (which the next run removes), or a
- * marker, which the next run names (E1366): whole where the volume has hard links, perhaps empty elsewhere. `written`
+ * marker, which the next run names (E1366): whole where the volume has hard links and the run was alone, perhaps
+ * empty elsewhere. `written`
  * is told each path after its write, and `link` stands in for `linkSync` (test seams).
  */
 export async function writePlan(
