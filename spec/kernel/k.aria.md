@@ -55,9 +55,9 @@ status: implemented
 - `opacity`, `shift`, `scale` and `rotate` are style props, responsive and under `states`, declaring `opacity`, `translate`, `scale` and `rotate`.
 - `transition={{ props, duration, ease, delay? }}`: `props` lists 1 to 9 of `opacity`, `shift`, `scale`, `rotate`, `bg`, `fg`, `shadow`, `radius` and `border` (its color only); `duration` and `delay` name `motion` tokens, `ease` an `ease` token. One class declares `transition` for each listed prop, so it runs whenever the value changes: a state, a bound prop, a breakpoint, a scheme or theme.
 - `paused`, a signal or computed: true adds `k-paused` (`animation-play-state:paused`).
-- `enter`, `exit` and `stagger`: k.runtime Motion. `share`: k.head Page transitions; a value on two elements of one render is E1831 in dev and in the harness.
+- `enter`, `exit` and `stagger`: k.runtime Motion. `share`: k.head Page transitions, E1831 too.
 
-**Rules.** E1823 unreadable `styles` (no fix) · E1827 a `transition` `props` entry outside the list, a type error too: `transition on <prop> lays out the page each frame; animate shift or scale` · E1831 `share "<value>" on two elements: <id>, <id>`.
+**Rules.** E1823 unreadable `styles` (no fix) · E1827 a `transition` `props` entry outside the list, a type error too: `transition on <prop> lays out the page each frame; animate shift or scale` · E1831 `share "<value>" on two elements: <id>, <id>; give each its own value`.
 
 **Conformance.**
 - `option` renders `<li role="option" aria-selected="false">`; `tab` a `<button type="button" role="tab">`; `columnheader` a `<th scope="col">` and `dialog` a `<dialog>`, neither with a `role` attribute.
