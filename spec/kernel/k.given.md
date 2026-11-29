@@ -36,5 +36,4 @@ A parameter whose type is inferred from where the function is given (`rs.map((r)
 - `function stash(box: { ps: Promise<void>[] }) { box.ps.push(save()) }` and `function id(job: { id: string; runs: Promise<void>[] }) { return job.id }` are no E1456.
 - `function loop(p: Promise<void>): void { loop(p) }` is no E1456.
 - `signal<Promise<void> | null>(null).set(save())` and `use([save()].length)` are one E1456 each, at `signal` and at `[`, message `promise not awaited, returned or passed on`.
-
 - `keel explain E1453` names the stored `Result`, the lost type and the unread parameter with what to write, within the explain budget.
