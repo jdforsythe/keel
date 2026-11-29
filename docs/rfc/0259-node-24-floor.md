@@ -1,4 +1,4 @@
-# RFC 0257: Node 24 is the supported floor
+# RFC 0259: Node 24 is the supported floor
 
 Status: draft. The operator's decision of 2026-11-28: CI runs Node 24, and Node 24 is the one supported floor. CI, the gate and its slow container already run Node 24; what this RFC changes is the floor that specs, conformance and generated projects state.
 
