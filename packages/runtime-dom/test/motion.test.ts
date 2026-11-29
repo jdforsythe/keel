@@ -259,3 +259,129 @@ describe("enter", () => {
     host.remove();
   });
 });
+
+/** A `For` over `items` whose rows are `li.k-exit-a` holding their key, with the nodes moved within the `ul` logged. */
+function rowsApp(items: { get(): string[] }) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const moved: Node[] = [];
+  let ul: Element | null = null;
+  const dispose = mount(
+    () => {
+      const u = clone(UL);
+      if (!(u instanceof Element)) throw new Error("no ul");
+      ul = u;
+      Reflect.defineProperty(u, "insertBefore", {
+        value(this: Node, n: Node, ref: Node | null): Node {
+          if (n.parentNode === this) moved.push(n);
+          return Node.prototype.insertBefore.call(this, n, ref);
+        },
+      });
+      list(
+        anchorOf(u),
+        () => items.get(),
+        (k) => k,
+        (k) => {
+          const li = document.createElement("li");
+          li.className = "k-exit-a";
+          li.textContent = k();
+          return li;
+        },
+      );
+      return u;
+    },
+    host,
+    { ctx: createCtx({}) },
+  );
+  const lis = (): Element[] => [...(ul?.querySelectorAll("li") ?? [])];
+  return {
+    moved,
+    lis,
+    /** The rows in document order, an exiting one marked `*`. */
+    seen: () => lis().map((li) => `${li.textContent ?? ""}${li.hasAttribute("data-k-exiting") ? "*" : ""}`),
+    anchor: () => ul?.lastChild ?? null,
+    dispose: () => {
+      dispose();
+      host.remove();
+    },
+  };
+}
+
+describe("a For's exiting rows", () => {
+  it("an exiting row stays where it was, and a row added later goes after it", () => {
+    const items = rootSignal(["a", "b", "c"]);
+    const app = rowsApp(items);
+    items.set(["a", "c"]);
+    expect(app.seen()).toEqual(["a", "b*", "c"]);
+    items.set(["a", "c", "d"]);
+    expect(app.seen()).toEqual(["a", "b*", "c", "d"]);
+    items.set(["c", "a", "d"]);
+    expect(app.seen()).toEqual(["c", "a", "b*", "d"]);
+    expect(app.moved.some((n) => n.textContent === "b")).toBe(false);
+    app.dispose();
+  });
+
+  it("over any inserts, removes and moves with exits pending, live rows follow the data and an exiting row is never moved (property)", async () => {
+    type Step =
+      | { readonly op: "insert"; readonly at: number }
+      | { readonly op: "remove"; readonly at: number }
+      | { readonly op: "move"; readonly from: number; readonly to: number }
+      | { readonly op: "end"; readonly at: number };
+    const step: fc.Arbitrary<Step> = fc.oneof(
+      fc.record({ op: fc.constant<"insert">("insert"), at: fc.nat(8) }),
+      fc.record({ op: fc.constant<"remove">("remove"), at: fc.nat(8) }),
+      fc.record({ op: fc.constant<"move">("move"), from: fc.nat(8), to: fc.nat(8) }),
+      fc.record({ op: fc.constant<"end">("end"), at: fc.nat(8) }),
+    );
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 16 }), async (steps) => {
+        let next = 0;
+        const fresh = (): string => `r${next++}`;
+        let data = [fresh(), fresh(), fresh()];
+        const items = rootSignal(data);
+        const app = rowsApp(items);
+        for (const s of steps) {
+          const before = data;
+          if (s.op === "end") {
+            const exiting = app.lis().filter((li) => li.hasAttribute("data-k-exiting"));
+            const el = exiting[s.at % Math.max(1, exiting.length)];
+            if (el !== undefined) startOf(el)?.end();
+            await flush();
+            continue;
+          }
+          const d = [...data];
+          if (s.op === "insert") d.splice(s.at % (d.length + 1), 0, fresh());
+          else if (s.op === "remove" && d.length > 0) d.splice(s.at % d.length, 1);
+          else if (s.op === "move" && d.length > 0) {
+            const [k] = d.splice(s.from % d.length, 1);
+            if (k !== undefined) d.splice(s.to % (d.length + 1), 0, k);
+          }
+          data = d;
+          app.moved.length = 0;
+          items.set(d);
+          const lis = app.lis();
+          const live = lis.filter((li) => !li.hasAttribute("data-k-exiting"));
+          // Each live row is in the order of the data.
+          expect(live.map((li) => li.textContent)).toEqual(d);
+          // An exiting row is never moved: it stays at its place until it leaves.
+          for (const li of lis) if (li.hasAttribute("data-k-exiting")) expect(app.moved).not.toContain(li);
+          // A commit that only inserts or removes moves no row that stays, and a new row sits directly before the
+          // live row after it in the data (after any exiting rows there), or last.
+          const stays = before.filter((k) => d.includes(k));
+          if (stays.join() === d.filter((k) => before.includes(k)).join()) {
+            expect(app.moved.filter((n) => stays.includes(n.textContent ?? ""))).toEqual([]);
+            d.forEach((k, i) => {
+              if (before.includes(k)) return;
+              const node = live[i];
+              const after = d[i + 1] === undefined ? app.anchor() : (live[i + 1] ?? null);
+              expect(node?.nextSibling).toBe(after);
+            });
+          }
+        }
+        app.dispose();
+        running.clear();
+      }),
+      { seed: SEED, numRuns: 60 },
+    );
+  });
+});

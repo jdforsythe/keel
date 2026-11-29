@@ -24,10 +24,12 @@ A `catch` clause, a rejection handler (`.catch(g)`, `.then(f, g)`), `Promise.all
 **Fixes.** No fix check offers writes a failure nothing reads, and none is offered whose result does not compile; the fixes of a `throw` and a `catch` are k.fixes'. Cleanup that leaves the failure alone is `try`/`finally` (k.errors). State put back on a failure is `if (!r.ok) { undo(); return r }`.
 
 **Run time.** A rejection is handled at run time when a rejection handler is attached to its promise by the time the platform looks: an `await`'s, a combinator's, an owner's. Every other rejection is reported once, whatever check saw:
-- on a page, the browser reports it, and `mount` and `resume` give it to their ctx's observers (k.runtime Rejections);
+- on a page, the browser reports it, and `mount` and `resume` give it to their ctx's observers (Pages);
 - on a server, E1577 and the health count (k.process); under `keel dev`, E1577 with the thrown text;
 - in a `keel` command that evaluates app code, one E1577 record and exit 1 (k.process Stray rejections); in a test, T0001 (k.test-run).
 The run time sees neither a handler that swallows nor a failure carried as a value. Those two are what check must refuse, and Taking a failure, E1452 and E1453 are where it does.
+
+**Pages.** `mount` and `resume` listen for the window's `unhandledrejection` until disposed, one listener per ctx. Each rejection no code handled (Run time) is reported to that ctx's observers as an `error` event, `keel.unexpected` with `String(reason)` as its message and `data.at` `""`. No scope owns it, so no Boundary renders. The listener never calls `preventDefault` and the event is not sent to `reportError` (k.ctx Reports): the browser's own report stands, once, for the console and the page's monitoring.
 
 **Not held.**
 - A failure read into something no person sees: `log(r.error)` where `log` does nothing, a state write nothing renders, a `Result` given to code that ignores it.

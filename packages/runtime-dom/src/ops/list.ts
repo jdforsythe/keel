@@ -48,18 +48,25 @@ export function list<T>(
   let emptyUnit: Unit | null = null;
   // Rows the op's first run renders do not enter; later, the n-th new row of a run is n (k.runtime Motion).
   let first = true;
-  // Rows' nodes are the contiguous run before `end`. One forward pass from its first node: a node already in place
-  // stays, any other is moved before it, so new rows (rendered before `end`) move into place and do not displace
-  // the rows they precede. Rows claimed while resuming are in place already, and an op inside one may not have
-  // rendered yet, so a resuming run places nothing.
+  // Rows' nodes, with the exiting rows left among them (k.runtime Motion), are the contiguous run before `end`. One
+  // forward pass from the run's first live node: an exiting node is passed over and never moved (moving it would
+  // restart its animation), a live node already in place stays, any other is moved before the next live node, so new
+  // rows (rendered before `end`) move into place after the exiting rows there and do not displace the rows they
+  // precede. Rows claimed while resuming are in place already, and an op inside one may not have rendered yet, so a
+  // resuming run places nothing.
   const place = (): void => {
     const p = end.parentNode;
     if (pending > 0 || p === null) return;
     const want = order.flatMap((k) => rows.get(k)?.unit?.nodes() ?? []);
+    const live = new Set(want);
     let cursor: Node | null = end;
-    for (let i = 0; i < want.length && cursor !== null; i++) cursor = cursor.previousSibling;
+    for (let seen = 0; seen < want.length && cursor !== null; ) {
+      cursor = cursor.previousSibling;
+      if (cursor !== null && live.has(cursor)) seen++;
+    }
     cursor ??= p.firstChild;
     for (const n of want) {
+      while (cursor !== null && cursor !== end && !live.has(cursor)) cursor = cursor.nextSibling;
       if (n === cursor) cursor = n.nextSibling;
       else p.insertBefore(n, cursor);
     }
